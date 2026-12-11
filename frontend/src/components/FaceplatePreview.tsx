@@ -54,18 +54,22 @@ export function FaceplatePreview({ geometry }: { geometry: Geom3 }) {
     }
     animate();
 
-    function handleResize() {
-      if (!container) return;
+    // Watches the container itself, not the window — inside the Build
+    // page's grid column the preview's width can change (layout
+    // reflowing, the stacked mobile breakpoint) without any window
+    // resize event firing at all.
+    const resizeObserver = new ResizeObserver(() => {
       const newWidth = container.clientWidth;
+      if (newWidth === 0) return;
       camera.aspect = newWidth / height;
       camera.updateProjectionMatrix();
       renderer.setSize(newWidth, height);
-    }
-    window.addEventListener("resize", handleResize);
+    });
+    resizeObserver.observe(container);
 
     return () => {
       cancelAnimationFrame(frameId);
-      window.removeEventListener("resize", handleResize);
+      resizeObserver.disconnect();
       controls.dispose();
       renderer.dispose();
       threeGeometry.dispose();

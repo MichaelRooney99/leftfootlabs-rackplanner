@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createLayout,
   fetchDevices,
@@ -16,6 +16,7 @@ import {
 import { canPlaceAt } from "../lib/placement";
 import { canPlaceHorizontally, snapToGrid } from "../lib/horizontalPlacement";
 import { validateLayoutClient } from "../lib/validate";
+import { removePlacedItem } from "../lib/shelfEdits";
 import { lazy, Suspense } from "react";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 
@@ -75,6 +76,26 @@ export function RackBuilder() {
   const [layoutName, setLayoutName] = useState("");
   const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
   const [generationState, setGenerationState] = useState<GenerationState>({ status: "idle" });
+  const [previewCollapsed, setPreviewCollapsed] = useState(false);
+  const faceplatePanelRef = useRef<HTMLDivElement>(null);
+
+  // Any change to the layout makes an already-generated faceplate stale —
+  // without this, you could generate, drag in another keystone, and still
+  // download the old STL with no hint that it no longer matches the rack.
+  // Clearing it is the honest option: one click regenerates it.
+  useEffect(() => {
+    setGenerationState({ status: "idle" });
+  }, [placedShelves]);
+
+  // The result panel sits under the rack in the workspace column; on a
+  // tall rack it can land below the fold, so bring it into view once
+  // there's something to look at. "nearest" means no jump at all when
+  // it's already visible.
+  useEffect(() => {
+    if (generationState.status !== "idle") {
+      faceplatePanelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [generationState]);
 
   useEffect(() => {
     Promise.all([fetchShelves(), fetchDevices(), fetchKeystones(), fetchRackProfile()])
@@ -142,24 +163,10 @@ export function RackBuilder() {
     setPlacedShelves((prev) => prev.filter((p) => p.startU !== startU));
   }
 
-  function removeDeviceFromShelf(startU: number, deviceId: string) {
-    setPlacedShelves((prev) =>
-      prev.map((p) =>
-        p.startU === startU
-          ? { ...p, placedDevices: p.placedDevices.filter((pd) => pd.deviceId !== deviceId) }
-          : p
-      )
-    );
-  }
-
-  function removeKeystoneFromShelf(startU: number, keystoneId: string) {
-    setPlacedShelves((prev) =>
-      prev.map((p) =>
-        p.startU === startU
-          ? { ...p, placedKeystones: (p.placedKeystones ?? []).filter((pk) => pk.keystoneId !== keystoneId) }
-          : p
-      )
-    );
+  // One click removes one item — see lib/shelfEdits.ts for why this
+  // matches on id + position and only removes the first match.
+  function removeItemFromShelf(startU: number, kind: "device" | "keystone", id: string, xPositionMm: number) {
+    setPlacedShelves((prev) => removePlacedItem(prev, startU, kind, id, xPositionMm));
   }
 
   // Real drop handler for horizontal placement — reads what's being
@@ -266,6 +273,7 @@ export function RackBuilder() {
       const { generateFaceplateGeometry } = await import("../lib/faceplateGeneration");
       const geometry = generateFaceplateGeometry(shelf, rackProfile, placement, keystonesById);
       setGenerationState({ status: "ready", startU, geometry });
+      setPreviewCollapsed(false);
     } catch (err) {
       setGenerationState({
         status: "blocked",
@@ -361,9 +369,9 @@ export function RackBuilder() {
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => handleDrop(e, u, faceWidthMm)}
             >
-              {placedItems.map((item) => (
+              {placedItems.map((item, i) => (
                 <div
-                  key={`${item.kind}-${item.id}-${item.xPositionMm}`}
+                  key={`${item.kind}-${item.id}-${item.xPositionMm}-${i}`}
                   className={`shelf-face-item shelf-face-item--${item.kind}`}
                   style={{
                     left: `${item.xPositionMm * PX_PER_MM}px`,
@@ -381,18 +389,16 @@ export function RackBuilder() {
 
             {placedItems.length > 0 && (
               <ul className="rack-row-devices">
-                {placedItems.map((item) => (
-                  <li key={`list-${item.kind}-${item.id}-${item.xPositionMm}`}>
+                {placedItems.map((item, i) => (
+                  <li key={`list-${item.kind}-${item.id}-${item.xPositionMm}-${i}`}>
                     <span>
                       {item.name} <span className="shelf-face-position">@ {item.xPositionMm}mm</span>
                     </span>
                     <button
                       type="button"
                       className="rack-row-remove rack-row-remove--small"
-                      onClick={() =>
-                        item.kind === "device" ? removeDeviceFromShelf(u, item.id) : removeKeystoneFromShelf(u, item.id)
-                      }
-                      aria-label={`Remove ${item.name} from ${shelf?.name ?? "shelf"}`}
+                      onClick={() => removeItemFromShelf(u, item.kind, item.id, item.xPositionMm)}
+                      aria-label={`Remove ${item.name} at ${item.xPositionMm}mm from ${shelf?.name ?? "shelf"}`}
                     >
                       ×
                     </button>
@@ -427,182 +433,238 @@ export function RackBuilder() {
     <>
       <header className="page-header">
         <h1>Build a rack</h1>
-        <p>Select a shelf, click an open slot to place it. Drag a device or keystone onto a placed shelf's face.</p>
+        <p>
+          Pick a shelf and click an open slot to place it, then drag devices and keystones from the parts list onto the
+          shelf's face.
+        </p>
       </header>
 
       {error && <p className="state-message error">{error}</p>}
 
-      <div className="rack-size-picker">
-        <label htmlFor="rack-size">Rack size</label>
-        <select id="rack-size" value={rackSizeU} onChange={(e) => handleRackSizeChange(Number(e.target.value))}>
-          {RACK_SIZE_OPTIONS.map((size) => (
-            <option key={size} value={size}>
-              {size}U
-            </option>
-          ))}
-        </select>
-      </div>
+      {/*
+        Two columns: the parts you drag FROM on the left, the rack you drop
+        ONTO (and everything it produces) on the right. The parts column is
+        sticky with its own scroll, so a keystone is always one short drag
+        from the shelf face — the old single-column page put the catalog
+        below the rack, so every placement meant scrolling mid-drag.
+      */}
+      <div className="builder-layout">
+        <aside className="builder-parts" aria-label="Parts">
+          <div className="rack-size-picker">
+            <label htmlFor="rack-size">Rack size</label>
+            <select id="rack-size" value={rackSizeU} onChange={(e) => handleRackSizeChange(Number(e.target.value))}>
+              {RACK_SIZE_OPTIONS.map((size) => (
+                <option key={size} value={size}>
+                  {size}U
+                </option>
+              ))}
+            </select>
+          </div>
 
-      <div className="rack-elevation">{rows}</div>
+          <section className="catalog-section" aria-labelledby="shelf-picker-heading">
+            <h2 id="shelf-picker-heading">Shelf</h2>
+            <p className="section-note">
+              Every real 10-inch shelf converges on ~254mm width, so building here uses the one standardized shelf —
+              browse the full real catalog on the Catalog tab.
+            </p>
+            {!error && shelves === null && <p className="state-message">Loading shelf…</p>}
+            {shelves !== null && shelves.filter((s) => s.isStandard).length === 0 && (
+              <p className="state-message">No standardized shelf flagged in the catalog yet.</p>
+            )}
+            {shelves !== null && shelves.filter((s) => s.isStandard).length > 0 && (
+              <ul className="shelf-picker">
+                {shelves
+                  .filter((s) => s.isStandard)
+                  .map((s) => (
+                    <li key={s.id}>
+                      <button
+                        type="button"
+                        className={`shelf-picker-item ${selection?.type === "shelf" && selection.id === s.id ? "shelf-picker-item--selected" : ""}`}
+                        onClick={() => selectShelf(s.id)}
+                      >
+                        <span className="item-name">{s.name}</span>
+                        <span className="shelf-picker-spec">
+                          {s.widthMm}mm × {s.uHeight}U
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </section>
 
-      {generationState.status === "blocked" && (
-        <p className="state-message error">Faceplate not generated: {generationState.reason}</p>
-      )}
+          <section className="catalog-section" aria-labelledby="device-picker-heading">
+            <h2 id="device-picker-heading">Devices</h2>
+            <p className="section-note">Drag a device onto a placed shelf's face to position it.</p>
+            {!error && devices === null && <p className="state-message">Loading devices…</p>}
+            {devices !== null && devices.filter((d) => !d.isKitItem).length === 0 && (
+              <p className="state-message">No placeable devices in the catalog yet.</p>
+            )}
+            {devices !== null && devices.filter((d) => !d.isKitItem).length > 0 && (
+              <ul className="shelf-picker">
+                {devices
+                  .filter((d) => !d.isKitItem)
+                  .map((d) => (
+                    <li key={d.id}>
+                      <div
+                        className="shelf-picker-item shelf-picker-item--draggable"
+                        draggable
+                        role="button"
+                        tabIndex={0}
+                        onDragStart={(e) => handleDragStart(e, "device", d.id)}
+                      >
+                        <span className="item-name">{d.name}</span>
+                        <span className="shelf-picker-spec">
+                          {d.widthMm ? `${d.widthMm}mm wide` : "width unmeasured"} · {d.depthMm}mm deep · {d.weightKg}kg ·{" "}
+                          {d.wattage}W
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </section>
 
-      {generationState.status === "ready" && (
-        <div className="faceplate-generation-result">
-          <h2 className="validation-panel-heading">Generated Faceplate — U{generationState.startU}</h2>
-          <Suspense fallback={<p className="state-message">Loading 3D preview…</p>}>
-            <FaceplatePreview geometry={generationState.geometry} />
-          </Suspense>
-          <button type="button" className="save-button" onClick={handleDownloadSTL}>
-            Download STL
-          </button>
-        </div>
-      )}
+          <section className="catalog-section" aria-labelledby="keystone-picker-heading">
+            <h2 id="keystone-picker-heading">Keystones</h2>
+            <p className="section-note">Drag a keystone onto a placed shelf's face to position it.</p>
+            {!error && keystones === null && <p className="state-message">Loading keystones…</p>}
+            {keystones !== null && keystones.length === 0 && (
+              <p className="state-message">No keystones in the catalog yet.</p>
+            )}
+            {keystones !== null && keystones.length > 0 && (
+              <ul className="shelf-picker">
+                {keystones.map((k) => (
+                  <li key={k.id}>
+                    <div
+                      className="shelf-picker-item shelf-picker-item--draggable"
+                      draggable
+                      role="button"
+                      tabIndex={0}
+                      onDragStart={(e) => handleDragStart(e, "keystone", k.id)}
+                    >
+                      <span className="item-name">{k.name}</span>
+                      <span className="shelf-picker-spec">
+                        {k.widthMm}mm × {k.heightMm}mm
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </aside>
 
-      {validation && !validation.valid && (
-        <div className="validation-panel" role="alert">
-          <h2 className="validation-panel-heading">Issues ({validation.errors.length})</h2>
-          <ul>
-            {validation.errors.map((e, i) => (
-              <li key={i} className={`validation-item validation-item--${e.kind}`}>
-                {e.message}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+        <div className="builder-workspace">
+          <div className="rack-elevation">{rows}</div>
 
-      <div className="save-share">
-        <input
-          type="text"
-          className="layout-name-input"
-          placeholder="Name this layout"
-          value={layoutName}
-          onChange={(e) => setLayoutName(e.target.value)}
-        />
-        <button type="button" className="save-button" onClick={handleSave} disabled={saveState.status === "saving"}>
-          {saveState.status === "saving" ? "Saving…" : "Save & Share"}
-        </button>
-      </div>
+          {generationState.status === "blocked" && (
+            <div ref={faceplatePanelRef} className="state-message error faceplate-blocked">
+              <span>Faceplate not generated: {generationState.reason}</span>
+              <button
+                type="button"
+                className="rack-row-remove"
+                onClick={() => setGenerationState({ status: "idle" })}
+                aria-label="Dismiss faceplate message"
+              >
+                ×
+              </button>
+            </div>
+          )}
 
-      {saveState.status === "saved" && (
-        <p className="state-message save-success">
-          Saved. Share this link: <code>{`${window.location.origin}${window.location.pathname}?layout=${saveState.id}`}</code>
-        </p>
-      )}
-
-      {saveState.status === "rejected" && (
-        <div className="validation-panel" role="alert">
-          <h2 className="validation-panel-heading">
-            The server rejected this save ({saveState.validation.errors.length} issue
-            {saveState.validation.errors.length === 1 ? "" : "s"})
-          </h2>
-          <ul>
-            {saveState.validation.errors.map((e, i) => (
-              <li key={i} className={`validation-item validation-item--${e.kind}`}>
-                {e.message}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {saveState.status === "error" && <p className="state-message error">Save failed: {saveState.message}</p>}
-
-      <section className="catalog-section" aria-labelledby="shelf-picker-heading">
-        <h2 id="shelf-picker-heading">Shelf</h2>
-        <p className="section-note">
-          Every real 10-inch shelf converges on ~254mm width, so building here uses the one standardized shelf —
-          browse the full real catalog on the Catalog tab.
-        </p>
-        {!error && shelves === null && <p className="state-message">Loading shelf…</p>}
-        {shelves !== null && shelves.filter((s) => s.isStandard).length === 0 && (
-          <p className="state-message">No standardized shelf flagged in the catalog yet.</p>
-        )}
-        {shelves !== null && shelves.filter((s) => s.isStandard).length > 0 && (
-          <ul className="shelf-picker">
-            {shelves
-              .filter((s) => s.isStandard)
-              .map((s) => (
-                <li key={s.id}>
+          {generationState.status === "ready" && (
+            <div ref={faceplatePanelRef} className="faceplate-generation-result">
+              <div className="faceplate-generation-header">
+                <h2 className="validation-panel-heading">Generated Faceplate — U{generationState.startU}</h2>
+                <div className="faceplate-generation-actions">
+                  <button type="button" className="save-button" onClick={handleDownloadSTL}>
+                    Download STL
+                  </button>
                   <button
                     type="button"
-                    className={`shelf-picker-item ${selection?.type === "shelf" && selection.id === s.id ? "shelf-picker-item--selected" : ""}`}
-                    onClick={() => selectShelf(s.id)}
+                    className="generate-faceplate-button"
+                    onClick={() => setPreviewCollapsed((c) => !c)}
+                    aria-expanded={!previewCollapsed}
+                    aria-controls="faceplate-preview-region"
                   >
-                    <span className="item-name">{s.name}</span>
-                    <span className="shelf-picker-spec">
-                      {s.widthMm}mm × {s.uHeight}U
-                    </span>
+                    {previewCollapsed ? "Show preview" : "Hide preview"}
                   </button>
-                </li>
-              ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="catalog-section" aria-labelledby="device-picker-heading">
-        <h2 id="device-picker-heading">Devices</h2>
-        <p className="section-note">Drag a device onto a placed shelf's face to position it.</p>
-        {!error && devices === null && <p className="state-message">Loading devices…</p>}
-        {devices !== null && devices.filter((d) => !d.isKitItem).length === 0 && (
-          <p className="state-message">No placeable devices in the catalog yet.</p>
-        )}
-        {devices !== null && devices.filter((d) => !d.isKitItem).length > 0 && (
-          <ul className="shelf-picker">
-            {devices
-              .filter((d) => !d.isKitItem)
-              .map((d) => (
-                <li key={d.id}>
-                  <div
-                    className="shelf-picker-item shelf-picker-item--draggable"
-                    draggable
-                    role="button"
-                    tabIndex={0}
-                    onDragStart={(e) => handleDragStart(e, "device", d.id)}
+                  <button
+                    type="button"
+                    className="rack-row-remove"
+                    onClick={() => setGenerationState({ status: "idle" })}
+                    aria-label="Close faceplate preview"
                   >
-                    <span className="item-name">{d.name}</span>
-                    <span className="shelf-picker-spec">
-                      {d.widthMm ? `${d.widthMm}mm wide` : "width unmeasured"} · {d.depthMm}mm deep · {d.weightKg}kg ·{" "}
-                      {d.wattage}W
-                    </span>
-                  </div>
-                </li>
-              ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="catalog-section" aria-labelledby="keystone-picker-heading">
-        <h2 id="keystone-picker-heading">Keystones</h2>
-        <p className="section-note">Drag a keystone onto a placed shelf's face to position it.</p>
-        {!error && keystones === null && <p className="state-message">Loading keystones…</p>}
-        {keystones !== null && keystones.length === 0 && (
-          <p className="state-message">No keystones in the catalog yet.</p>
-        )}
-        {keystones !== null && keystones.length > 0 && (
-          <ul className="shelf-picker">
-            {keystones.map((k) => (
-              <li key={k.id}>
-                <div
-                  className="shelf-picker-item shelf-picker-item--draggable"
-                  draggable
-                  role="button"
-                  tabIndex={0}
-                  onDragStart={(e) => handleDragStart(e, "keystone", k.id)}
-                >
-                  <span className="item-name">{k.name}</span>
-                  <span className="shelf-picker-spec">
-                    {k.widthMm}mm × {k.heightMm}mm
-                  </span>
+                    ×
+                  </button>
                 </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+              </div>
+              {/* Collapsing unmounts the three.js scene rather than hiding
+                  it with CSS — no point keeping a WebGL render loop running
+                  for a canvas nobody can see. The geometry stays in state,
+                  so Download still works while collapsed. */}
+              {!previewCollapsed && (
+                <div id="faceplate-preview-region">
+                  <Suspense fallback={<p className="state-message">Loading 3D preview…</p>}>
+                    <FaceplatePreview geometry={generationState.geometry} />
+                  </Suspense>
+                </div>
+              )}
+            </div>
+          )}
+
+          {validation && !validation.valid && (
+            <div className="validation-panel" role="alert">
+              <h2 className="validation-panel-heading">Issues ({validation.errors.length})</h2>
+              <ul>
+                {validation.errors.map((e, i) => (
+                  <li key={i} className={`validation-item validation-item--${e.kind}`}>
+                    {e.message}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="save-share">
+            <input
+              type="text"
+              className="layout-name-input"
+              placeholder="Name this layout"
+              value={layoutName}
+              onChange={(e) => setLayoutName(e.target.value)}
+            />
+            <button type="button" className="save-button" onClick={handleSave} disabled={saveState.status === "saving"}>
+              {saveState.status === "saving" ? "Saving…" : "Save & Share"}
+            </button>
+          </div>
+
+          {saveState.status === "saved" && (
+            <p className="state-message save-success">
+              Saved. Share this link: <code>{`${window.location.origin}${window.location.pathname}?layout=${saveState.id}`}</code>
+            </p>
+          )}
+
+          {saveState.status === "rejected" && (
+            <div className="validation-panel" role="alert">
+              <h2 className="validation-panel-heading">
+                The server rejected this save ({saveState.validation.errors.length} issue
+                {saveState.validation.errors.length === 1 ? "" : "s"})
+              </h2>
+              <ul>
+                {saveState.validation.errors.map((e, i) => (
+                  <li key={i} className={`validation-item validation-item--${e.kind}`}>
+                    {e.message}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {saveState.status === "error" && <p className="state-message error">Save failed: {saveState.message}</p>}
+
+        </div>
+      </div>
     </>
   );
 }

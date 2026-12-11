@@ -37,6 +37,59 @@ a {
   margin-bottom: 2.5rem;
 }
 
+/* Build page only: two columns need more room than the 960px reading
+   width the Catalog and Shared pages use. :has() scopes the change to
+   whichever view is mounted, so App.tsx doesn't need to know about it. */
+#root:has(.builder-layout) {
+  max-width: 1280px;
+}
+
+.builder-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+}
+
+/* Sticky with its own scroll: the parts list stays beside the rack no
+   matter how far down the page you are, so a drag never needs a scroll. */
+.builder-parts {
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  padding-right: 0.5rem;
+}
+
+.builder-parts .catalog-section {
+  margin-bottom: 1.75rem;
+}
+
+.builder-parts .shelf-picker-item {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+}
+
+.builder-workspace {
+  min-width: 0;
+}
+
+/* Below ~900px there's no room for two columns next to a to-scale shelf
+   face, so stack them. The parts list stops being sticky here — a sticky
+   panel on a phone would cover the rack. */
+@media (max-width: 900px) {
+  .builder-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .builder-parts {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
 .view-nav {
   display: flex;
   gap: 0.5rem;
@@ -179,6 +232,7 @@ a {
 .rack-elevation {
   border: 1px solid var(--border);
   margin-bottom: 1.5rem;
+  overflow-x: auto; /* a 254mm face is 508px at true scale — scroll rather than squash it */
 }
 
 .validation-panel {
@@ -325,6 +379,33 @@ a {
 
 .faceplate-generation-result {
   border: 1px solid var(--accent-slate);
+  padding: 0.85rem 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.faceplate-generation-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.faceplate-generation-header .validation-panel-heading {
+  margin: 0;
+}
+
+.faceplate-generation-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.faceplate-blocked {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
   padding: 0.85rem 1rem;
   margin-bottom: 1.5rem;
 }

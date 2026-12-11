@@ -14,7 +14,7 @@ import {
   type ValidationResult,
 } from "../lib/api";
 import { canPlaceAt } from "../lib/placement";
-import { canPlaceHorizontally, snapToGrid } from "../lib/horizontalPlacement";
+import { previewDrop, type DropPreview } from "../lib/dropPreview";
 import { validateLayoutClient } from "../lib/validate";
 import { removePlacedItem } from "../lib/shelfEdits";
 import { lazy, Suspense } from "react";
@@ -48,6 +48,10 @@ type Selection = { type: "shelf"; id: string } | null;
 // justified" call already made for the main rack elevation.
 type DragPayload = { kind: "device" | "keystone"; id: string };
 
+// Which shelf face the cursor is over mid-drag, and what would happen if
+// it were released right there — drives the ghost highlight.
+type DropTarget = { startU: number; preview: DropPreview; widthMm: number | null };
+
 type SaveState =
   | { status: "idle" }
   | { status: "saving" }
@@ -77,6 +81,11 @@ export function RackBuilder() {
   const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
   const [generationState, setGenerationState] = useState<GenerationState>({ status: "idle" });
   const [previewCollapsed, setPreviewCollapsed] = useState(false);
+  // Held in state, not read from dataTransfer during dragover: browsers
+  // only expose dataTransfer's contents on drop (its "protected mode"),
+  // so dragover can see THAT something is being dragged, not WHAT.
+  const [dragging, setDragging] = useState<DragPayload | null>(null);
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const faceplatePanelRef = useRef<HTMLDivElement>(null);
 
   // Any change to the layout makes an already-generated faceplate stale —
@@ -169,67 +178,112 @@ export function RackBuilder() {
     setPlacedShelves((prev) => removePlacedItem(prev, startU, kind, id, xPositionMm));
   }
 
-  // Real drop handler for horizontal placement — reads what's being
-  // dragged from the native dataTransfer payload, converts the drop's
-  // pixel position into a real mm position relative to the face bar's
-  // own bounding rect, snaps to the real 2mm grid, and runs the
-  // mechanical overlap guard before accepting it. No fit/spacing
-  // validation here — that's a separate, later check, same relationship
-  // the vertical placement guard had to the width/depth/weight checks
-  // before those existed.
+  function widthOf(payload: DragPayload): number | null {
+    return payload.kind === "device"
+      ? (devicesById.get(payload.id)?.widthMm ?? null)
+      : (keystonesById.get(payload.id)?.widthMm ?? null);
+  }
+
+  // Converts the cursor's pixel position into a real mm position relative
+  // to the face bar's own left edge, then asks previewDrop what would
+  // happen there. Called on every dragover AND on the drop itself, so the
+  // highlight and the real placement can't disagree.
+  function computeDrop(
+    e: React.DragEvent<HTMLDivElement>,
+    startU: number,
+    faceWidthMm: number,
+    payload: DragPayload
+  ): DropPreview | null {
+    const placement = placedShelves.find((p) => p.startU === startU);
+    const shelf = placement ? shelvesById.get(placement.shelfId) : undefined;
+    if (!placement || !shelf || !rackProfile) return null;
+
+    const existingItems = [
+      ...placement.placedDevices.map((pd) => ({
+        xPositionMm: pd.xPositionMm ?? 0,
+        widthMm: devicesById.get(pd.deviceId)?.widthMm ?? null,
+      })),
+      ...(placement.placedKeystones ?? []).map((pk) => ({
+        xPositionMm: pk.xPositionMm,
+        widthMm: keystonesById.get(pk.keystoneId)?.widthMm ?? null,
+      })),
+    ];
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    return previewDrop({
+      rawMm: (e.clientX - rect.left) / PX_PER_MM,
+      gridMm: HORIZONTAL_GRID_MM,
+      faceWidthMm,
+      usableWidthMm: shelf.usableWidthMm,
+      minSpacingMm: rackProfile.minSpacingMm,
+      widthMm: widthOf(payload),
+      existingItems,
+    });
+  }
+
+  function handleDragOver(e: React.DragEvent<HTMLDivElement>, startU: number, faceWidthMm: number) {
+    if (!dragging) return; // something dragged in from outside the page — not ours to handle
+    const preview = computeDrop(e, startU, faceWidthMm, dragging);
+    if (!preview) return;
+
+    // Only allow the drop (preventDefault) when it would actually be
+    // accepted — the browser then shows a "not allowed" cursor on its own
+    // for blocked spots, matching the red ghost.
+    if (preview.status !== "blocked") e.preventDefault();
+    e.dataTransfer.dropEffect = preview.status === "blocked" ? "none" : "copy";
+
+    // dragover fires many times a second even when the cursor is still;
+    // only re-render when the snapped spot or outcome actually changes.
+    setDropTarget((current) =>
+      current &&
+      current.startU === startU &&
+      current.preview.xPositionMm === preview.xPositionMm &&
+      current.preview.status === preview.status
+        ? current
+        : { startU, preview, widthMm: widthOf(dragging) }
+    );
+  }
+
+  function handleDragLeave(e: React.DragEvent<HTMLDivElement>) {
+    // dragleave also fires when moving onto a child of the bar (a placed
+    // item) — only clear when the cursor has really left the bar.
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    setDropTarget(null);
+  }
+
   function handleDrop(e: React.DragEvent<HTMLDivElement>, startU: number, faceWidthMm: number) {
     e.preventDefault();
+    setDropTarget(null);
     const raw = e.dataTransfer.getData("application/json");
     if (!raw) return;
     const payload: DragPayload = JSON.parse(raw);
 
-    const rect = e.currentTarget.getBoundingClientRect();
-    const dropXPx = e.clientX - rect.left;
-    const rawMm = dropXPx / PX_PER_MM;
-    const xPositionMm = snapToGrid(rawMm, HORIZONTAL_GRID_MM);
-    if (xPositionMm > faceWidthMm) return; // dropped past the rendered face entirely
+    const preview = computeDrop(e, startU, faceWidthMm, payload);
+    if (!preview || preview.status === "blocked") return;
+    const { xPositionMm } = preview;
 
-    const placement = placedShelves.find((p) => p.startU === startU);
-    if (!placement) return;
-
-    const existingItems = [
-      ...placement.placedDevices.map((pd) => {
-        const d = devicesById.get(pd.deviceId);
-        return { xPositionMm: pd.xPositionMm ?? 0, widthMm: d?.widthMm ?? null };
-      }),
-      ...(placement.placedKeystones ?? []).map((pk) => {
-        const k = keystonesById.get(pk.keystoneId);
-        return { xPositionMm: pk.xPositionMm, widthMm: k?.widthMm ?? null };
-      }),
-    ];
-
-    if (payload.kind === "device") {
-      const device = devicesById.get(payload.id);
-      if (!canPlaceHorizontally(device?.widthMm ?? null, xPositionMm, existingItems)) return;
-      setPlacedShelves((prev) =>
-        prev.map((p) =>
-          p.startU === startU
-            ? { ...p, placedDevices: [...p.placedDevices, { deviceId: payload.id, xPositionMm }] }
-            : p
-        )
-      );
-    } else {
-      const keystone = keystonesById.get(payload.id);
-      if (!canPlaceHorizontally(keystone?.widthMm ?? null, xPositionMm, existingItems)) return;
-      setPlacedShelves((prev) =>
-        prev.map((p) =>
-          p.startU === startU
-            ? { ...p, placedKeystones: [...(p.placedKeystones ?? []), { keystoneId: payload.id, xPositionMm }] }
-            : p
-        )
-      );
-    }
+    setPlacedShelves((prev) =>
+      prev.map((p) => {
+        if (p.startU !== startU) return p;
+        return payload.kind === "device"
+          ? { ...p, placedDevices: [...p.placedDevices, { deviceId: payload.id, xPositionMm }] }
+          : { ...p, placedKeystones: [...(p.placedKeystones ?? []), { keystoneId: payload.id, xPositionMm }] };
+      })
+    );
   }
 
   function handleDragStart(e: React.DragEvent, kind: "device" | "keystone", id: string) {
     const payload: DragPayload = { kind, id };
     e.dataTransfer.setData("application/json", JSON.stringify(payload));
     e.dataTransfer.effectAllowed = "copy";
+    setDragging(payload);
+  }
+
+  // Fires on the dragged element whether the drop landed, was rejected,
+  // or was cancelled with Esc — the one reliable place to clean up.
+  function handleDragEnd() {
+    setDragging(null);
+    setDropTarget(null);
   }
 
   async function handleSave() {
@@ -366,7 +420,8 @@ export function RackBuilder() {
             <div
               className="shelf-face-bar"
               style={{ width: `${faceWidthPx}px` }}
-              onDragOver={(e) => e.preventDefault()}
+              onDragOver={(e) => handleDragOver(e, u, faceWidthMm)}
+              onDragLeave={handleDragLeave}
               onDrop={(e) => handleDrop(e, u, faceWidthMm)}
             >
               {placedItems.map((item, i) => (
@@ -380,7 +435,23 @@ export function RackBuilder() {
                   title={`${item.name} @ ${item.xPositionMm}mm`}
                 />
               ))}
+              {dropTarget?.startU === u && (
+                <div
+                  className={`shelf-face-ghost shelf-face-ghost--${dropTarget.preview.status}`}
+                  style={{
+                    left: `${dropTarget.preview.xPositionMm * PX_PER_MM}px`,
+                    width: dropTarget.widthMm ? `${dropTarget.widthMm * PX_PER_MM}px` : "12px",
+                  }}
+                  aria-hidden="true"
+                />
+              )}
             </div>
+            {dropTarget?.startU === u && (
+              <span className={`shelf-face-drop-hint shelf-face-drop-hint--${dropTarget.preview.status}`}>
+                {dropTarget.preview.xPositionMm}mm
+                {dropTarget.preview.reason ? ` — ${dropTarget.preview.reason}` : " — fits"}
+              </span>
+            )}
             {isApproximate && (
               <span className="shelf-face-note">
                 Approximate — real usable width not yet measured for this shelf.
@@ -512,6 +583,7 @@ export function RackBuilder() {
                         role="button"
                         tabIndex={0}
                         onDragStart={(e) => handleDragStart(e, "device", d.id)}
+                    onDragEnd={handleDragEnd}
                       >
                         <span className="item-name">{d.name}</span>
                         <span className="shelf-picker-spec">
@@ -542,6 +614,7 @@ export function RackBuilder() {
                       role="button"
                       tabIndex={0}
                       onDragStart={(e) => handleDragStart(e, "keystone", k.id)}
+                  onDragEnd={handleDragEnd}
                     >
                       <span className="item-name">{k.name}</span>
                       <span className="shelf-picker-spec">

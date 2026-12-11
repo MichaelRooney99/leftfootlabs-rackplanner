@@ -6,6 +6,7 @@
   --text-dim: #9a9d9f;
   --accent-amber: #e8a33d;
   --accent-slate: #7597ac;
+  --accent-red: #e06c5c; /* only for "this drop will be rejected" — amber already means "warning" */
 
   --font-ui: "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -472,6 +473,44 @@ a {
 .shelf-face-item--keystone {
   background: var(--accent-amber);
   border-color: var(--accent-amber);
+}
+
+/* Drag-over ghost: where the item will land if released right now.
+   Dashed outline so it reads as "not placed yet", and pointer-events off
+   so it never becomes the drag target itself. */
+.shelf-face-ghost {
+  position: absolute;
+  top: 0.15rem;
+  bottom: 0.15rem;
+  border: 2px dashed var(--accent-slate);
+  background: rgba(117, 151, 172, 0.25);
+  pointer-events: none;
+}
+
+.shelf-face-ghost--warning {
+  border-color: var(--accent-amber);
+  background: rgba(232, 163, 61, 0.25);
+}
+
+.shelf-face-ghost--blocked {
+  border-color: var(--accent-red);
+  background: rgba(224, 108, 92, 0.25);
+}
+
+.shelf-face-drop-hint {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--accent-slate);
+  margin-bottom: 0.4rem;
+}
+
+.shelf-face-drop-hint--warning {
+  color: var(--accent-amber);
+}
+
+.shelf-face-drop-hint--blocked {
+  color: var(--accent-red);
 }
 
 .shelf-face-note {

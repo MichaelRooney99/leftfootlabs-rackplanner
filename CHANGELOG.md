@@ -1,5 +1,90 @@
 # Changelog
 
+## 2026-12-10 — Build Page Two-Column Layout, Drop Preview, and Post-Placement Fixes (12)
+
+### Summary
+First real browser pass over the faceplate flow since `06b`–`06d`
+shipped. Using it turned up a layout problem (every placement meant
+scrolling mid-drag), a preview panel that couldn't be dismissed, and
+confirmed both `12` items. All of it is fixed: the Build page is two
+columns, drags show exactly where an item will land before release,
+one click removes one item, and placed items can be dragged to a new
+position on the same shelf or another one. `12` is complete.
+
+### Added
+- Two-column Build page: a sticky, independently scrolling parts column
+  (rack size, shelf, devices, keystones) beside the rack and its
+  outputs. Stacks into one column under 900px. The page widens to
+  1280px only on the Build view (`#root:has(.builder-layout)`); Catalog
+  and Shared keep the 960px reading width.
+- Faceplate result panel: Download STL, Hide/Show preview and Close in
+  the panel header. Hiding unmounts the three.js scene (no render loop
+  for an invisible canvas); Download still works while hidden. The
+  "not generated" message is dismissible.
+- Drop preview while dragging over a shelf face: a dashed ghost at the
+  exact snapped landing spot plus a one-line hint. Slate = fits; amber
+  = accepted but the Issues panel will flag it (ear clearance, spacing,
+  overflow); red = rejected (overlap or past the face), with the
+  browser's "not allowed" cursor via `dropEffect = "none"`.
+- `lib/dropPreview.ts` — `previewDrop()`, the single function behind
+  both the ghost and the real drop, so they can't disagree. Warning
+  rules mirror `validate.ts`, including skipping checks on unmeasured
+  widths.
+- Drag-to-move for placed items (`12` #2), within a shelf or across
+  shelves. The item's own current spot is excluded from overlap checks,
+  the grab offset is preserved, and the original fades while moving.
+  Dropping off a shelf or pressing Esc cancels.
+- `lib/shelfEdits.ts` — `removePlacedItem()` and `movePlacedItem()`
+  as pure, tested functions.
+- 19 new frontend tests (5 remove, 5 move, 9 drop preview).
+
+### Changed
+- `FaceplatePreview` resizes with a `ResizeObserver` on its container
+  instead of a window `resize` listener — inside a grid column its
+  width can change without the window changing.
+- A generated faceplate is cleared whenever the layout changes, so a
+  stale STL can no longer be downloaded after editing the shelf.
+- The result panel scrolls into view (`block: "nearest"`) after
+  generating.
+- A shelf's placed-item list is sorted left to right by position.
+- Placed-item React keys include the index (identical unmeasured
+  devices can share id and position).
+- `handleDrop` now goes through `previewDrop` instead of calling
+  `snapToGrid` / `canPlaceHorizontally` directly.
+- Public code comments scrubbed of scope-doc references
+  (`horizontalPlacement.ts`, `shelfEdits.ts`).
+
+### Fixed
+- Removing one of several identical keystones/devices removed all of
+  them (`12` #1). Matching id + `xPositionMm` alone still wasn't enough:
+  unmeasured device widths let two identical devices share a position,
+  so removal now deletes only the first match.
+- The faceplate preview panel could not be closed or collapsed.
+
+### Investigated
+- A drag-and-drop library — not needed; native HTML5 DnD plus a little
+  state covers the ghost and moves. `dataTransfer` is only readable on
+  drop ("protected mode"), so the dragged item is held in React state
+  for `dragover`.
+- Playwright `mouse.down/move` for verifying the ghost — Chromium fires
+  no drag events until release, so mid-drag states were verified by
+  dispatching real `DragEvent`s with a `DataTransfer` instead.
+- Drag-off-the-shelf to remove — not done; removal stays an explicit X
+  button so a missed drop never deletes anything.
+
+### Verified
+- Backend 66/66, frontend 58/58, `tsc` clean, production build clean
+  (main bundle ~169KB; the three.js chunk is still lazy).
+- Browser-checked: two-column layout at 1400px and stacked at 700px;
+  remove-one; generate/hide/show/close; preview cleared on layout
+  change; ghost in all three states; nudge 2mm (no self-overlap);
+  move onto a neighbor rejected; move across shelves; cancel restores
+  the faded original.
+- Two-column layout, preview panel and drop preview confirmed with a
+  real mouse by Mike in his own browser.
+- Not yet verified: drag-to-move with a real mouse, and the deployed
+  site after this change.
+
 ## 2026-09-16 — Faceplate STL Generation (06d), Faceplate Constants, and the Standard-Shelf Swap
 
 ### Summary

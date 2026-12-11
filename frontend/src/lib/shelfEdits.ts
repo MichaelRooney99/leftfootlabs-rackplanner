@@ -1,8 +1,8 @@
 import type { PlacedShelf } from "./api";
 
 // Pulled out of RackBuilder as a pure function so it can be tested
-// without rendering the page — the bug it fixes (12, #1) was invisible
-// to every existing test because the removal logic lived inline in a
+// without rendering the page — the bug it fixes was invisible to every
+// existing test because the removal logic lived inline in a
 // component.
 //
 // The bug: removal filtered on id alone, so removing one of three
@@ -47,10 +47,10 @@ export interface PlacedItemRef {
   xPositionMm: number;
 }
 
-// Moves one item to a new position, on the same shelf or a different one
-// (12, #2). Built as remove-then-add on purpose, reusing removePlacedItem,
+// Moves one item to a new position, on the same shelf or a different one.
+// Built as remove-then-add on purpose, reusing removePlacedItem,
 // so a move can never remove more than the one item it was asked to —
-// the exact bug 12 #1 just fixed. If the item isn't found, nothing
+// the exact remove-everything bug fixed above. If the item isn't found, nothing
 // changes: a move must never duplicate an item by adding without removing.
 export function movePlacedItem(
   placedShelves: PlacedShelf[],

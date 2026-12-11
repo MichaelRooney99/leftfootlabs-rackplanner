@@ -12,8 +12,8 @@
 // so returning false here would make horizontal placement untestable
 // against real data; returning true pretends to a certainty that isn't
 // there. Allowing the placement while genuinely unable to check is the
-// same real precedent 03d already set for a shelf's unmeasured weight
-// capacity — skip the check, don't guess an answer either direction.
+// same precedent the shelf weight check already sets for an unmeasured
+// weight capacity — skip the check, don't guess an answer either direction.
 export function canPlaceHorizontally(
   widthMm: number | null,
   xPositionMm: number,

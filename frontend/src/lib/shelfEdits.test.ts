@@ -7,7 +7,7 @@ function shelfWith(overrides: Partial<PlacedShelf> = {}): PlacedShelf {
 }
 
 describe("removePlacedItem", () => {
-  it("removes only the clicked keystone when several identical ones are on the shelf (the 12 #1 bug)", () => {
+  it("removes only the clicked keystone when several identical ones are on the shelf (the remove-all bug)", () => {
     const before = [
       shelfWith({
         placedKeystones: [

@@ -48,6 +48,17 @@ until community submissions are supported.
   built from real UPS discharge data
 - `GET /api/health`
 
+## Using the builder
+
+Pick the standard shelf and click an open rack slot to place it. Drag
+devices and keystones from the parts column onto a shelf's face — a
+dashed outline shows where the item will land before you let go:
+slate if it fits, amber if it will be placed but flagged in the Issues
+panel, red if the drop will be refused. Drag a placed item to move it
+along the shelf or onto another one; the × button removes exactly one
+item. With a valid layout, Generate Faceplate builds a 3D preview and
+an STL download.
+
 ## Validation
 
 `validateLayout` (backend, authoritative) and `validateLayoutClient`
@@ -61,7 +72,9 @@ shelf's face — overflow, ear clearance and spacing between items.
 - Community shelf/device submissions
 - Power/runtime estimate in the builder UI
 - Device cutouts in faceplates (no real device widths measured yet)
-- Dragging an already-placed item to reposition it
+- A non-drag way to place and move items (click or keyboard) — drag is
+  currently the only way, which doesn't yet meet WCAG 2.2's
+  dragging-movements criterion
 
 ## Local dev
 

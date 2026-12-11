@@ -475,6 +475,20 @@ a {
   border-color: var(--accent-amber);
 }
 
+.shelf-face-item {
+  cursor: grab;
+}
+
+.shelf-face-item:active {
+  cursor: grabbing;
+}
+
+/* The original stays visible but faded while it's being moved, so you
+   can see where it came from next to the ghost of where it's going. */
+.shelf-face-item--moving {
+  opacity: 0.2;
+}
+
 /* Drag-over ghost: where the item will land if released right now.
    Dashed outline so it reads as "not placed yet", and pointer-events off
    so it never becomes the drag target itself. */

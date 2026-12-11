@@ -16,7 +16,7 @@ import {
 import { canPlaceAt } from "../lib/placement";
 import { previewDrop, type DropPreview } from "../lib/dropPreview";
 import { validateLayoutClient } from "../lib/validate";
-import { removePlacedItem } from "../lib/shelfEdits";
+import { movePlacedItem, removePlacedItem, type PlacedItemRef } from "../lib/shelfEdits";
 import { lazy, Suspense } from "react";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 
@@ -46,7 +46,18 @@ type Selection = { type: "shelf"; id: string } | null;
 // event's dataTransfer payload — real browser drag-and-drop, not a
 // library, per the same "don't reach for a dependency before it's
 // justified" call already made for the main rack elevation.
-type DragPayload = { kind: "device" | "keystone"; id: string };
+//
+// `from` is set when the item is already on a shelf (a move), absent when
+// it's coming from the parts list (a new placement). `grabOffsetMm` is how
+// far into the item the cursor grabbed it, so a moved item stays under the
+// cursor where it was picked up instead of jumping its left edge to the
+// cursor — 0 for new parts, which have always dropped left-edge-at-cursor.
+type DragPayload = {
+  kind: "device" | "keystone";
+  id: string;
+  from?: PlacedItemRef;
+  grabOffsetMm: number;
+};
 
 // Which shelf face the cursor is over mid-drag, and what would happen if
 // it were released right there — drives the ghost highlight.
@@ -200,18 +211,33 @@ export function RackBuilder() {
 
     const existingItems = [
       ...placement.placedDevices.map((pd) => ({
+        kind: "device" as const,
+        id: pd.deviceId,
         xPositionMm: pd.xPositionMm ?? 0,
         widthMm: devicesById.get(pd.deviceId)?.widthMm ?? null,
       })),
       ...(placement.placedKeystones ?? []).map((pk) => ({
+        kind: "keystone" as const,
+        id: pk.keystoneId,
         xPositionMm: pk.xPositionMm,
         widthMm: keystonesById.get(pk.keystoneId)?.widthMm ?? null,
       })),
     ];
 
+    // When moving an item along its own shelf, its current spot mustn't
+    // count against it — otherwise nudging something 2mm would always
+    // "overlap" itself. Same first-match rule as removePlacedItem.
+    const from = payload.from;
+    if (from && from.startU === startU) {
+      const selfIndex = existingItems.findIndex(
+        (item) => item.kind === from.kind && item.id === from.id && item.xPositionMm === from.xPositionMm
+      );
+      if (selfIndex !== -1) existingItems.splice(selfIndex, 1);
+    }
+
     const rect = e.currentTarget.getBoundingClientRect();
     return previewDrop({
-      rawMm: (e.clientX - rect.left) / PX_PER_MM,
+      rawMm: (e.clientX - rect.left) / PX_PER_MM - payload.grabOffsetMm,
       gridMm: HORIZONTAL_GRID_MM,
       faceWidthMm,
       usableWidthMm: shelf.usableWidthMm,
@@ -230,7 +256,10 @@ export function RackBuilder() {
     // accepted — the browser then shows a "not allowed" cursor on its own
     // for blocked spots, matching the red ghost.
     if (preview.status !== "blocked") e.preventDefault();
-    e.dataTransfer.dropEffect = preview.status === "blocked" ? "none" : "copy";
+    // dropEffect has to match what the drag started with (effectAllowed),
+    // or the browser refuses the drop: "move" for a placed item, "copy"
+    // for a new part.
+    e.dataTransfer.dropEffect = preview.status === "blocked" ? "none" : dragging.from ? "move" : "copy";
 
     // dragover fires many times a second even when the cursor is still;
     // only re-render when the snapped spot or outcome actually changes.
@@ -262,6 +291,12 @@ export function RackBuilder() {
     if (!preview || preview.status === "blocked") return;
     const { xPositionMm } = preview;
 
+    const from = payload.from;
+    if (from) {
+      setPlacedShelves((prev) => movePlacedItem(prev, from, startU, xPositionMm));
+      return;
+    }
+
     setPlacedShelves((prev) =>
       prev.map((p) => {
         if (p.startU !== startU) return p;
@@ -273,10 +308,26 @@ export function RackBuilder() {
   }
 
   function handleDragStart(e: React.DragEvent, kind: "device" | "keystone", id: string) {
-    const payload: DragPayload = { kind, id };
+    const payload: DragPayload = { kind, id, grabOffsetMm: 0 };
     e.dataTransfer.setData("application/json", JSON.stringify(payload));
     e.dataTransfer.effectAllowed = "copy";
     setDragging(payload);
+  }
+
+  // Picking up an item that's already on a shelf. stopPropagation keeps
+  // the drag from also registering on the shelf row around it.
+  function handlePlacedDragStart(e: React.DragEvent<HTMLDivElement>, from: PlacedItemRef) {
+    e.stopPropagation();
+    const grabOffsetMm = (e.clientX - e.currentTarget.getBoundingClientRect().left) / PX_PER_MM;
+    const payload: DragPayload = { kind: from.kind, id: from.id, from, grabOffsetMm };
+    e.dataTransfer.setData("application/json", JSON.stringify(payload));
+    e.dataTransfer.effectAllowed = "move";
+    setDragging(payload);
+  }
+
+  function isBeingMoved(startU: number, kind: "device" | "keystone", id: string, xPositionMm: number) {
+    const from = dragging?.from;
+    return !!from && from.startU === startU && from.kind === kind && from.id === id && from.xPositionMm === xPositionMm;
   }
 
   // Fires on the dragged element whether the drop landed, was rejected,
@@ -387,7 +438,10 @@ export function RackBuilder() {
           name: keystonesById.get(pk.keystoneId)?.name ?? pk.keystoneId,
           widthMm: keystonesById.get(pk.keystoneId)?.widthMm ?? null,
         })),
-      ];
+        // Left-to-right, matching the physical face — otherwise a moved
+        // item jumps to the bottom of the list below, since a move is
+        // remove-then-append under the hood.
+      ].sort((a, b) => a.xPositionMm - b.xPositionMm);
 
       rows.push(
         <div key={`filled-${u}`} className="rack-row rack-row--filled">
@@ -427,12 +481,19 @@ export function RackBuilder() {
               {placedItems.map((item, i) => (
                 <div
                   key={`${item.kind}-${item.id}-${item.xPositionMm}-${i}`}
-                  className={`shelf-face-item shelf-face-item--${item.kind}`}
+                  className={`shelf-face-item shelf-face-item--${item.kind} ${
+                    isBeingMoved(u, item.kind, item.id, item.xPositionMm) ? "shelf-face-item--moving" : ""
+                  }`}
                   style={{
                     left: `${item.xPositionMm * PX_PER_MM}px`,
                     width: item.widthMm ? `${item.widthMm * PX_PER_MM}px` : "12px",
                   }}
-                  title={`${item.name} @ ${item.xPositionMm}mm`}
+                  title={`${item.name} @ ${item.xPositionMm}mm — drag to move`}
+                  draggable
+                  onDragStart={(e) =>
+                    handlePlacedDragStart(e, { startU: u, kind: item.kind, id: item.id, xPositionMm: item.xPositionMm })
+                  }
+                  onDragEnd={handleDragEnd}
                 />
               ))}
               {dropTarget?.startU === u && (
@@ -506,7 +567,7 @@ export function RackBuilder() {
         <h1>Build a rack</h1>
         <p>
           Pick a shelf and click an open slot to place it, then drag devices and keystones from the parts list onto the
-          shelf's face.
+          shelf's face. Drag a placed item to move it.
         </p>
       </header>
 

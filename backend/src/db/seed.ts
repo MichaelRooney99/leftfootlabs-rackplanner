@@ -104,7 +104,7 @@ export function seed(): void {
       maxDepthMm: 211.5,
       maxWeightKg: null,
       usableWidthMm: null,
-      isStandard: 1, // the real, exact 254mm x 1U shelf — the one the Build page offers
+      isStandard: 0, // real 254mm x 1U match, but no real usableWidthMm to generate a faceplate from — the universal tray below has the only real one, and now carries the standard flag instead
     },
     {
       id: "community-rack-tray-10inch-1u",
@@ -155,7 +155,7 @@ export function seed(): void {
       maxDepthMm: 133,
       maxWeightKg: null,
       usableWidthMm: 214,
-      isStandard: 0,
+      isStandard: 1, // the one real shelf with a real usableWidthMm — the Build page needs this to actually generate a faceplate, not just match the rack-width standard
     },
   ];
 
@@ -164,11 +164,17 @@ export function seed(): void {
   }
 
   // INSERT OR IGNORE above is a no-op against a row that already exists
-  // from before is_standard was added — same real gap the rack_profiles
-  // min_spacing_mm backfill had to close once already. A real UPDATE
-  // here, not relying on the insert, so an existing local database's
-  // already-seeded shelf actually gets flagged correctly too.
-  db.prepare(`UPDATE shelves SET is_standard = 1 WHERE id = 'community-10-inch-rack-shelf'`).run();
+  // from before is_standard was added, or from before this specific
+  // swap — same real gap the rack_profiles min_spacing_mm backfill had
+  // to close once already. A real UPDATE here, not relying on the
+  // insert, so an existing local database's already-seeded rows
+  // actually reflect the current real choice, not just a fresh one.
+  // Real swap: community-10-inch-rack-shelf matched the rack-width
+  // standard exactly but has no real usableWidthMm to generate a
+  // faceplate from — community-universal-tray-13cm is the only shelf
+  // with one (214mm, real measured), so it carries the flag instead.
+  db.prepare(`UPDATE shelves SET is_standard = 0 WHERE id = 'community-10-inch-rack-shelf'`).run();
+  db.prepare(`UPDATE shelves SET is_standard = 1 WHERE id = 'community-universal-tray-13cm'`).run();
 
   // One real keystone entry — every real keystone jack shares the exact
   // same standardized 14.5mm x 16.0mm face regardless of connector type

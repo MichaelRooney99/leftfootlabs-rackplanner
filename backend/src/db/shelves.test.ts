@@ -114,20 +114,23 @@ describe("shelf row -> Shelf shape", () => {
     expect(tpLink!.maxDepthMm).toBe(102.53);
   });
 
-  it("getRackProfile returns the seeded universal 10-inch standard, including the real 8mm minimum spacing", () => {
+  it("getRackProfile returns the seeded universal 10-inch standard, including the real 8mm minimum spacing and faceplate constants", () => {
     const profile = getRackProfile();
     expect(profile.widthMm).toBe(254);
     expect(profile.toleranceMm).toBe(2);
     expect(profile.uHeightMm).toBe(44.45);
     expect(profile.minSpacingMm).toBe(8);
+    expect(profile.faceplateHeightMm).toBe(44.4);
+    expect(profile.faceplateThicknessMm).toBe(2.4);
   });
 
-  it("exactly one shelf is flagged standard — the real 254mm x 1U shelf, not an invented entry", () => {
+  it("exactly one shelf is flagged standard — the universal tray, since it's the only one with a real usableWidthMm to generate from", () => {
     const shelves = getAllApprovedShelves();
     const standard = shelves.filter((s) => s.isStandard);
     expect(standard).toHaveLength(1);
-    expect(standard[0].id).toBe("community-10-inch-rack-shelf");
+    expect(standard[0].id).toBe("community-universal-tray-13cm");
     expect(standard[0].widthMm).toBe(254);
     expect(standard[0].uHeight).toBe(1);
+    expect(standard[0].usableWidthMm).toBe(214);
   });
 });

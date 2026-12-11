@@ -84,6 +84,8 @@ export interface RackProfile {
   toleranceMm: number;
   uHeightMm: number;
   minSpacingMm: number;
+  faceplateHeightMm: number;
+  faceplateThicknessMm: number;
 }
 
 export async function fetchRackProfile(): Promise<RackProfile> {

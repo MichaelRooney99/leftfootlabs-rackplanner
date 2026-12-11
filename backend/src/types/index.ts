@@ -76,6 +76,8 @@ export interface RackProfile {
   toleranceMm: number;
   uHeightMm: number;
   minSpacingMm: number;
+  faceplateHeightMm: number;
+  faceplateThicknessMm: number;
 }
 
 // A device no longer carries its own rack position — it's nested under

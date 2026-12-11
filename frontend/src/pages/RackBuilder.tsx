@@ -16,6 +16,20 @@ import {
 import { canPlaceAt } from "../lib/placement";
 import { canPlaceHorizontally, snapToGrid } from "../lib/horizontalPlacement";
 import { validateLayoutClient } from "../lib/validate";
+import { lazy, Suspense } from "react";
+import type { Geom3 } from "@jscad/modeling/src/geometries/types";
+
+// Lazy-loaded, not a static import — this component alone pulls in
+// three.js, and pairs with the dynamic import()s in
+// handleGenerateFaceplate below for the JSCAD generation code. A real
+// production build confirmed why this matters: the main bundle went
+// from ~164KB to 823KB (227KB gzipped) with these bundled statically —
+// most people visiting this page never touch the faceplate feature and
+// shouldn't have to download three.js and JSCAD to see the rack builder
+// at all.
+const FaceplatePreview = lazy(() =>
+  import("../components/FaceplatePreview").then((m) => ({ default: m.FaceplatePreview }))
+);
 
 const RACK_SIZE_OPTIONS = [5, 8, 10] as const;
 const HORIZONTAL_GRID_MM = 2;
@@ -40,6 +54,15 @@ type SaveState =
   | { status: "rejected"; validation: ValidationResult }
   | { status: "error"; message: string };
 
+// Real outcome of a generation attempt, not just a boolean — "ready"
+// needs the real geometry to preview and download, "blocked" needs a
+// real reason (either the layout fails validation, or this specific
+// shelf has no real usableWidthMm to generate from).
+type GenerationState =
+  | { status: "idle" }
+  | { status: "blocked"; startU: number; reason: string }
+  | { status: "ready"; startU: number; geometry: Geom3 };
+
 export function RackBuilder() {
   const [shelves, setShelves] = useState<Shelf[] | null>(null);
   const [devices, setDevices] = useState<Device[] | null>(null);
@@ -51,6 +74,7 @@ export function RackBuilder() {
   const [selection, setSelection] = useState<Selection>(null);
   const [layoutName, setLayoutName] = useState("");
   const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
+  const [generationState, setGenerationState] = useState<GenerationState>({ status: "idle" });
 
   useEffect(() => {
     Promise.all([fetchShelves(), fetchDevices(), fetchKeystones(), fetchRackProfile()])
@@ -215,6 +239,55 @@ export function RackBuilder() {
     }
   }
 
+  async function handleGenerateFaceplate(startU: number) {
+    if (validation && !validation.valid) {
+      setGenerationState({
+        status: "blocked",
+        startU,
+        reason: `This layout has ${validation.errors.length} real issue${validation.errors.length === 1 ? "" : "s"} — fix them before generating a faceplate.`,
+      });
+      return;
+    }
+
+    const placement = placedShelves.find((p) => p.startU === startU);
+    const shelf = placement ? shelvesById.get(placement.shelfId) : undefined;
+    if (!placement || !shelf || !rackProfile) return;
+
+    if (shelf.usableWidthMm === null) {
+      setGenerationState({
+        status: "blocked",
+        startU,
+        reason: `${shelf.name} has no real measured usable width — can't generate a faceplate for it yet.`,
+      });
+      return;
+    }
+
+    try {
+      const { generateFaceplateGeometry } = await import("../lib/faceplateGeneration");
+      const geometry = generateFaceplateGeometry(shelf, rackProfile, placement, keystonesById);
+      setGenerationState({ status: "ready", startU, geometry });
+    } catch (err) {
+      setGenerationState({
+        status: "blocked",
+        startU,
+        reason: err instanceof Error ? err.message : "Unknown error generating the faceplate.",
+      });
+    }
+  }
+
+  async function handleDownloadSTL() {
+    if (generationState.status !== "ready") return;
+    const { exportFaceplateSTL } = await import("../lib/faceplateGeneration");
+    const buffer = exportFaceplateSTL(generationState.geometry);
+    const blob = new Blob([buffer], { type: "model/stl" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `faceplate-u${generationState.startU}.stl`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   // Rendered top-down (highest U first) to match how a physical rack
   // actually reads — U1 is the bottom of the rack, not the top.
   const rows = [];
@@ -260,6 +333,15 @@ export function RackBuilder() {
           <div className="rack-row-shelf">
             <div className="rack-row-shelf-header">
               <span className="rack-row-content">{shelf?.name ?? placement.shelfId}</span>
+              {shelf?.usableWidthMm !== null && shelf?.usableWidthMm !== undefined && (
+                <button
+                  type="button"
+                  className="generate-faceplate-button"
+                  onClick={() => handleGenerateFaceplate(u)}
+                >
+                  Generate Faceplate
+                </button>
+              )}
               <button
                 type="button"
                 className="rack-row-remove"
@@ -362,6 +444,22 @@ export function RackBuilder() {
       </div>
 
       <div className="rack-elevation">{rows}</div>
+
+      {generationState.status === "blocked" && (
+        <p className="state-message error">Faceplate not generated: {generationState.reason}</p>
+      )}
+
+      {generationState.status === "ready" && (
+        <div className="faceplate-generation-result">
+          <h2 className="validation-panel-heading">Generated Faceplate — U{generationState.startU}</h2>
+          <Suspense fallback={<p className="state-message">Loading 3D preview…</p>}>
+            <FaceplatePreview geometry={generationState.geometry} />
+          </Suspense>
+          <button type="button" className="save-button" onClick={handleDownloadSTL}>
+            Download STL
+          </button>
+        </div>
+      )}
 
       {validation && !validation.valid && (
         <div className="validation-panel" role="alert">

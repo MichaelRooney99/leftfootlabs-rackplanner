@@ -62,10 +62,17 @@ describe("GET /api/shelves and /api/rack-profile — real requests through the a
     expect(res.status).toBe(404);
   });
 
-  it("GET /api/rack-profile returns the real seeded universal standard, including minSpacingMm", async () => {
+  it("GET /api/rack-profile returns the real seeded universal standard, including minSpacingMm and faceplate constants", async () => {
     const res = await request(app).get("/api/rack-profile");
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ widthMm: 254, toleranceMm: 2, uHeightMm: 44.45, minSpacingMm: 8 });
+    expect(res.body).toEqual({
+      widthMm: 254,
+      toleranceMm: 2,
+      uHeightMm: 44.45,
+      minSpacingMm: 8,
+      faceplateHeightMm: 44.4,
+      faceplateThicknessMm: 2.4,
+    });
   });
 });

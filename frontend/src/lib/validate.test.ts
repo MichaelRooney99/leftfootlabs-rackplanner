@@ -43,7 +43,7 @@ function makeKeystone(overrides: Partial<Keystone> & { id: string }): Keystone {
   };
 }
 
-const RACK_PROFILE: RackProfile = { widthMm: 254, toleranceMm: 2, uHeightMm: 44.45, minSpacingMm: 8 };
+const RACK_PROFILE: RackProfile = { widthMm: 254, toleranceMm: 2, uHeightMm: 44.45, minSpacingMm: 8, faceplateHeightMm: 44.4, faceplateThicknessMm: 2.4 };
 
 describe("validateLayoutClient — parity with the backend's validateLayout", () => {
   const compliantShelf = makeShelf({ id: "compliant", widthMm: 254 });

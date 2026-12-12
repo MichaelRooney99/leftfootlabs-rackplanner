@@ -10,10 +10,11 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { generateTray, toBinarySTL } from "./trayGeometry";
-import { TRAY_DEPTH } from "../src/lib/trayFit";
+import { TRAY_DOWNLOAD_PATH } from "../src/lib/trayFit";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const out = resolve(here, `../public/downloads/leftfootlabs-tray-10in-1u-${TRAY_DEPTH}mm.stl`);
+// Same path the page links to, so the two can't disagree.
+const out = resolve(here, `../public${TRAY_DOWNLOAD_PATH}`);
 
 const started = Date.now();
 const tray = await generateTray();

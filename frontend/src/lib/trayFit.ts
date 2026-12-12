@@ -14,11 +14,21 @@ export const TRAY_WIDTH = 254; // 10-inch rack standard, ear tip to ear tip
 export const TRAY_DEPTH = 200; // set by the deepest device it's for: Lenovo M920q, 182.9mm
 export const TRAY_HEIGHT = 44.2; // a hair under 1U (44.45mm) so neighbouring trays don't bind
 
+// Where the generated tray is served from (public/downloads → site root),
+// and the catalog shelf it corresponds to.
+export const TRAY_DOWNLOAD_PATH = `/downloads/leftfootlabs-tray-10in-1u-${TRAY_DEPTH}mm.stl`;
+export const TRAY_SHELF_ID = "leftfootlabs-tray-10in-1u-200mm";
+
 // ── The fit ──────────────────────────────────────────────────────────
 export const FIT_CLEARANCE = 0.3;
 export const FACE_WIDTH = 200; // visible face between the tray's front flanges
 export const FACEPLATE_THICKNESS = 5;
-export const FACEPLATE_HEIGHT = 42.5;
+export const FLOOR_THICKNESS = 2.5;
+// The faceplate stands on the tray floor and finishes flush with the tray
+// top. (The reference plate is 42.5mm and sits in a groove cut 0.5mm into
+// its tray's floor; standing on the floor keeps the plate a plain
+// rectangle and the floor uncut, for 0.8mm of height.)
+export const FACEPLATE_HEIGHT = TRAY_HEIGHT - FLOOR_THICKNESS; // 41.7
 // The faceplate's ends step down to tabs: the rear 2mm of the plate,
 // reaching past the face into the slots. No feet at the bottom corners.
 export const TAB_THICKNESS = 2;
@@ -28,6 +38,6 @@ export const SLOT_WIDTH = TAB_THICKNESS + FIT_CLEARANCE; // 2.3mm, front to back
 // Centre the slot on the tab so the clearance splits evenly in front of
 // and behind it. The plate's front face is flush with the tray's front.
 export const SLOT_FRONT_Y = FACEPLATE_THICKNESS - TAB_THICKNESS - FIT_CLEARANCE / 2; // 2.85
-// The slot bottoms out 0.8mm into the 2.5mm floor, so a 42.5mm plate
-// standing in it finishes flush with the 44.2mm tray top.
-export const SLOT_BOTTOM_Z = TRAY_HEIGHT - FACEPLATE_HEIGHT; // 1.7
+// The slots stop at the floor surface — the same surface the plate
+// stands on — so nothing is cut into the floor.
+export const SLOT_BOTTOM_Z = FLOOR_THICKNESS; // 2.5

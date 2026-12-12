@@ -417,6 +417,23 @@ a {
   gap: 0.5rem;
 }
 
+.faceplate-fit-note {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  margin: 0.5rem 0 0.75rem;
+}
+
+.faceplate-fit-note a,
+.tray-download-link {
+  color: var(--accent-slate);
+}
+
+.tray-download-link {
+  display: block;
+  font-size: 0.75rem;
+  margin-top: 0.4rem;
+}
+
 .faceplate-blocked {
   display: flex;
   align-items: flex-start;

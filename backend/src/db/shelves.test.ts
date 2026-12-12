@@ -2,77 +2,150 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import request from "supertest";
 
-const TEST_DB_PATH = path.join(os.tmpdir(), `rackplanner-shelves-route-test-${Date.now()}-${process.pid}.db`);
+// Same reasoning as devices.test.ts: db/index.ts opens the database at
+// module load, so RACKPLANNER_DB_PATH has to be set before that import —
+// dynamic imports below, awaited after the env var is set.
+const TEST_DB_PATH = path.join(os.tmpdir(), `rackplanner-test-shelves-${Date.now()}-${process.pid}.db`);
 process.env.RACKPLANNER_DB_PATH = TEST_DB_PATH;
 
-const { db, migrate } = await import("../db/index.js");
-const { seed } = await import("../db/seed.js");
-const { createApp } = await import("../app.js");
+const { db, migrate } = await import("./index.js");
+const { seed } = await import("./seed.js");
+const { getAllApprovedShelves, getShelf, getRackProfile } = await import("./shelves.js");
 
-const app = createApp();
-
-// This is the test db/shelves.test.ts couldn't be — a real HTTP request
-// through the actual Express app. Nothing exercised routes/shelves.ts or
-// the rack-profile endpoint before this file existed at all; both were a
-// real gap discovered while starting the frontend work, since the
-// data-access layer was only ever tested directly, never through a route.
-describe("GET /api/shelves and /api/rack-profile — real requests through the actual Express app", () => {
+describe("shelf row -> Shelf shape", () => {
   beforeAll(() => {
     migrate();
     seed();
   });
 
   afterAll(() => {
+    // db.close() before rmSync — better-sqlite3 holds the file open,
+    // Windows locks it (EPERM) until something closes it first.
     db.close();
     fs.rmSync(TEST_DB_PATH, { force: true });
     fs.rmSync(`${TEST_DB_PATH}-wal`, { force: true });
     fs.rmSync(`${TEST_DB_PATH}-shm`, { force: true });
   });
 
-  it("GET /api/shelves returns 200 and the camelCase wire shape", async () => {
-    const res = await request(app).get("/api/shelves");
+  it("getAllApprovedShelves returns exactly the camelCase Shelf shape", () => {
+    const shelves = getAllApprovedShelves();
+    expect(shelves.length).toBeGreaterThan(0);
 
-    expect(res.status).toBe(200);
-    expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.length).toBe(9);
+    const expectedKeys = [
+      "id",
+      "name",
+      "manufacturer",
+      "widthMm",
+      "uHeight",
+      "maxDepthMm",
+      "maxWeightKg",
+      "usableWidthMm",
+      "isStandard",
+      "source",
+      "status",
+    ].sort();
 
-    const shelf = res.body[0];
-    expect(Object.keys(shelf).sort()).toEqual(
-      ["id", "name", "manufacturer", "widthMm", "uHeight", "maxDepthMm", "maxWeightKg", "usableWidthMm", "isStandard", "source", "status"].sort()
-    );
-    expect(shelf).not.toHaveProperty("width_mm");
-    expect(shelf).not.toHaveProperty("max_depth_mm");
-    expect(shelf).not.toHaveProperty("usable_width_mm");
-    expect(shelf).not.toHaveProperty("is_standard");
+    for (const shelf of shelves) {
+      expect(Object.keys(shelf).sort()).toEqual(expectedKeys);
+      expect(typeof shelf.widthMm).toBe("number");
+      expect(typeof shelf.uHeight).toBe("number");
+      expect(typeof shelf.maxDepthMm).toBe("number");
+      expect(typeof shelf.isStandard).toBe("boolean"); // real boolean, not a raw 0|1 off the row
+    }
   });
 
-  it("GET /api/shelves/:id returns the same shape for a real seeded shelf", async () => {
-    const res = await request(app).get("/api/shelves/dell-optiplex-micro-flush-front");
-
-    expect(res.status).toBe(200);
-    expect(res.body).not.toHaveProperty("width_mm");
-    expect(res.body.widthMm).toBe(253.998);
-    expect(res.body.maxDepthMm).toBe(176.498);
+  it("seeds ten shelves: nine real third-party ones and leftfootLabs' own tray", () => {
+    const shelves = getAllApprovedShelves();
+    expect(shelves.length).toBe(10);
+    expect(shelves.filter((s) => s.manufacturer === "leftfootLabs").map((s) => s.id)).toEqual([
+      "leftfootlabs-tray-10in-1u-200mm",
+    ]);
   });
 
-  it("GET /api/shelves/:id returns 404 for an unknown id", async () => {
-    const res = await request(app).get("/api/shelves/does-not-exist");
-    expect(res.status).toBe(404);
+  it("seeds the two drive mounts from their measured mesh dimensions, not the rotated slicer readout", () => {
+    const ssd = getShelf("community-6x-ssd-mount")!;
+    const hdd = getShelf("community-3-5-hdd-mount")!;
+    expect([ssd.widthMm, ssd.maxDepthMm, ssd.uHeight]).toEqual([254, 94.75, 1]);
+    expect([hdd.widthMm, hdd.maxDepthMm, hdd.uHeight]).toEqual([255, 135.72, 1]);
+    // Neither is a faceplate shelf — they carry their own front panels.
+    expect(ssd.usableWidthMm).toBeNull();
+    expect(hdd.usableWidthMm).toBeNull();
   });
 
-  it("GET /api/rack-profile returns the real seeded universal standard, including minSpacingMm and faceplate constants", async () => {
-    const res = await request(app).get("/api/rack-profile");
+  it("getShelf returns the same shape as a single lookup", () => {
+    const [first] = getAllApprovedShelves();
+    const shelf = getShelf(first.id);
 
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({
-      widthMm: 254,
-      toleranceMm: 2,
-      uHeightMm: 44.45,
-      minSpacingMm: 8,
-      faceplateHeightMm: 44.4,
-      faceplateThicknessMm: 2.4,
-    });
+    expect(shelf).toBeDefined();
+    expect(shelf!.id).toBe(first.id);
+    expect(typeof shelf!.widthMm).toBe("number");
+  });
+
+  it("getShelf returns undefined for an unknown id, not a thrown error", () => {
+    expect(getShelf("does-not-exist")).toBeUndefined();
+  });
+
+  it("all seeded shelves have maxWeightKg as an unmeasured null, not a guessed value", () => {
+    // None of the seeded shelves had a measured weight capacity
+    // available. A non-null value here would mean someone guessed a
+    // number rather than flagging it as unmeasured.
+    const shelves = getAllApprovedShelves();
+    for (const shelf of shelves) {
+      expect(shelf.maxWeightKg).toBeNull();
+    }
+  });
+
+  it("every seeded shelf except the two faceplate trays has usableWidthMm as an unmeasured null, not a guessed value", () => {
+    // Real fact, not the same for every shelf anymore — the universal tray
+    // (see below) has a real measured usableWidthMm, the first one.
+    const shelves = getAllApprovedShelves();
+    const measured = ["community-universal-tray-13cm", "leftfootlabs-tray-10in-1u-200mm"];
+    const unmeasured = shelves.filter((s) => !measured.includes(s.id));
+    expect(unmeasured).toHaveLength(8);
+    for (const shelf of unmeasured) {
+      expect(shelf.usableWidthMm).toBeNull();
+    }
+  });
+
+  it("the universal tray's usable width is its measured 200mm face, not its faceplate's 214mm bounding box", () => {
+    const tray = getShelf("community-universal-tray-13cm");
+    expect(tray).toBeDefined();
+    expect(tray!.widthMm).toBe(254);
+    expect(tray!.maxDepthMm).toBe(133);
+    expect(tray!.usableWidthMm).toBe(200);
+  });
+
+  it("includes the two one-piece bracket shelves with their real measured dimensions", () => {
+    const optiplex = getShelf("dell-optiplex-micro-flush-front");
+    expect(optiplex).toBeDefined();
+    expect(optiplex!.widthMm).toBe(253.998);
+    expect(optiplex!.maxDepthMm).toBe(176.498);
+
+    const tpLink = getShelf("tp-link-tl-sg108e-bracket");
+    expect(tpLink).toBeDefined();
+    expect(tpLink!.widthMm).toBe(254);
+    expect(tpLink!.maxDepthMm).toBe(102.53);
+  });
+
+  it("getRackProfile returns the seeded universal 10-inch standard, including the real 8mm minimum spacing and faceplate constants", () => {
+    const profile = getRackProfile();
+    expect(profile.widthMm).toBe(254);
+    expect(profile.toleranceMm).toBe(2);
+    expect(profile.uHeightMm).toBe(44.45);
+    expect(profile.minSpacingMm).toBe(8);
+    expect(profile.faceplateHeightMm).toBe(41.7);
+    expect(profile.faceplateThicknessMm).toBe(5);
+  });
+
+  it("exactly one shelf is flagged standard — leftfootLabs' own tray, the one the faceplates are designed for", () => {
+    const shelves = getAllApprovedShelves();
+    const standard = shelves.filter((s) => s.isStandard);
+    expect(standard).toHaveLength(1);
+    expect(standard[0].id).toBe("leftfootlabs-tray-10in-1u-200mm");
+    expect(standard[0].widthMm).toBe(254);
+    expect(standard[0].uHeight).toBe(1);
+    expect(standard[0].maxDepthMm).toBe(192); // deep enough for the 182.9mm M920q
+    expect(standard[0].usableWidthMm).toBe(200);
   });
 });

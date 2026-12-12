@@ -74,18 +74,18 @@ export function migrate(): void {
     -- value couldn't exist — a faceplate's height/thickness are real
     -- manufacturing choices for the printed part itself, not something
     -- a third-party shelf's own reference design should dictate.
-    -- Real values: 44.4mm height, 2.4mm thickness — the thickness is a
-    -- real print-verified PETG panel measurement from the leftfootLabs
-    -- frame's own base panel, reused here as cosmetic-only (structural
-    -- bracing was explicitly ruled out), not a per-part remeasurement.
+    -- Values: 41.7mm height, 5mm thickness — set by the slots of the
+    -- leftfootLabs tray the faceplate drops into (frontend/src/lib/
+    -- trayFit.ts holds the full fit, tabs included). Originally 44.4 /
+    -- 2.4, from before the faceplate had a tray to fit.
     CREATE TABLE IF NOT EXISTS rack_profiles (
       id                      INTEGER PRIMARY KEY CHECK (id = 1),
       width_mm                REAL NOT NULL,
       tolerance_mm            REAL NOT NULL,
       u_height_mm             REAL NOT NULL,
       min_spacing_mm          REAL NOT NULL DEFAULT 8,
-      faceplate_height_mm     REAL NOT NULL DEFAULT 44.4,
-      faceplate_thickness_mm  REAL NOT NULL DEFAULT 2.4
+      faceplate_height_mm     REAL NOT NULL DEFAULT 41.7,
+      faceplate_thickness_mm  REAL NOT NULL DEFAULT 5
     );
 
     -- Deliberately not a devices row with nulled-out fields that don't
@@ -167,10 +167,10 @@ export function migrate(): void {
     db.exec(`ALTER TABLE rack_profiles ADD COLUMN min_spacing_mm REAL NOT NULL DEFAULT 8`);
   }
   if (!rackProfilesColumns.some((c) => c.name === "faceplate_height_mm")) {
-    db.exec(`ALTER TABLE rack_profiles ADD COLUMN faceplate_height_mm REAL NOT NULL DEFAULT 44.4`);
+    db.exec(`ALTER TABLE rack_profiles ADD COLUMN faceplate_height_mm REAL NOT NULL DEFAULT 41.7`);
   }
   if (!rackProfilesColumns.some((c) => c.name === "faceplate_thickness_mm")) {
-    db.exec(`ALTER TABLE rack_profiles ADD COLUMN faceplate_thickness_mm REAL NOT NULL DEFAULT 2.4`);
+    db.exec(`ALTER TABLE rack_profiles ADD COLUMN faceplate_thickness_mm REAL NOT NULL DEFAULT 5`);
   }
   db.prepare(`UPDATE rack_profiles SET min_spacing_mm = 8 WHERE id = 1 AND min_spacing_mm IS NULL`).run();
 

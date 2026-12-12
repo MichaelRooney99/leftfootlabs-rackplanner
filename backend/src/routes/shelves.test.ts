@@ -36,7 +36,7 @@ describe("GET /api/shelves and /api/rack-profile — real requests through the a
 
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.length).toBe(7);
+    expect(res.body.length).toBe(10);
 
     const shelf = res.body[0];
     expect(Object.keys(shelf).sort()).toEqual(
@@ -71,8 +71,8 @@ describe("GET /api/shelves and /api/rack-profile — real requests through the a
       toleranceMm: 2,
       uHeightMm: 44.45,
       minSpacingMm: 8,
-      faceplateHeightMm: 44.4,
-      faceplateThicknessMm: 2.4,
+      faceplateHeightMm: 41.7,
+      faceplateThicknessMm: 5,
     });
   });
 });

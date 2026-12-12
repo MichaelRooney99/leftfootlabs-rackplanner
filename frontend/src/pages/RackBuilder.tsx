@@ -18,6 +18,7 @@ import { previewDrop, type DropPreview } from "../lib/dropPreview";
 import { validateLayoutClient } from "../lib/validate";
 import { movePlacedItem, removePlacedItem, type PlacedItemRef } from "../lib/shelfEdits";
 import { initialCursor, moveCursor, type CursorKey, type PlacementCursor } from "../lib/placementCursor";
+import { TRAY_DOWNLOAD_PATH, TRAY_SHELF_ID } from "../lib/trayFit";
 import { lazy, Suspense } from "react";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 
@@ -556,7 +557,7 @@ export function RackBuilder() {
 
     try {
       const { generateFaceplateGeometry } = await import("../lib/faceplateGeneration");
-      const geometry = generateFaceplateGeometry(shelf, rackProfile, placement, keystonesById);
+      const geometry = generateFaceplateGeometry(shelf, placement, keystonesById);
       setGenerationState({ status: "ready", startU, geometry });
       setPreviewCollapsed(false);
     } catch (err) {
@@ -836,6 +837,11 @@ export function RackBuilder() {
                           {s.widthMm}mm × {s.uHeight}U
                         </span>
                       </button>
+                      {s.id === TRAY_SHELF_ID && (
+                        <a className="tray-download-link" href={TRAY_DOWNLOAD_PATH} download>
+                          Download this tray (STL) — print it once, swap faceplates as your layout changes
+                        </a>
+                      )}
                     </li>
                   ))}
               </ul>
@@ -978,6 +984,13 @@ export function RackBuilder() {
                   </button>
                 </div>
               </div>
+              <p className="faceplate-fit-note">
+                Drops into the slots of the{" "}
+                <a href={TRAY_DOWNLOAD_PATH} download>
+                  leftfootLabs tray (STL)
+                </a>
+                . Print it back side down — the tabs lie flat and no supports are needed.
+              </p>
               {/* Collapsing unmounts the three.js scene rather than hiding
                   it with CSS — no point keeping a WebGL render loop running
                   for a canvas nobody can see. The geometry stays in state,

@@ -15,6 +15,8 @@ import {
   wallHeightAt,
 } from "./trayGeometry";
 import { footprintPolygons } from "./footprint";
+import { exportFaceplateSTL, generateFaceplateGeometry } from "../src/lib/faceplateGeneration";
+import type { Keystone, PlacedShelf, Shelf } from "../src/lib/api";
 import {
   FACE_WIDTH,
   FACEPLATE_HEIGHT,
@@ -152,5 +154,75 @@ describe("faceplate fit (the numbers the faceplate generator will share)", () =>
   it("finishes a standing faceplate flush with the tray top, and the tab reaches past the face", () => {
     expect(SLOT_BOTTOM_Z + FACEPLATE_HEIGHT).toBeCloseTo(TRAY_HEIGHT, 9);
     expect(TAB_REACH).toBeGreaterThan(FACE_WIDTH / 2);
+  });
+});
+
+// The test that matters most: the two real parts, assembled. Generates a
+// faceplate with keystones through the same code the website uses,
+// stands it in the generated tray's slots, and measures any overlapping
+// material. Checking each part against its own spec passed while the two
+// still collided — the plate stood 0.8mm into the floor — so this checks
+// them together.
+describe("faceplate + tray, assembled", () => {
+  let plate: ManifoldT;
+
+  beforeAll(async () => {
+    const { Manifold, Mesh } = await loadManifold();
+    const shelf: Shelf = {
+      id: "leftfootlabs-tray-10in-1u-200mm",
+      name: "leftfootLabs 10-inch Tray",
+      manufacturer: "leftfootLabs",
+      widthMm: 254,
+      uHeight: 1,
+      maxDepthMm: 192,
+      maxWeightKg: null,
+      usableWidthMm: FACE_WIDTH,
+      isStandard: true,
+      source: "curated",
+      status: "approved",
+    };
+    const keystone: Keystone = { id: "k", name: "Keystone", widthMm: 14.5, heightMm: 16 };
+    const placement: PlacedShelf = {
+      shelfId: shelf.id,
+      startU: 1,
+      placedDevices: [],
+      placedKeystones: [8, 32, 100, 177.5].map((xPositionMm) => ({ keystoneId: "k", xPositionMm })),
+    };
+    const stl = new DataView(exportFaceplateSTL(generateFaceplateGeometry(shelf, placement, new Map([["k", keystone]]))));
+
+    // STL → indexed mesh: weld identical corners into one vertex.
+    const index = new Map<string, number>();
+    const pos: number[] = [];
+    const tri: number[] = [];
+    for (let t = 0; t < stl.getUint32(80, true); t++)
+      for (let k = 0; k < 3; k++) {
+        const p = [0, 1, 2].map((c) => stl.getFloat32(84 + t * 50 + 12 + k * 12 + c * 4, true));
+        const key = p.join(",");
+        if (!index.has(key)) {
+          index.set(key, pos.length / 3);
+          pos.push(...p);
+        }
+        tri.push(index.get(key)!);
+      }
+    // Faceplate frame: X along the face from its left edge, Y up, Z = 0 at
+    // the back. Tray frame: X centred, Y = depth from the front face, Z up.
+    plate = new Manifold(new Mesh({ numProp: 3, vertProperties: new Float32Array(pos), triVerts: new Uint32Array(tri) }))
+      .translate([-FACE_WIDTH / 2, 0, -FACEPLATE_THICKNESS]) // front face to z = 0
+      .rotate([90, 0, 0]) // up becomes Z, back becomes +Y
+      .translate([0, 0, SLOT_BOTTOM_Z]);
+  });
+
+  it("seats in the tray with no overlapping material, flush with the front and the top", () => {
+    const { min, max } = plate.boundingBox();
+    expect(min[1]).toBeCloseTo(0, 3); // front faces flush (STL stores 32-bit floats)
+    expect(max[2]).toBeCloseTo(TRAY_HEIGHT, 3); // tops flush
+    expect(tray.intersect(plate).volume()).toBeLessThan(1e-6);
+  });
+
+  it("is held by the slots: shifted 0.6mm any way it would collide", () => {
+    // Fits, but not loosely — every direction it could slip is blocked
+    // within a fraction of a millimetre.
+    for (const shift of [[-0.6, 0, 0], [0.6, 0, 0], [0, -0.6, 0], [0, 0.6, 0]] as [number, number, number][])
+      expect(tray.intersect(plate.translate(shift)).volume()).toBeGreaterThan(0);
   });
 });

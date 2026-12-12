@@ -229,7 +229,7 @@ describe("validateLayout — collision, height, and rack-width checks against sh
   });
 
   it("an item that overflows a real measured usable width fails with exceeds_shelf_face_width", () => {
-    // MEASURED_WIDTH_SHELF has a real usableWidthMm of 214. Placed at
+    // MEASURED_WIDTH_SHELF has a real usableWidthMm of 200. Placed at
     // 200 with a 20mm width, it ends at 220 — past the real boundary.
     const result = validateLayout(5, [
       { shelfId: MEASURED_WIDTH_SHELF, startU: 1, placedDevices: [{ deviceId: WIDE_DEVICE, xPositionMm: 200 }] },
@@ -239,11 +239,11 @@ describe("validateLayout — collision, height, and rack-width checks against sh
   });
 
   it("an item that fits within the real usable width but violates the right-ear buffer fails with insufficient_ear_clearance", () => {
-    // 214 usable width, item ends at 210 (within bounds) but only 4mm
-    // from the real 214mm edge — inside the 8mm buffer, a different real
+    // 200 usable width, item ends at 196 (within bounds) but only 4mm
+    // from the real 200mm edge — inside the 8mm buffer, a different real
     // problem than not fitting at all.
     const result = validateLayout(5, [
-      { shelfId: MEASURED_WIDTH_SHELF, startU: 1, placedDevices: [{ deviceId: NARROW_DEVICE, xPositionMm: 200 }] },
+      { shelfId: MEASURED_WIDTH_SHELF, startU: 1, placedDevices: [{ deviceId: NARROW_DEVICE, xPositionMm: 186 }] },
     ]);
     expect(result.valid).toBe(false);
     expect(result.errors.some((e) => e.kind === "insufficient_ear_clearance" && e.deviceId === NARROW_DEVICE)).toBe(true);

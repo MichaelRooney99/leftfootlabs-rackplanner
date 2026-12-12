@@ -1,6 +1,7 @@
 import Module, { type Manifold as ManifoldT, type ManifoldToplevel } from "manifold-3d";
 import {
   FACE_WIDTH,
+  FLOOR_THICKNESS,
   SLOT_BOTTOM_Z,
   SLOT_FRONT_Y,
   SLOT_OUTER_X,
@@ -27,7 +28,6 @@ import { footprintPolygons } from "./footprint";
 // y = 0), Z up (floor underside at z = 0) — the tray prints floor-down in
 // exactly this orientation.
 
-const FLOOR_THICKNESS = 2.5;
 const WALL_THICKNESS = 4;
 const WALL_INNER_X = 107;
 const WALL_OUTER_X = WALL_INNER_X + WALL_THICKNESS; // 111

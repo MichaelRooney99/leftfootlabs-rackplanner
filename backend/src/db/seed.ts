@@ -19,8 +19,8 @@ export function seed(): void {
 
   const insertDevice = db.prepare(`
     INSERT OR IGNORE INTO devices
-      (id, name, manufacturer, u_height, depth_mm, weight_kg, wattage, source, status, is_kit_item)
-    VALUES (@id, @name, @manufacturer, @uHeight, @depthMm, @weightKg, @wattage, @source, @status, @isKitItem)
+      (id, name, manufacturer, u_height, depth_mm, weight_kg, wattage, width_mm, source, status, is_kit_item)
+    VALUES (@id, @name, @manufacturer, @uHeight, @depthMm, @weightKg, @wattage, @widthMm, @source, @status, @isKitItem)
   `);
 
   insertDevice.run({
@@ -31,10 +31,93 @@ export function seed(): void {
     depthMm: 254,
     weightKg: 0, // frame weight not yet measured — placeholder, flag before shipping real numbers
     wattage: 0,
+    widthMm: null,
     source: "curated",
     status: "approved",
     isKitItem: 1,
   });
+
+  // Real devices from a real home lab — the gear this planner was built
+  // around — with every number taken from the manufacturer's own published
+  // spec, not estimated. Before these, the catalog held only the rack kit
+  // (a catalog-only record), so the Build page's device list was empty.
+  //
+  // Conventions:
+  // - widthMm is the FRONT face as the device sits on a shelf (the side
+  //   with the ports), since that's what a faceplate and the shelf's
+  //   usable width care about. Manufacturer W×D×H already means this.
+  // - uHeight is the rack units the device needs, not its height in mm
+  //   as a fraction: every device here sits inside one 1U shelf.
+  // - wattage is the manufacturer's maximum (or the closest published
+  //   figure, noted per row). Real draw is lower; replace with a
+  //   UPS-measured number when one exists.
+  // - manufacturer spellings are deliberately exact and consistent — they
+  //   are meant to become rows of their own in a future catalog.
+  const realDevices = [
+    {
+      // Lenovo spec: 179 x 182.9 x 34.5mm (W x D x H; 37mm on its rubber
+      // feet), 1.32kg. Wattage: Lenovo publishes the adapter rating and a
+      // 35W processor class for the M920q, not a typical system draw — 35W
+      // stands in until a UPS-measured figure replaces it.
+      // Note: 182.9mm deep — deeper than the 133mm community universal
+      // tray, so validation will (correctly) flag it on that shelf.
+      id: "lenovo-thinkcentre-m920q",
+      name: "Lenovo ThinkCentre M920q Tiny",
+      manufacturer: "Lenovo",
+      uHeight: 1,
+      depthMm: 182.9,
+      weightKg: 1.32,
+      wattage: 35,
+      widthMm: 179,
+    },
+    {
+      // NETGEAR GS308E (hardware v4) spec: 158 x 101 x 29mm, 0.5kg, 3.7W max.
+      id: "netgear-gs308e",
+      name: "NETGEAR GS308E 8-Port Gigabit Easy Smart Switch",
+      manufacturer: "NETGEAR",
+      uHeight: 1,
+      depthMm: 101,
+      weightKg: 0.5,
+      wattage: 3.7,
+      widthMm: 158,
+    },
+    {
+      // NETGEAR GS308T (S350 series, smart managed) spec: 158 x 101 x 30mm,
+      // 0.41kg, 6.4W max. Not the plain unmanaged GS308 — same footprint,
+      // different switch.
+      id: "netgear-gs308t",
+      name: "NETGEAR GS308T S350 8-Port Gigabit Smart Managed Switch",
+      manufacturer: "NETGEAR",
+      uHeight: 1,
+      depthMm: 101,
+      weightKg: 0.41,
+      wattage: 6.4,
+      widthMm: 158,
+    },
+    {
+      // TP-Link spec: 99.8 x 98 x 25mm. Power: 4.29W for the switch itself
+      // with nothing powered over PoE; up to ~74W with its full 65W PoE
+      // budget in use — that extra power goes to whatever is plugged into
+      // the PoE ports, so it isn't counted against the switch here.
+      // weightKg: TP-Link doesn't publish a weight, and the real unit is
+      // in service and can't be taken down to weigh. 0 is a placeholder
+      // (same as the rack kit's). Harmless today — no seeded shelf has a
+      // measured weight capacity, so no weight check runs — but any
+      // weight total that includes this switch is low by its real weight.
+      id: "tp-link-tl-sg1005p",
+      name: "TP-Link TL-SG1005P 5-Port Gigabit PoE+ Switch",
+      manufacturer: "TP-Link",
+      uHeight: 1,
+      depthMm: 98,
+      weightKg: 0,
+      wattage: 4.29,
+      widthMm: 99.8,
+    },
+  ];
+
+  for (const device of realDevices) {
+    insertDevice.run({ ...device, source: "curated", status: "approved", isKitItem: 0 });
+  }
 
   // The universal 10-inch rack standard — one row, id fixed at 1 by the
   // table's own CHECK constraint. ±2mm tolerance matches the real
@@ -156,6 +239,40 @@ export function seed(): void {
       maxWeightKg: null,
       usableWidthMm: 214,
       isStandard: 1, // the one real shelf with a real usableWidthMm — the Build page needs this to actually generate a faceplate, not just match the rack-width standard
+    },
+    // Two drive mounts from a real home lab. Each is a front panel with
+    // rack ears and drive cages behind it — nothing is placed ON them, so
+    // they're shelves with a fixed purpose, the same way the OptiPlex and
+    // TL-SG108E brackets above are. Measured from the community 3MF files'
+    // own mesh vertices. The slicer's size readout for both showed equal
+    // width and depth (206.929 and 207.888) — a part rotated 45° on the
+    // plate, the same artifact noted for the GMKtec mount — so the real
+    // dimensions come from the mesh in its own orientation instead.
+    {
+      // 254 x 44.5 x 94.75mm (the 4mm-front-plate variant in use).
+      id: "community-6x-ssd-mount",
+      name: "10-inch Mount for 6x 2.5-inch SSD",
+      manufacturer: null,
+      widthMm: 254,
+      uHeight: 1,
+      maxDepthMm: 94.75,
+      maxWeightKg: null,
+      usableWidthMm: null,
+      isStandard: 0,
+    },
+    {
+      // 255 x 44.17 x 135.72mm (the HexB front-panel variant in use; the
+      // other four panel variants are within 0.2mm). 255mm is 1mm over the
+      // 254mm nominal — inside the rack profile's ±2mm tolerance.
+      id: "community-3-5-hdd-mount",
+      name: "10-inch Mount for 3.5-inch HDDs (Hex front)",
+      manufacturer: null,
+      widthMm: 255,
+      uHeight: 1,
+      maxDepthMm: 135.72,
+      maxWeightKg: null,
+      usableWidthMm: null,
+      isStandard: 0,
     },
   ];
 

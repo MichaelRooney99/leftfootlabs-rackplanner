@@ -64,9 +64,9 @@ describe("device row -> Device shape", () => {
       expect(typeof device.weightKg).toBe("number");
       expect(typeof device.wattage).toBe("number");
       expect(typeof device.isKitItem).toBe("boolean"); // was truthy/falsy 0|1 off the raw row before this fix
-      // Real fact, not a placeholder: no seeded device has a measured
-      // width yet. A non-null value here would mean someone guessed one.
-      expect(device.widthMm).toBeNull();
+      // Either unmeasured (null) or a real positive width — never 0 or
+      // negative, which would mean a placeholder slipped in as data.
+      if (device.widthMm !== null) expect(device.widthMm).toBeGreaterThan(0);
     }
   });
 
@@ -81,6 +81,34 @@ describe("device row -> Device shape", () => {
 
   it("getDevice returns undefined for an unknown id, not a thrown error", () => {
     expect(getDevice("does-not-exist")).toBeUndefined();
+  });
+
+  it("seeds real placeable devices, so the Build page's device list isn't empty", () => {
+    const placeable = getAllApprovedDevices().filter((d) => !d.isKitItem);
+    expect(placeable.map((d) => d.id).sort()).toEqual([
+      "lenovo-thinkcentre-m920q",
+      "netgear-gs308e",
+      "netgear-gs308t",
+      "tp-link-tl-sg1005p",
+    ]);
+  });
+
+  it("gives every placeable device a real width that fits inside a 10-inch rack", () => {
+    // Every seeded device comes from a manufacturer spec sheet with a
+    // published width; and nothing wider than the rack itself belongs in a
+    // 10-inch catalog at all.
+    for (const device of getAllApprovedDevices().filter((d) => !d.isKitItem)) {
+      expect(device.widthMm).not.toBeNull();
+      expect(device.widthMm!).toBeLessThan(254);
+    }
+  });
+
+  it("stores the manufacturer's published numbers exactly (M920q as the example)", () => {
+    const pc = getDevice("lenovo-thinkcentre-m920q")!;
+    expect(pc.widthMm).toBe(179);
+    expect(pc.depthMm).toBe(182.9);
+    expect(pc.weightKg).toBe(1.32);
+    expect(pc.uHeight).toBe(1);
   });
 
   it("includes the seeded leftfootLabs kit with real dimensions", () => {

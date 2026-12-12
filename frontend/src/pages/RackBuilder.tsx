@@ -394,7 +394,24 @@ export function RackBuilder() {
     }
     pickedUpFromRef.current = trigger;
     setHeld(payload);
-    setCursor(start);
+    setCursor(payload.from ? start : firstOpenSpot(start, payload));
+  }
+
+  // A new part's cursor starts at the leftmost spot on its shelf that
+  // fits cleanly (or, failing that, that would at least be accepted), so
+  // it doesn't open on red just because something already sits at the
+  // default position. Same previewDrop rules as everything else — it only
+  // decides where the cursor starts, not where anything is allowed.
+  function firstOpenSpot(start: PlacementCursor, payload: DragPayload): PlacementCursor {
+    const shelf = cursorShelves.find((s) => s.startU === start.startU);
+    if (!shelf) return start;
+    let fallback: PlacementCursor | null = null;
+    for (let x = start.xMm; x <= shelf.faceWidthMm; x += HORIZONTAL_GRID_MM) {
+      const status = computeDropAt(start.startU, x, payload)?.status;
+      if (status === "ok") return { startU: start.startU, xMm: x };
+      if (status === "warning" && !fallback) fallback = { startU: start.startU, xMm: x };
+    }
+    return fallback ?? start;
   }
 
   // Ends holding without placing anything. `message` is announced, or

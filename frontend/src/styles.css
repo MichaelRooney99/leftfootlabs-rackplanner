@@ -506,15 +506,27 @@ a {
 
 /* Click/keyboard placement. The banner says what's held and how to put
    it down; its Cancel button matters for mouse-only users, who have no
-   Esc key to reach for. */
+   Esc key to reach for.
+   Fixed to the bottom of the window rather than placed above the rack:
+   inserting it into the page pushed the rack down ~50px the moment a
+   part was clicked, so the shelf you were about to click jumped out
+   from under the pointer. Fixed, it moves nothing — and it stays in
+   view while scrolling to a lower shelf. */
 .holding-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  z-index: 10;
+  width: min(720px, calc(100vw - 2rem));
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   border: 1px solid var(--accent-slate);
+  background: var(--bg);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
   padding: 0.6rem 0.85rem;
-  margin-bottom: 0.75rem;
   font-size: 0.85rem;
 }
 

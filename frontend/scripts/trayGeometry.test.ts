@@ -1,0 +1,156 @@
+import { describe, it, expect, beforeAll } from "vitest";
+import type { Manifold as ManifoldT } from "manifold-3d";
+import {
+  EAR_HOLE_CENTER_X,
+  EAR_HOLE_Z,
+  FOOT_CENTER,
+  FOOT_LENGTH,
+  WALL_BACK_HEIGHT,
+  floorHoles,
+  generateTray,
+  honeycombCenters,
+  loadManifold,
+  toBinarySTL,
+  ventPositions,
+  wallHeightAt,
+} from "./trayGeometry";
+import { footprintPolygons } from "./footprint";
+import {
+  FACE_WIDTH,
+  FACEPLATE_HEIGHT,
+  FACEPLATE_THICKNESS,
+  FIT_CLEARANCE,
+  SLOT_BOTTOM_Z,
+  SLOT_FRONT_Y,
+  SLOT_OUTER_X,
+  SLOT_WIDTH,
+  TAB_REACH,
+  TAB_THICKNESS,
+  TRAY_HEIGHT,
+} from "../src/lib/trayFit";
+
+// The tray is checked by probing the real solid, not by trusting the
+// constants: intersect it with a tiny cube at a point and see whether
+// anything is there. Empty where a hole should be, solid where material
+// should be.
+let tray: ManifoldT;
+let solidAt: (x: number, y: number, z: number) => boolean;
+// Fraction of a 0.1mm probe square that falls inside a planned floor hole.
+let holeFraction: (x: number, y: number) => number;
+let holePieces: number;
+
+beforeAll(async () => {
+  tray = await generateTray();
+  const wasm = await loadManifold();
+  solidAt = (x, y, z) => tray.intersect(wasm.Manifold.cube([0.1, 0.1, 0.1], true).translate([x, y, z])).volume() > 0;
+  const holes = await floorHoles();
+  holePieces = holes.decompose().length;
+  holeFraction = (x, y) => holes.intersect(wasm.CrossSection.square([0.1, 0.1], true).translate([x, y])).area() / 0.01;
+});
+
+describe("tray geometry", () => {
+  it("is the planned size: 254 wide, 200 deep, a hair under 1U tall", () => {
+    const { min, max } = tray.boundingBox();
+    expect(max[0] - min[0]).toBeCloseTo(254, 6);
+    expect(max[1] - min[1]).toBeCloseTo(200, 6);
+    expect(max[2] - min[2]).toBeCloseTo(44.2, 6);
+  });
+
+  it("is watertight: every edge in the exported STL is shared by exactly two triangles", () => {
+    const stl = toBinarySTL(tray);
+    const view = new DataView(stl.buffer);
+    const count = view.getUint32(80, true);
+    const key = (o: number) => [0, 4, 8].map((d) => view.getFloat32(o + d, true)).join(",");
+    const edges = new Map<string, number>();
+    for (let t = 0; t < count; t++) {
+      const base = 84 + t * 50 + 12;
+      const v = [key(base), key(base + 12), key(base + 24)];
+      for (const [a, b] of [[v[0], v[1]], [v[1], v[2]], [v[2], v[0]]]) {
+        const e = a < b ? `${a}|${b}` : `${b}|${a}`;
+        edges.set(e, (edges.get(e) ?? 0) + 1);
+      }
+    }
+    expect([...edges.values()].every((n) => n === 2)).toBe(true);
+  });
+
+  it("has exactly one through-hole per floor hole, ear slot and wall vent (its genus)", () => {
+    // Genus counts through-holes in the finished solid. If a floor hole,
+    // ear slot or vent failed to cut — or two merged — this would be off.
+    expect(tray.genus()).toBe(holePieces + 6 + 2 * ventPositions().length);
+  });
+
+  it("has an open slot each side where the faceplate tab sits, with a flange in front and a lip behind", () => {
+    const midSlotY = SLOT_FRONT_Y + SLOT_WIDTH / 2;
+    for (const side of [-1, 1]) {
+      expect(solidAt(side * 102.5, midSlotY, 20)).toBe(false); // slot: empty
+      expect(solidAt(side * 102.5, midSlotY, SLOT_BOTTOM_Z - 0.3)).toBe(true); // slot bottom: floor below it
+      expect(solidAt(side * 102.5, SLOT_FRONT_Y - 0.5, 20)).toBe(true); // flange in front
+      expect(solidAt(side * 102.5, SLOT_FRONT_Y + SLOT_WIDTH + 0.5, 20)).toBe(true); // retaining lip behind
+      expect(solidAt(side * (SLOT_OUTER_X + 0.5), midSlotY, 20)).toBe(true); // slot ends inside the wall
+      expect(solidAt(side * 99, midSlotY, 20)).toBe(false); // open toward the face, so the plate passes through
+    }
+  });
+
+  it("matches the planned floor exactly: open at every hole centre, solid wherever the footprint outline crosses", () => {
+    // Every cell centre is either a hole in the 2D plan — and then the
+    // real floor is open there — or covered by the footprint outline (or
+    // a dropped sliver), and then the floor is solid there.
+    // A centre that lands right on a clipped piece's edge is part hole,
+    // part solid at probe scale — those are skipped as ambiguous, not
+    // counted either way.
+    let checked = 0;
+    for (const [x, y] of honeycombCenters()) {
+      const f = holeFraction(x, y);
+      if (f > 0.999) expect(solidAt(x, y, 1.25)).toBe(false);
+      else if (f < 0.001) expect(solidAt(x, y, 1.25)).toBe(true);
+      else continue;
+      checked++;
+    }
+    expect(checked / honeycombCenters().length).toBeGreaterThan(0.95);
+    // Most cells survive; the outline only takes the ones it crosses.
+    const open = honeycombCenters().filter(([x, y]) => holeFraction(x, y) > 0.999).length;
+    expect(open / honeycombCenters().length).toBeGreaterThan(0.8);
+  });
+
+  it("draws the footprint as a solid outline through the honeycomb", () => {
+    // The flattened footprint's own outline points sit in the middle of
+    // the band — every one of them must be solid floor.
+    for (const poly of footprintPolygons(FOOT_LENGTH, ...FOOT_CENTER))
+      for (const [x, y] of poly) expect(solidAt(x, y, 1.25)).toBe(true);
+  });
+
+  it("slopes the side walls from full height behind the slots down to the back", () => {
+    for (const side of [-1, 1]) {
+      expect(solidAt(side * 109, 10, 44)).toBe(true); // full height at the front
+      expect(solidAt(side * 109, 199.5, WALL_BACK_HEIGHT - 0.5)).toBe(true); // short at the back...
+      expect(solidAt(side * 109, 199.5, WALL_BACK_HEIGHT + 0.5)).toBe(false); // ...and no taller
+      expect(solidAt(side * 109, 100, wallHeightAt(100) + 0.5)).toBe(false); // on the slope in between
+    }
+  });
+
+  it("puts three slotted holes in each ear at the EIA 1U hole heights", () => {
+    for (const z of EAR_HOLE_Z) {
+      expect(solidAt(EAR_HOLE_CENTER_X, 1.5, z)).toBe(false);
+      expect(solidAt(-EAR_HOLE_CENTER_X, 1.5, z)).toBe(false);
+    }
+    expect(solidAt(EAR_HOLE_CENTER_X, 1.5, 14)).toBe(true); // ear between holes
+  });
+});
+
+describe("faceplate fit (the numbers the faceplate generator will share)", () => {
+  it("gives the tab the planned clearance in thickness and length", () => {
+    expect(SLOT_WIDTH - TAB_THICKNESS).toBeCloseTo(FIT_CLEARANCE, 9);
+    expect(SLOT_OUTER_X - TAB_REACH).toBeGreaterThanOrEqual(FIT_CLEARANCE);
+  });
+
+  it("keeps the tab inside the slot front to back, with the plate's front flush at y = 0", () => {
+    const tabFront = FACEPLATE_THICKNESS - TAB_THICKNESS;
+    expect(tabFront).toBeGreaterThan(SLOT_FRONT_Y);
+    expect(FACEPLATE_THICKNESS).toBeLessThan(SLOT_FRONT_Y + SLOT_WIDTH);
+  });
+
+  it("finishes a standing faceplate flush with the tray top, and the tab reaches past the face", () => {
+    expect(SLOT_BOTTOM_Z + FACEPLATE_HEIGHT).toBeCloseTo(TRAY_HEIGHT, 9);
+    expect(TAB_REACH).toBeGreaterThan(FACE_WIDTH / 2);
+  });
+});

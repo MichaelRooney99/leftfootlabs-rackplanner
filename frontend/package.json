@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "generate:tray": "vite-node scripts/generate-tray.ts"
   },
   "dependencies": {
     "@jscad/modeling": "^2.13.0",
@@ -16,10 +17,12 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "@types/react": "^18.3.5",
     "@types/react-dom": "^18.3.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^4.3.1",
+    "manifold-3d": "^4.0.0",
     "typescript": "^5.6.2",
     "vite": "^5.4.21",
     "vitest": "^2.1.1"

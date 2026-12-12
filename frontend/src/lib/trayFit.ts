@@ -1,0 +1,33 @@
+// How a faceplate fits the leftfootLabs tray — the numbers both sides of
+// that fit have to agree on. The tray (scripts/trayGeometry.ts) cuts its
+// slots from these; the faceplate generator shapes its tabs from them.
+// Plain constants, no geometry library, so the app can import them
+// without pulling in the tray's offline build tooling.
+//
+// The slot geometry follows a community tray whose slide-in faceplate is
+// proven in print (measured from its mesh: a 2.2mm slot for a 2.0mm tab,
+// 5.0mm deep, behind a 3mm front flange). Clearances here are opened up
+// to 0.3mm so ordinary print variation still slides together.
+
+// ── Tray overall ─────────────────────────────────────────────────────
+export const TRAY_WIDTH = 254; // 10-inch rack standard, ear tip to ear tip
+export const TRAY_DEPTH = 200; // set by the deepest device it's for: Lenovo M920q, 182.9mm
+export const TRAY_HEIGHT = 44.2; // a hair under 1U (44.45mm) so neighbouring trays don't bind
+
+// ── The fit ──────────────────────────────────────────────────────────
+export const FIT_CLEARANCE = 0.3;
+export const FACE_WIDTH = 200; // visible face between the tray's front flanges
+export const FACEPLATE_THICKNESS = 5;
+export const FACEPLATE_HEIGHT = 42.5;
+// The faceplate's ends step down to tabs: the rear 2mm of the plate,
+// reaching past the face into the slots. No feet at the bottom corners.
+export const TAB_THICKNESS = 2;
+export const TAB_REACH = 104.5; // tab tips at ±104.5mm from centre
+export const SLOT_OUTER_X = 105; // slots reach ±105mm: 0.5mm past the tab tips
+export const SLOT_WIDTH = TAB_THICKNESS + FIT_CLEARANCE; // 2.3mm, front to back
+// Centre the slot on the tab so the clearance splits evenly in front of
+// and behind it. The plate's front face is flush with the tray's front.
+export const SLOT_FRONT_Y = FACEPLATE_THICKNESS - TAB_THICKNESS - FIT_CLEARANCE / 2; // 2.85
+// The slot bottoms out 0.8mm into the 2.5mm floor, so a 42.5mm plate
+// standing in it finishes flush with the 44.2mm tray top.
+export const SLOT_BOTTOM_Z = TRAY_HEIGHT - FACEPLATE_HEIGHT; // 1.7

@@ -17,6 +17,7 @@ import { canPlaceAt } from "../lib/placement";
 import { previewDrop, type DropPreview } from "../lib/dropPreview";
 import { validateLayoutClient } from "../lib/validate";
 import { movePlacedItem, removePlacedItem, type PlacedItemRef } from "../lib/shelfEdits";
+import { initialCursor, moveCursor, type CursorKey, type PlacementCursor } from "../lib/placementCursor";
 import { lazy, Suspense } from "react";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 
@@ -36,10 +37,9 @@ const RACK_SIZE_OPTIONS = [5, 8, 10] as const;
 const HORIZONTAL_GRID_MM = 2;
 const PX_PER_MM = 2; // real to-scale rendering: 1mm = 2px
 
-// Now only tracks shelf selection for vertical rack placement — device
-// and keystone placement onto a shelf's face is real drag-and-drop now,
-// not click-then-click, so there's no "selected device" state left to
-// track here.
+// Only tracks shelf selection for vertical rack placement. Devices and
+// keystones have their own pick-up state (`held`, below), since they
+// can be placed by drag OR by click/keyboard.
 type Selection = { type: "shelf"; id: string } | null;
 
 // What's actually being dragged, read out of the native HTML5 drag
@@ -97,6 +97,18 @@ export function RackBuilder() {
   // so dragover can see THAT something is being dragged, not WHAT.
   const [dragging, setDragging] = useState<DragPayload | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
+  // The non-drag way to place and move: an item "held" after a click or
+  // Enter, and the cursor aiming it (see lib/placementCursor.ts). Same
+  // payload shape as a drag, so both paths end in the same placement code.
+  const [held, setHeld] = useState<DragPayload | null>(null);
+  const [cursor, setCursor] = useState<PlacementCursor | null>(null);
+  // Text for the screen-reader live region — what a sighted user gets
+  // from the outline and the hint line, said out loud.
+  const [announcement, setAnnouncement] = useState("");
+  // Whatever had focus when an item was picked up, so focus can go back
+  // there afterward — a keyboard user can place three keystones in a row
+  // without tabbing back to the parts list each time.
+  const pickedUpFromRef = useRef<HTMLElement | null>(null);
   const faceplatePanelRef = useRef<HTMLDivElement>(null);
 
   // Any change to the layout makes an already-generated faceplate stale —
@@ -151,6 +163,18 @@ export function RackBuilder() {
     return validateLayoutClient(rackSizeU, placedShelves, shelvesById, devicesById, keystonesById, rackProfile);
   }, [rackSizeU, placedShelves, shelvesById, devicesById, keystonesById, rackProfile]);
 
+  // The width a shelf's face is drawn at: the measured usable width when
+  // known, otherwise the shelf's full width as a labeled stand-in.
+  function faceWidthFor(shelf: Shelf | undefined): number {
+    return shelf?.usableWidthMm ?? shelf?.widthMm ?? 254;
+  }
+
+  const cursorShelves = useMemo(
+    () =>
+      placedShelves.map((p) => ({ startU: p.startU, faceWidthMm: faceWidthFor(shelvesById.get(p.shelfId)) })),
+    [placedShelves, shelvesById]
+  );
+
   function selectShelf(id: string) {
     setSelection((current) => (current?.type === "shelf" && current.id === id ? null : { type: "shelf", id }));
   }
@@ -195,16 +219,17 @@ export function RackBuilder() {
       : (keystonesById.get(payload.id)?.widthMm ?? null);
   }
 
-  // Converts the cursor's pixel position into a real mm position relative
-  // to the face bar's own left edge, then asks previewDrop what would
-  // happen there. Called on every dragover AND on the drop itself, so the
-  // highlight and the real placement can't disagree.
-  function computeDrop(
-    e: React.DragEvent<HTMLDivElement>,
-    startU: number,
-    faceWidthMm: number,
-    payload: DragPayload
-  ): DropPreview | null {
+  function nameOf(payload: DragPayload): string {
+    return payload.kind === "device"
+      ? (devicesById.get(payload.id)?.name ?? payload.id)
+      : (keystonesById.get(payload.id)?.name ?? payload.id);
+  }
+
+  // Asks previewDrop what would happen if `payload` landed at `rawMm` on
+  // the shelf at `startU`. Every way of placing goes through here —
+  // dragover, drop, the held item's outline, and click/Enter — so the
+  // outline you see and the placement you get can't disagree.
+  function computeDropAt(startU: number, rawMm: number, payload: DragPayload): DropPreview | null {
     const placement = placedShelves.find((p) => p.startU === startU);
     const shelf = placement ? shelvesById.get(placement.shelfId) : undefined;
     if (!placement || !shelf || !rackProfile) return null;
@@ -235,11 +260,10 @@ export function RackBuilder() {
       if (selfIndex !== -1) existingItems.splice(selfIndex, 1);
     }
 
-    const rect = e.currentTarget.getBoundingClientRect();
     return previewDrop({
-      rawMm: (e.clientX - rect.left) / PX_PER_MM - payload.grabOffsetMm,
+      rawMm,
       gridMm: HORIZONTAL_GRID_MM,
-      faceWidthMm,
+      faceWidthMm: faceWidthFor(shelf),
       usableWidthMm: shelf.usableWidthMm,
       minSpacingMm: rackProfile.minSpacingMm,
       widthMm: widthOf(payload),
@@ -247,9 +271,31 @@ export function RackBuilder() {
     });
   }
 
-  function handleDragOver(e: React.DragEvent<HTMLDivElement>, startU: number, faceWidthMm: number) {
+  // A pointer position over a face bar, in mm from the bar's left edge.
+  function mmFromPointer(e: React.MouseEvent<HTMLDivElement>, grabOffsetMm: number): number {
+    return (e.clientX - e.currentTarget.getBoundingClientRect().left) / PX_PER_MM - grabOffsetMm;
+  }
+
+  // The one place an item actually lands, whichever way it got there.
+  function commitPlacement(payload: DragPayload, startU: number, xPositionMm: number) {
+    const from = payload.from;
+    if (from) {
+      setPlacedShelves((prev) => movePlacedItem(prev, from, startU, xPositionMm));
+      return;
+    }
+    setPlacedShelves((prev) =>
+      prev.map((p) => {
+        if (p.startU !== startU) return p;
+        return payload.kind === "device"
+          ? { ...p, placedDevices: [...p.placedDevices, { deviceId: payload.id, xPositionMm }] }
+          : { ...p, placedKeystones: [...(p.placedKeystones ?? []), { keystoneId: payload.id, xPositionMm }] };
+      })
+    );
+  }
+
+  function handleDragOver(e: React.DragEvent<HTMLDivElement>, startU: number) {
     if (!dragging) return; // something dragged in from outside the page — not ours to handle
-    const preview = computeDrop(e, startU, faceWidthMm, dragging);
+    const preview = computeDropAt(startU, mmFromPointer(e, dragging.grabOffsetMm), dragging);
     if (!preview) return;
 
     // Only allow the drop (preventDefault) when it would actually be
@@ -280,34 +326,20 @@ export function RackBuilder() {
     setDropTarget(null);
   }
 
-  function handleDrop(e: React.DragEvent<HTMLDivElement>, startU: number, faceWidthMm: number) {
+  function handleDrop(e: React.DragEvent<HTMLDivElement>, startU: number) {
     e.preventDefault();
     setDropTarget(null);
     const raw = e.dataTransfer.getData("application/json");
     if (!raw) return;
     const payload: DragPayload = JSON.parse(raw);
 
-    const preview = computeDrop(e, startU, faceWidthMm, payload);
+    const preview = computeDropAt(startU, mmFromPointer(e, payload.grabOffsetMm), payload);
     if (!preview || preview.status === "blocked") return;
-    const { xPositionMm } = preview;
-
-    const from = payload.from;
-    if (from) {
-      setPlacedShelves((prev) => movePlacedItem(prev, from, startU, xPositionMm));
-      return;
-    }
-
-    setPlacedShelves((prev) =>
-      prev.map((p) => {
-        if (p.startU !== startU) return p;
-        return payload.kind === "device"
-          ? { ...p, placedDevices: [...p.placedDevices, { deviceId: payload.id, xPositionMm }] }
-          : { ...p, placedKeystones: [...(p.placedKeystones ?? []), { keystoneId: payload.id, xPositionMm }] };
-      })
-    );
+    commitPlacement(payload, startU, preview.xPositionMm);
   }
 
   function handleDragStart(e: React.DragEvent, kind: "device" | "keystone", id: string) {
+    dropHeld(null); // starting a drag puts down anything held by click/keyboard
     const payload: DragPayload = { kind, id, grabOffsetMm: 0 };
     e.dataTransfer.setData("application/json", JSON.stringify(payload));
     e.dataTransfer.effectAllowed = "copy";
@@ -318,6 +350,7 @@ export function RackBuilder() {
   // the drag from also registering on the shelf row around it.
   function handlePlacedDragStart(e: React.DragEvent<HTMLDivElement>, from: PlacedItemRef) {
     e.stopPropagation();
+    dropHeld(null);
     const grabOffsetMm = (e.clientX - e.currentTarget.getBoundingClientRect().left) / PX_PER_MM;
     const payload: DragPayload = { kind: from.kind, id: from.id, from, grabOffsetMm };
     e.dataTransfer.setData("application/json", JSON.stringify(payload));
@@ -326,7 +359,7 @@ export function RackBuilder() {
   }
 
   function isBeingMoved(startU: number, kind: "device" | "keystone", id: string, xPositionMm: number) {
-    const from = dragging?.from;
+    const from = dragging?.from ?? held?.from;
     return !!from && from.startU === startU && from.kind === kind && from.id === id && from.xPositionMm === xPositionMm;
   }
 
@@ -336,6 +369,136 @@ export function RackBuilder() {
     setDragging(null);
     setDropTarget(null);
   }
+
+  // ── Click / keyboard placement ──────────────────────────────────────
+  // Pick up → aim → put down, with clicks or keys. See
+  // lib/placementCursor.ts for why one mode serves both.
+
+  function isHeld(kind: "device" | "keystone", id: string, from?: PlacedItemRef): boolean {
+    if (!held || held.kind !== kind || held.id !== id) return false;
+    if (!from) return !held.from;
+    return !!held.from && held.from.startU === from.startU && held.from.xPositionMm === from.xPositionMm;
+  }
+
+  function pickUp(payload: DragPayload, trigger: HTMLElement) {
+    // Picking up the item that's already held puts it back down — the
+    // same click that picked it up can undo it.
+    if (isHeld(payload.kind, payload.id, payload.from)) {
+      dropHeld("Put back down.");
+      return;
+    }
+    const start = initialCursor(cursorShelves, payload.from ?? null, rackProfile?.minSpacingMm ?? 0);
+    if (!start) {
+      setAnnouncement("Place a shelf in the rack first, then pick up a part.");
+      return;
+    }
+    pickedUpFromRef.current = trigger;
+    setHeld(payload);
+    setCursor(start);
+  }
+
+  // Ends holding without placing anything. `message` is announced, or
+  // pass null when something else (a drag starting) is taking over.
+  function dropHeld(message: string | null) {
+    if (!held) return;
+    setHeld(null);
+    setCursor(null);
+    if (message !== null) setAnnouncement(message);
+    restoreFocus();
+  }
+
+  function restoreFocus() {
+    const el = pickedUpFromRef.current;
+    pickedUpFromRef.current = null;
+    // A moved item's element is replaced when it lands (its key includes
+    // its position), so only refocus what's still on the page.
+    if (el && el.isConnected) el.focus();
+  }
+
+  function placeHeldAt(startU: number, rawMm: number) {
+    if (!held) return;
+    const preview = computeDropAt(startU, rawMm, held);
+    if (!preview) return;
+    if (preview.status === "blocked") {
+      setAnnouncement(`Can't place here: ${preview.reason}.`);
+      return;
+    }
+    commitPlacement(held, startU, preview.xPositionMm);
+    setAnnouncement(`Placed ${nameOf(held)} at ${preview.xPositionMm}mm on the U${startU} shelf.`);
+    setHeld(null);
+    setCursor(null);
+    restoreFocus();
+  }
+
+  // Enter/Space on a part or a placed item picks it up. Only when nothing
+  // is held: once something is, Enter means "put it down here", handled
+  // by the window listener below.
+  function handlePickUpKey(e: React.KeyboardEvent<HTMLElement>, payload: DragPayload) {
+    if (held || (e.key !== "Enter" && e.key !== " ")) return;
+    e.preventDefault(); // Space would otherwise scroll the page
+    e.stopPropagation();
+    pickUp(payload, e.currentTarget);
+  }
+
+  // While something is held, arrows/Enter/Esc work wherever focus is —
+  // the cursor lives on the shelves, not on any one focusable element.
+  // Real buttons keep their own Enter (so "Cancel" still cancels).
+  useEffect(() => {
+    if (!held) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        dropHeld("Cancelled.");
+        return;
+      }
+      if (e.key === "Enter" || e.key === " ") {
+        if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return;
+        e.preventDefault();
+        if (cursor) placeHeldAt(cursor.startU, cursor.xMm);
+        return;
+      }
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault(); // otherwise the page scrolls under the cursor
+        setCursor((c) => (c ? moveCursor(c, e.key as CursorKey, e.shiftKey, cursorShelves) : c));
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
+  // If the shelf being aimed at is removed while holding, jump to a shelf
+  // that still exists — or put the item down if there are none left.
+  useEffect(() => {
+    if (!held || !cursor) return;
+    if (cursorShelves.some((s) => s.startU === cursor.startU)) return;
+    const next = initialCursor(cursorShelves, null, rackProfile?.minSpacingMm ?? 0);
+    if (next) setCursor(next);
+    else dropHeld("No shelves left — put back down.");
+  });
+
+  // What the held item would do at the cursor: the same DropTarget shape
+  // a drag produces, so the outline and hint render identically.
+  const heldTarget: DropTarget | null = useMemo(() => {
+    if (!held || !cursor) return null;
+    const preview = computeDropAt(cursor.startU, cursor.xMm, held);
+    return preview ? { startU: cursor.startU, preview, widthMm: widthOf(held) } : null;
+    // computeDropAt reads placedShelves and the catalog maps directly,
+    // so those are listed as dependencies even though it isn't.
+  }, [held, cursor, placedShelves, shelvesById, devicesById, keystonesById, rackProfile]);
+
+  const activeTarget = dropTarget ?? heldTarget;
+
+  // Say where the held item is aimed every time it moves. The visual
+  // hint line shows the same text.
+  useEffect(() => {
+    if (!held || !heldTarget) return;
+    const { preview, startU } = heldTarget;
+    setAnnouncement(
+      `${nameOf(held)}, U${startU} shelf, ${preview.xPositionMm}mm, ${preview.reason ?? "fits"}.`
+    );
+    // Keyed on what's actually said, not the heldTarget object — it's a
+    // new object every render, which would re-announce on every render.
+  }, [heldTarget?.startU, heldTarget?.preview.xPositionMm, heldTarget?.preview.status]);
 
   async function handleSave() {
     setSaveState({ status: "saving" });
@@ -419,7 +582,7 @@ export function RackBuilder() {
       // widthMm — always known, rack-compliant — is used as an honest
       // approximate stand-in otherwise, clearly labeled as such rather
       // than silently treated as if it were the real usable figure.
-      const faceWidthMm = shelf?.usableWidthMm ?? shelf?.widthMm ?? 254;
+      const faceWidthMm = faceWidthFor(shelf);
       const isApproximate = !shelf?.usableWidthMm;
       const faceWidthPx = faceWidthMm * PX_PER_MM;
 
@@ -472,11 +635,24 @@ export function RackBuilder() {
             </div>
 
             <div
-              className="shelf-face-bar"
+              className={`shelf-face-bar ${held ? "shelf-face-bar--aiming" : ""}`}
               style={{ width: `${faceWidthPx}px` }}
-              onDragOver={(e) => handleDragOver(e, u, faceWidthMm)}
+              onDragOver={(e) => handleDragOver(e, u)}
               onDragLeave={handleDragLeave}
-              onDrop={(e) => handleDrop(e, u, faceWidthMm)}
+              onDrop={(e) => handleDrop(e, u)}
+              // While an item is held, the outline follows the mouse and a
+              // click puts it down — the single-click alternative to a drag.
+              onMouseMove={
+                held
+                  ? (e) =>
+                      setCursor({
+                        startU: u,
+                        // snapped, so arrow keys continue from a grid point
+                        xMm: Math.round(mmFromPointer(e, 0) / HORIZONTAL_GRID_MM) * HORIZONTAL_GRID_MM,
+                      })
+                  : undefined
+              }
+              onClick={held ? (e) => placeHeldAt(u, mmFromPointer(e, 0)) : undefined}
             >
               {placedItems.map((item, i) => (
                 <div
@@ -488,29 +664,53 @@ export function RackBuilder() {
                     left: `${item.xPositionMm * PX_PER_MM}px`,
                     width: item.widthMm ? `${item.widthMm * PX_PER_MM}px` : "12px",
                   }}
-                  title={`${item.name} @ ${item.xPositionMm}mm — drag to move`}
+                  title={`${item.name} @ ${item.xPositionMm}mm — drag, or click to pick up`}
                   draggable
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${item.name} at ${item.xPositionMm}mm on the U${u} shelf. Press Enter to pick up and move.`}
+                  aria-pressed={isHeld(item.kind, item.id, {
+                    startU: u,
+                    kind: item.kind,
+                    id: item.id,
+                    xPositionMm: item.xPositionMm,
+                  })}
                   onDragStart={(e) =>
                     handlePlacedDragStart(e, { startU: u, kind: item.kind, id: item.id, xPositionMm: item.xPositionMm })
                   }
                   onDragEnd={handleDragEnd}
+                  onClick={(e) => {
+                    // While something is held, a click here is a click on
+                    // the shelf face — let it reach the bar and place.
+                    if (held) return;
+                    e.stopPropagation();
+                    const from = { startU: u, kind: item.kind, id: item.id, xPositionMm: item.xPositionMm };
+                    pickUp({ kind: item.kind, id: item.id, from, grabOffsetMm: 0 }, e.currentTarget);
+                  }}
+                  onKeyDown={(e) => {
+                    const from = { startU: u, kind: item.kind, id: item.id, xPositionMm: item.xPositionMm };
+                    handlePickUpKey(e, { kind: item.kind, id: item.id, from, grabOffsetMm: 0 });
+                  }}
                 />
               ))}
-              {dropTarget?.startU === u && (
+              {activeTarget?.startU === u && (
                 <div
-                  className={`shelf-face-ghost shelf-face-ghost--${dropTarget.preview.status}`}
+                  className={`shelf-face-ghost shelf-face-ghost--${activeTarget.preview.status}`}
                   style={{
-                    left: `${dropTarget.preview.xPositionMm * PX_PER_MM}px`,
-                    width: dropTarget.widthMm ? `${dropTarget.widthMm * PX_PER_MM}px` : "12px",
+                    left: `${activeTarget.preview.xPositionMm * PX_PER_MM}px`,
+                    width: activeTarget.widthMm ? `${activeTarget.widthMm * PX_PER_MM}px` : "12px",
                   }}
                   aria-hidden="true"
                 />
               )}
             </div>
-            {dropTarget?.startU === u && (
-              <span className={`shelf-face-drop-hint shelf-face-drop-hint--${dropTarget.preview.status}`}>
-                {dropTarget.preview.xPositionMm}mm
-                {dropTarget.preview.reason ? ` — ${dropTarget.preview.reason}` : " — fits"}
+            {activeTarget?.startU === u && (
+              <span
+                className={`shelf-face-drop-hint shelf-face-drop-hint--${activeTarget.preview.status}`}
+                aria-hidden="true" /* the live region already says this out loud */
+              >
+                {activeTarget.preview.xPositionMm}mm
+                {activeTarget.preview.reason ? ` — ${activeTarget.preview.reason}` : " — fits"}
               </span>
             )}
             {isApproximate && (
@@ -567,7 +767,7 @@ export function RackBuilder() {
         <h1>Build a rack</h1>
         <p>
           Pick a shelf and click an open slot to place it, then drag devices and keystones from the parts list onto the
-          shelf's face. Drag a placed item to move it.
+          shelf's face — or click one and then click a spot. Move a placed item the same way.
         </p>
       </header>
 
@@ -627,7 +827,9 @@ export function RackBuilder() {
 
           <section className="catalog-section" aria-labelledby="device-picker-heading">
             <h2 id="device-picker-heading">Devices</h2>
-            <p className="section-note">Drag a device onto a placed shelf's face to position it.</p>
+            <p className="section-note">
+              Drag a device onto a placed shelf's face — or click it (or press Enter), then click a spot.
+            </p>
             {!error && devices === null && <p className="state-message">Loading devices…</p>}
             {devices !== null && devices.filter((d) => !d.isKitItem).length === 0 && (
               <p className="state-message">No placeable devices in the catalog yet.</p>
@@ -643,8 +845,11 @@ export function RackBuilder() {
                         draggable
                         role="button"
                         tabIndex={0}
+                        aria-pressed={isHeld("device", d.id)}
                         onDragStart={(e) => handleDragStart(e, "device", d.id)}
-                    onDragEnd={handleDragEnd}
+                        onDragEnd={handleDragEnd}
+                        onClick={(e) => pickUp({ kind: "device", id: d.id, grabOffsetMm: 0 }, e.currentTarget)}
+                        onKeyDown={(e) => handlePickUpKey(e, { kind: "device", id: d.id, grabOffsetMm: 0 })}
                       >
                         <span className="item-name">{d.name}</span>
                         <span className="shelf-picker-spec">
@@ -660,7 +865,9 @@ export function RackBuilder() {
 
           <section className="catalog-section" aria-labelledby="keystone-picker-heading">
             <h2 id="keystone-picker-heading">Keystones</h2>
-            <p className="section-note">Drag a keystone onto a placed shelf's face to position it.</p>
+            <p className="section-note">
+              Drag a keystone onto a placed shelf's face — or click it (or press Enter), then click a spot.
+            </p>
             {!error && keystones === null && <p className="state-message">Loading keystones…</p>}
             {keystones !== null && keystones.length === 0 && (
               <p className="state-message">No keystones in the catalog yet.</p>
@@ -674,8 +881,11 @@ export function RackBuilder() {
                       draggable
                       role="button"
                       tabIndex={0}
+                      aria-pressed={isHeld("keystone", k.id)}
                       onDragStart={(e) => handleDragStart(e, "keystone", k.id)}
-                  onDragEnd={handleDragEnd}
+                      onDragEnd={handleDragEnd}
+                      onClick={(e) => pickUp({ kind: "keystone", id: k.id, grabOffsetMm: 0 }, e.currentTarget)}
+                      onKeyDown={(e) => handlePickUpKey(e, { kind: "keystone", id: k.id, grabOffsetMm: 0 })}
                     >
                       <span className="item-name">{k.name}</span>
                       <span className="shelf-picker-spec">
@@ -690,6 +900,24 @@ export function RackBuilder() {
         </aside>
 
         <div className="builder-workspace">
+          {/* Always rendered (empty when idle) — a live region has to exist
+              before its text changes for screen readers to announce it. */}
+          <div className="sr-only" aria-live="polite" aria-atomic="true">
+            {announcement}
+          </div>
+
+          {held && (
+            <div className="holding-banner">
+              <span>
+                <strong>Placing {nameOf(held)}.</strong> Click a spot on a shelf, or use ←/→ to move (Shift for
+                10mm), ↑/↓ to change shelf, Enter to place.
+              </span>
+              <button type="button" className="generate-faceplate-button" onClick={() => dropHeld("Cancelled.")}>
+                Cancel
+              </button>
+            </div>
+          )}
+
           <div className="rack-elevation">{rows}</div>
 
           {generationState.status === "blocked" && (

@@ -34,6 +34,21 @@ a {
   color: var(--accent-amber);
 }
 
+/* Visually hidden but still read by screen readers — for the placement
+   live region, whose content a sighted user already sees as the outline
+   and hint line. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .page-header {
   margin-bottom: 2.5rem;
 }
@@ -486,6 +501,41 @@ a {
 /* The original stays visible but faded while it's being moved, so you
    can see where it came from next to the ghost of where it's going. */
 .shelf-face-item--moving {
+  opacity: 0.2;
+}
+
+/* Click/keyboard placement. The banner says what's held and how to put
+   it down; its Cancel button matters for mouse-only users, who have no
+   Esc key to reach for. */
+.holding-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 1px solid var(--accent-slate);
+  padding: 0.6rem 0.85rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.shelf-face-bar--aiming {
+  cursor: crosshair;
+}
+
+/* Parts and placed items are real focus targets now — make focus and
+   "currently held" visible, not just announced. */
+.shelf-picker-item--draggable:focus-visible,
+.shelf-face-item:focus-visible {
+  outline: 2px solid var(--accent-slate);
+  outline-offset: 2px;
+}
+
+.shelf-picker-item--draggable[aria-pressed="true"] {
+  border-color: var(--accent-slate);
+  background: rgba(117, 151, 172, 0.15);
+}
+
+.shelf-face-item[aria-pressed="true"] {
   opacity: 0.2;
 }
 

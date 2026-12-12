@@ -59,6 +59,15 @@ along the shelf or onto another one; the × button removes exactly one
 item. With a valid layout, Generate Faceplate builds a 3D preview and
 an STL download.
 
+Dragging is optional. Click a part (or focus it and press Enter) to
+pick it up, then click a spot on a shelf — or use ←/→ to move 2mm
+(Shift for 10mm), ↑/↓ to change shelf, and Enter to place. Esc or
+Cancel puts it back. Placed items can be picked up and moved the same
+way. Each step is announced to screen readers, and this is also how
+placement works on touch screens, where browser drag-and-drop isn't
+available. It targets WCAG 2.2's Dragging Movements (2.5.7) and
+Keyboard (2.1.1) criteria for this interaction.
+
 ## Validation
 
 `validateLayout` (backend, authoritative) and `validateLayoutClient`
@@ -72,9 +81,6 @@ shelf's face — overflow, ear clearance and spacing between items.
 - Community shelf/device submissions
 - Power/runtime estimate in the builder UI
 - Device cutouts in faceplates (no real device widths measured yet)
-- A non-drag way to place and move items (click or keyboard) — drag is
-  currently the only way, which doesn't yet meet WCAG 2.2's
-  dragging-movements criterion
 
 ## Local dev
 

@@ -9,8 +9,8 @@ const shelves: CursorShelf[] = [
 ];
 
 describe("initialCursor", () => {
-  it("starts a new part on the topmost shelf at the ear-clearance position", () => {
-    expect(initialCursor(shelves, null, 8)).toEqual({ startU: 5, xMm: 8 });
+  it("starts a new part on the topmost shelf at the position it's given (the edge margin)", () => {
+    expect(initialCursor(shelves, null, 2.5)).toEqual({ startU: 5, xMm: 2.5 });
   });
 
   it("starts a move exactly where the item already sits", () => {
@@ -23,7 +23,7 @@ describe("initialCursor", () => {
 });
 
 describe("moveCursor", () => {
-  it("steps 2mm along the shelf, the same grid a drag snaps to", () => {
+  it("steps 2mm along the shelf per arrow press", () => {
     expect(moveCursor({ startU: 5, xMm: 50 }, "ArrowRight", false, shelves)).toEqual({ startU: 5, xMm: 52 });
     expect(moveCursor({ startU: 5, xMm: 50 }, "ArrowLeft", false, shelves)).toEqual({ startU: 5, xMm: 48 });
   });
@@ -53,7 +53,7 @@ describe("moveCursor", () => {
     expect(moveCursor(bottom, "ArrowDown", false, shelves)).toBe(bottom);
   });
 
-  it("keeps faces with an odd width on the 2mm grid", () => {
+  it("stops a face with an odd width at its last 2mm step", () => {
     const odd: CursorShelf[] = [{ startU: 1, faceWidthMm: 222.5 }];
     expect(moveCursor({ startU: 1, xMm: 220 }, "ArrowRight", true, odd).xMm).toBe(222);
   });

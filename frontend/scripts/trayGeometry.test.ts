@@ -83,13 +83,14 @@ describe("tray geometry", () => {
 
   it("has an open slot each side where the faceplate tab sits, with a flange in front and a lip behind", () => {
     const midSlotY = SLOT_FRONT_Y + SLOT_WIDTH / 2;
+    const slotX = (FACE_WIDTH / 2 + SLOT_OUTER_X) / 2; // halfway along the slot
     for (const side of [-1, 1]) {
-      expect(solidAt(side * 102.5, midSlotY, 20)).toBe(false); // slot: empty
-      expect(solidAt(side * 102.5, midSlotY, SLOT_BOTTOM_Z - 0.3)).toBe(true); // slot bottom: floor below it
-      expect(solidAt(side * 102.5, SLOT_FRONT_Y - 0.5, 20)).toBe(true); // flange in front
-      expect(solidAt(side * 102.5, SLOT_FRONT_Y + SLOT_WIDTH + 0.5, 20)).toBe(true); // retaining lip behind
+      expect(solidAt(side * slotX, midSlotY, 20)).toBe(false); // slot: empty
+      expect(solidAt(side * slotX, midSlotY, SLOT_BOTTOM_Z - 0.3)).toBe(true); // slot bottom: floor below it
+      expect(solidAt(side * slotX, SLOT_FRONT_Y - 0.5, 20)).toBe(true); // flange in front
+      expect(solidAt(side * slotX, SLOT_FRONT_Y + SLOT_WIDTH + 0.5, 20)).toBe(true); // retaining lip behind
       expect(solidAt(side * (SLOT_OUTER_X + 0.5), midSlotY, 20)).toBe(true); // slot ends inside the wall
-      expect(solidAt(side * 99, midSlotY, 20)).toBe(false); // open toward the face, so the plate passes through
+      expect(solidAt(side * (FACE_WIDTH / 2 - 1), midSlotY, 20)).toBe(false); // open toward the face, so the plate passes through
     }
   });
 
@@ -181,7 +182,7 @@ describe("faceplate + tray, assembled", () => {
       source: "curated",
       status: "approved",
     };
-    const keystone: Keystone = { id: "k", name: "Keystone", widthMm: 14.5, heightMm: 16 };
+    const keystone: Keystone = { id: "k", name: "Keystone", widthMm: 14.5, heightMm: 16, stackCount: 1 };
     const placement: PlacedShelf = {
       shelfId: shelf.id,
       startU: 1,

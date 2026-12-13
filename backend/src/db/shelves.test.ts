@@ -146,6 +146,6 @@ describe("shelf row -> Shelf shape", () => {
     expect(standard[0].widthMm).toBe(254);
     expect(standard[0].uHeight).toBe(1);
     expect(standard[0].maxDepthMm).toBe(192); // deep enough for the 182.9mm M920q
-    expect(standard[0].usableWidthMm).toBe(200);
+    expect(standard[0].usableWidthMm).toBe(208);
   });
 });

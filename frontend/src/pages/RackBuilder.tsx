@@ -35,7 +35,11 @@ const FaceplatePreview = lazy(() =>
 );
 
 const RACK_SIZE_OPTIONS = [5, 8, 10] as const;
-const HORIZONTAL_GRID_MM = 2;
+// Drops and clicks snap to 0.5mm. It was 2mm, but a real layout — an
+// M920q beside a stacked keystone pair on the 208mm tray face — fits with
+// zero slack (2.5 + 16 + 8 + 179 + 2.5 = 208), and only lands exactly on
+// a 0.5mm grid. Arrow keys still move 2mm (Shift 10mm).
+const HORIZONTAL_GRID_MM = 0.5;
 const PX_PER_MM = 2; // real to-scale rendering: 1mm = 2px
 
 // Only tracks shelf selection for vertical rack placement. Devices and
@@ -80,7 +84,17 @@ type GenerationState =
   | { status: "blocked"; startU: number; reason: string }
   | { status: "ready"; startU: number; geometry: Geom3 };
 
-export function RackBuilder() {
+interface RackBuilderProps {
+  // Devices picked in the Catalog. Only these are offered for placement;
+  // anything already placed keeps rendering even if it's later unpicked.
+  selectedDeviceIds: Set<string>;
+  onOpenCatalog: () => void;
+  // False while another page is in view. The page stays mounted (so the
+  // build survives), but nothing it holds should keep reacting to keys.
+  active: boolean;
+}
+
+export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBuilderProps) {
   const [shelves, setShelves] = useState<Shelf[] | null>(null);
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [keystones, setKeystones] = useState<Keystone[] | null>(null);
@@ -152,6 +166,11 @@ export function RackBuilder() {
     for (const d of devices ?? []) map.set(d.id, d);
     return map;
   }, [devices]);
+
+  const pickableDevices = useMemo(
+    () => (devices ?? []).filter((d) => !d.isKitItem && selectedDeviceIds.has(d.id)),
+    [devices, selectedDeviceIds]
+  );
 
   const keystonesById = useMemo(() => {
     const map = new Map<string, Keystone>();
@@ -267,6 +286,7 @@ export function RackBuilder() {
       faceWidthMm: faceWidthFor(shelf),
       usableWidthMm: shelf.usableWidthMm,
       minSpacingMm: rackProfile.minSpacingMm,
+      edgeMarginMm: rackProfile.edgeMarginMm,
       widthMm: widthOf(payload),
       existingItems,
     });
@@ -388,7 +408,7 @@ export function RackBuilder() {
       dropHeld("Put back down.");
       return;
     }
-    const start = initialCursor(cursorShelves, payload.from ?? null, rackProfile?.minSpacingMm ?? 0);
+    const start = initialCursor(cursorShelves, payload.from ?? null, firstGridPointAfterEdge());
     if (!start) {
       setAnnouncement("Place a shelf in the rack first, then pick up a part.");
       return;
@@ -413,6 +433,13 @@ export function RackBuilder() {
       if (status === "warning" && !fallback) fallback = { startU: start.startU, xMm: x };
     }
     return fallback ?? start;
+  }
+
+  // The first snap-grid position that clears the face's edge margin
+  // (2.5mm → 4mm on the 2mm grid) — where a new part's cursor starts.
+  function firstGridPointAfterEdge(): number {
+    const margin = rackProfile?.edgeMarginMm ?? 0;
+    return Math.ceil(margin / HORIZONTAL_GRID_MM) * HORIZONTAL_GRID_MM;
   }
 
   // Ends holding without placing anything. `message` is announced, or
@@ -458,6 +485,12 @@ export function RackBuilder() {
     pickUp(payload, e.currentTarget);
   }
 
+  // Leaving the page puts down whatever was held, so the arrow keys and
+  // Enter don't keep steering an item nobody can see.
+  useEffect(() => {
+    if (!active && held) dropHeld(null);
+  }, [active, held]);
+
   // While something is held, arrows/Enter/Esc work wherever focus is —
   // the cursor lives on the shelves, not on any one focusable element.
   // Real buttons keep their own Enter (so "Cancel" still cancels).
@@ -489,7 +522,7 @@ export function RackBuilder() {
   useEffect(() => {
     if (!held || !cursor) return;
     if (cursorShelves.some((s) => s.startU === cursor.startU)) return;
-    const next = initialCursor(cursorShelves, null, rackProfile?.minSpacingMm ?? 0);
+    const next = initialCursor(cursorShelves, null, firstGridPointAfterEdge());
     if (next) setCursor(next);
     else dropHeld("No shelves left — put back down.");
   });
@@ -557,7 +590,7 @@ export function RackBuilder() {
 
     try {
       const { generateFaceplateGeometry } = await import("../lib/faceplateGeneration");
-      const geometry = generateFaceplateGeometry(shelf, placement, keystonesById);
+      const geometry = generateFaceplateGeometry(shelf, placement, keystonesById, devicesById);
       setGenerationState({ status: "ready", startU, geometry });
       setPreviewCollapsed(false);
     } catch (err) {
@@ -854,14 +887,18 @@ export function RackBuilder() {
               Drag a device onto a placed shelf's face — or click it (or press Enter), then click a spot.
             </p>
             {!error && devices === null && <p className="state-message">Loading devices…</p>}
-            {devices !== null && devices.filter((d) => !d.isKitItem).length === 0 && (
-              <p className="state-message">No placeable devices in the catalog yet.</p>
+            {devices !== null && pickableDevices.length === 0 && (
+              <p className="state-message">
+                No devices picked yet.{" "}
+                <button type="button" className="link-button" onClick={onOpenCatalog}>
+                  Choose the devices you own in the Catalog
+                </button>{" "}
+                and they'll show up here.
+              </p>
             )}
-            {devices !== null && devices.filter((d) => !d.isKitItem).length > 0 && (
+            {devices !== null && pickableDevices.length > 0 && (
               <ul className="shelf-picker">
-                {devices
-                  .filter((d) => !d.isKitItem)
-                  .map((d) => (
+                {pickableDevices.map((d) => (
                     <li key={d.id}>
                       <div
                         className="shelf-picker-item shelf-picker-item--draggable"
@@ -881,8 +918,15 @@ export function RackBuilder() {
                         </span>
                       </div>
                     </li>
-                  ))}
+                ))}
               </ul>
+            )}
+            {pickableDevices.length > 0 && (
+              <p className="section-note">
+                <button type="button" className="link-button" onClick={onOpenCatalog}>
+                  Add or remove devices in the Catalog
+                </button>
+              </p>
             )}
           </section>
 
@@ -912,7 +956,7 @@ export function RackBuilder() {
                     >
                       <span className="item-name">{k.name}</span>
                       <span className="shelf-picker-spec">
-                        {k.widthMm}mm × {k.heightMm}mm
+                        {k.widthMm}mm × {k.heightMm}mm{k.stackCount > 1 ? ` each, ${k.stackCount} stacked` : ""}
                       </span>
                     </div>
                   </li>

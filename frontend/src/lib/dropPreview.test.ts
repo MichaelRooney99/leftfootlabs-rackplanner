@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { previewDrop, type DropPreviewInput } from "./dropPreview";
 
-// Real numbers: the universal tray (214mm usable), a standard keystone
-// (14.5mm wide), the rack profile's 8mm minimum spacing, 2mm grid.
+// Real numbers: a 214mm face, a standard keystone (14.5mm wide), the rack
+// profile's 8mm spacing between items and 2.5mm edge margin, 2mm grid.
 function input(overrides: Partial<DropPreviewInput> = {}): DropPreviewInput {
   return {
     rawMm: 50,
@@ -10,6 +10,7 @@ function input(overrides: Partial<DropPreviewInput> = {}): DropPreviewInput {
     faceWidthMm: 214,
     usableWidthMm: 214,
     minSpacingMm: 8,
+    edgeMarginMm: 2.5,
     widthMm: 14.5,
     existingItems: [],
     ...overrides,
@@ -41,14 +42,15 @@ describe("previewDrop", () => {
     expect(previewDrop(input({ rawMm: 46, existingItems: existing })).status).toBe("blocked");
   });
 
-  it("warns about left-ear clearance only for the leftmost item", () => {
-    expect(previewDrop(input({ rawMm: 4 })).status).toBe("warning");
+  it("warns about the left edge margin only for the leftmost item", () => {
+    expect(previewDrop(input({ rawMm: 2 })).status).toBe("warning"); // 2mm, under the 2.5mm margin
+    expect(previewDrop(input({ rawMm: 4 })).status).toBe("ok");
   });
 
-  it("warns about right-ear clearance when it fits but sits too close to the edge", () => {
-    const result = previewDrop(input({ rawMm: 196 })); // ends 210.5, only 3.5mm from 214
+  it("warns about the right edge margin when it fits but sits too close to the edge", () => {
+    const result = previewDrop(input({ rawMm: 198 })); // ends 212.5, only 1.5mm from 214
     expect(result.status).toBe("warning");
-    expect(result.reason).toContain("right ear");
+    expect(result.reason).toContain("right edge");
   });
 
   it("warns when too close to a neighbor on either side", () => {

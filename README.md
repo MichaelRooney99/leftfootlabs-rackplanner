@@ -16,6 +16,10 @@ placed or validated.
 - **Faceplate generation:** `@jscad/modeling` + `@jscad/stl-serializer`,
   previewed with three.js (both lazy-loaded, so they only download when
   a faceplate is generated)
+- **Tray generation:** `manifold-3d`, used only by a build-time script
+  (`npm run generate:tray`) — never imported by the app or shipped in
+  its bundle. The tray STL is generated once and served as a static
+  download.
 - Same pattern as the capstone status page — deliberate repetition, not a
   second stack to learn in parallel.
 
@@ -24,13 +28,17 @@ placed or validated.
 rack → shelf → device / keystone.
 
 - `rack_profiles` — one row, the universal 10-inch standard: 254mm width,
-  ±2mm tolerance, 44.45mm/U, 8mm minimum spacing, and the faceplate
-  constants (44.4mm tall, 2.4mm thick)
+  ±2mm tolerance, 44.45mm/U, 8mm between items on a face, 2.5mm from
+  each edge of the face, and the faceplate constants (41.7mm tall, 5mm
+  thick — sized to stand in the leftfootLabs tray)
 - `shelves` — real community shelf designs with capacity numbers
   (`max_depth_mm`, `max_weight_kg`), an optional `usable_width_mm`, and an
   `is_standard` flag marking the shelf the Build page offers
-- `devices` — height, depth, weight, watts, optional `width_mm`
-- `keystones` — the keystone jack footprint (14.5mm × 16.0mm)
+- `devices` — U height, depth, weight, watts, optional `width_mm` and
+  `height_mm` (the front face, from manufacturer spec sheets; both are
+  needed for a faceplate cutout)
+- `keystones` — a single jack (14.5mm × 16.0mm) and a stacked pair
+  turned sideways (two 16mm × 14.5mm openings, `stack_count` 2)
 - `layouts` — immutable snapshots, with `placed_shelves` (including each
   shelf's devices and keystones, positioned in mm)
 
@@ -50,6 +58,11 @@ until community submissions are supported.
 
 ## Using the builder
 
+Start in the Catalog: tick the devices you own. Only those appear in
+the Build page's parts list (keystones are always there), and your picks
+are saved in this browser. Switching between Build and Catalog keeps the
+rack you're building.
+
 Pick the standard shelf and click an open rack slot to place it. Drag
 devices and keystones from the parts column onto a shelf's face — a
 dashed outline shows where the item will land before you let go:
@@ -57,7 +70,13 @@ slate if it fits, amber if it will be placed but flagged in the Issues
 panel, red if the drop will be refused. Drag a placed item to move it
 along the shelf or onto another one; the × button removes exactly one
 item. With a valid layout, Generate Faceplate builds a 3D preview and
-an STL download.
+an STL download. Each placed device with a measured width and height
+gets an opening in the plate; keystones get clip-in openings.
+
+Generated faceplates slide into the leftfootLabs tray — a one-time
+print (254 × 200 × 44.2mm, honeycomb floor) downloadable from the shelf
+picker and the faceplate panel. Print the tray once and swap faceplates
+as the layout changes.
 
 Dragging is optional. Click a part (or focus it and press Enter) to
 pick it up, then click a spot on a shelf — or use ←/→ to move 2mm
@@ -73,14 +92,15 @@ Keyboard (2.1.1) criteria for this interaction.
 `validateLayout` (backend, authoritative) and `validateLayoutClient`
 (frontend, real-time pre-check) are the same logic. Checks: collision,
 rack height and width, shelf depth and weight capacity, and — across a
-shelf's face — overflow, ear clearance and spacing between items.
+shelf's face — overflow, distance from each edge of the face, and
+spacing between items.
 
 ## Not yet
 
 - Accounts
 - Community shelf/device submissions
 - Power/runtime estimate in the builder UI
-- Device cutouts in faceplates (no real device widths measured yet)
+- Searchable catalog organised by manufacturer and product line
 
 ## Local dev
 
@@ -94,6 +114,16 @@ cd frontend && npm install && npm run dev                   # :5173, proxies /ap
 ```bash
 cd backend && npm run test
 cd frontend && npm run test
+```
+
+The frontend suite includes an assembly test: a generated faceplate is
+placed in the tray mesh and checked for zero overlap, flush front and
+top, and a collision if shifted 0.6mm.
+
+## Regenerating the tray
+
+```bash
+cd frontend && npm run generate:tray   # writes public/downloads/leftfootlabs-tray-10in-1u-200mm.stl
 ```
 
 ## Docker

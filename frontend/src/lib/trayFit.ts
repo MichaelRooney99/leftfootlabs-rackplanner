@@ -21,7 +21,11 @@ export const TRAY_SHELF_ID = "leftfootlabs-tray-10in-1u-200mm";
 
 // ── The fit ──────────────────────────────────────────────────────────
 export const FIT_CLEARANCE = 0.3;
-export const FACE_WIDTH = 200; // visible face between the tray's front flanges
+// Visible face between the tray's front flanges. 208mm, not the reference
+// tray's 200: a real M920q mount fits the PC plus a stacked keystone pair
+// in ~208mm, and the flanges can move out this far while the slots still
+// stay clear of the rack rails (whose inner edge is at ±111mm).
+export const FACE_WIDTH = 208;
 export const FACEPLATE_THICKNESS = 5;
 export const FLOOR_THICKNESS = 2.5;
 // The faceplate stands on the tray floor and finishes flush with the tray
@@ -32,8 +36,8 @@ export const FACEPLATE_HEIGHT = TRAY_HEIGHT - FLOOR_THICKNESS; // 41.7
 // The faceplate's ends step down to tabs: the rear 2mm of the plate,
 // reaching past the face into the slots. No feet at the bottom corners.
 export const TAB_THICKNESS = 2;
-export const TAB_REACH = 104.5; // tab tips at ±104.5mm from centre
-export const SLOT_OUTER_X = 105; // slots reach ±105mm: 0.5mm past the tab tips
+export const TAB_REACH = FACE_WIDTH / 2 + 4.5; // tab tips 4.5mm past each edge of the face (±108.5)
+export const SLOT_OUTER_X = TAB_REACH + 0.5; // slots 0.5mm past the tab tips (±109) — 2mm of wall left before the ear
 export const SLOT_WIDTH = TAB_THICKNESS + FIT_CLEARANCE; // 2.3mm, front to back
 // Centre the slot on the tab so the clearance splits evenly in front of
 // and behind it. The plate's front face is flush with the tray's front.

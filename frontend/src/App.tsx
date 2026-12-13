@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useBuildSelection } from "./lib/buildSelection";
 import { Library } from "./pages/Library";
 import { RackBuilder } from "./pages/RackBuilder";
 import { SharedLayoutView } from "./pages/SharedLayoutView";
@@ -17,6 +18,7 @@ function sharedLayoutIdFromUrl(): string | null {
 export default function App() {
   const [sharedId] = useState<string | null>(sharedLayoutIdFromUrl);
   const [view, setView] = useState<View>(sharedId ? "shared" : "build");
+  const buildSelection = useBuildSelection();
 
   return (
     <>
@@ -33,8 +35,19 @@ export default function App() {
           </button>
         )}
       </nav>
-      {view === "build" && <RackBuilder />}
-      {view === "catalog" && <Library />}
+      {/* Build and Catalog both stay mounted and are hidden when not in
+          view, so switching to the Catalog to pick more devices doesn't
+          throw away the rack being built. */}
+      <div hidden={view !== "build"}>
+        <RackBuilder
+          selectedDeviceIds={buildSelection.selected}
+          onOpenCatalog={() => setView("catalog")}
+          active={view === "build"}
+        />
+      </div>
+      <div hidden={view !== "catalog"}>
+        <Library selectedDeviceIds={buildSelection.selected} onToggleDevice={buildSelection.toggle} />
+      </div>
       {view === "shared" && sharedId && <SharedLayoutView layoutId={sharedId} />}
     </>
   );

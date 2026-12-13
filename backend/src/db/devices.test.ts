@@ -52,6 +52,7 @@ describe("device row -> Device shape", () => {
       "weightKg",
       "wattage",
       "widthMm",
+      "heightMm",
       "source",
       "status",
       "isKitItem",
@@ -109,6 +110,7 @@ describe("device row -> Device shape", () => {
     expect(pc.depthMm).toBe(182.9);
     expect(pc.weightKg).toBe(1.32);
     expect(pc.uHeight).toBe(1);
+    expect(pc.heightMm).toBe(37); // on its rubber feet, as it sits on a shelf
   });
 
   it("includes the seeded leftfootLabs kit with real dimensions", () => {

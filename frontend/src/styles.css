@@ -698,3 +698,39 @@ a {
   font-size: 0.8rem;
   color: var(--text-dim);
 }
+
+/* Catalog "In build" picks */
+.spec-table .select-col {
+  width: 4.5rem;
+  text-align: center;
+}
+
+.build-select {
+  /* WCAG 2.5.8: at least 24×24 CSS px */
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--accent-amber);
+  cursor: pointer;
+}
+
+/* A button that reads as an inline link — used where the action is
+   "go somewhere" (to the Catalog) but it changes view state, not the URL. */
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--accent-slate);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  color: var(--text);
+}
+
+.link-button:focus-visible {
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 2px;
+}

@@ -17,6 +17,7 @@ function rowToDevice(row: any): Device {
     weightKg: row.weight_kg,
     wattage: row.wattage,
     widthMm: row.width_mm,
+    heightMm: row.height_mm,
     source: row.source,
     status: row.status,
     isKitItem: !!row.is_kit_item,

@@ -21,7 +21,8 @@ export interface Device {
   depthMm: number;
   weightKg: number;
   wattage: number;       // typical draw, watts
-  widthMm: number | null;   // null: unmeasured for every real seeded device so far — needed for faceplate cutout placement, not the rack-width standard (that's Shelf.widthMm)
+  widthMm: number | null;   // front-face width as the device sits on a shelf; null when unmeasured — needed for faceplate cutouts, not the rack-width standard (that's Shelf.widthMm)
+  heightMm: number | null;  // front-face height as the device sits on a shelf (feet included); null when unmeasured — sets the faceplate cutout's height
   source: DeviceSource;   // unused for filtering until v2 (community submissions)
   status: DeviceStatus;   // unused for filtering until v2
   isKitItem: boolean;     // true for leftfootLabs kit parts/accessories
@@ -58,24 +59,32 @@ export interface Shelf {
 // to a mini PC or switch. The only thing it shares with a device for
 // placement purposes is real width and a need for spacing from whatever
 // sits next to it on a shelf's face.
+// widthMm/heightMm are one opening's face as it sits on the faceplate
+// (a jack turned sideways is 16 wide × 14.5 tall). stackCount is how many
+// identical openings sit one above another in a single column — 2 for a
+// stacked pair — so a pair takes one keystone's width on the shelf face.
 export interface Keystone {
   id: string;
   name: string;
   widthMm: number;
   heightMm: number;
+  stackCount: number;
 }
 
 // The universal 10-inch rack standard — one row today, structured as a
 // table rather than a constant to future-proof multi-profile support
-// even though only 10-inch is in scope for now. minSpacingMm is the same
-// kind of thing widthMm/toleranceMm are: a universal constant, not a
-// per-shelf attribute — the real minimum gap (8mm) required both between
-// two placed items and between an item and the shelf's own "ear."
+// even though only 10-inch is in scope for now. minSpacingMm is the
+// minimum gap (8mm) between two placed items; edgeMarginMm (2.5mm) is the
+// minimum between an item and either end of the shelf's face — enough
+// faceplate left there for strength. One value used to cover both; a
+// real mount measured at ~8mm between items but only a few mm from its
+// edges showed they're different rules.
 export interface RackProfile {
   widthMm: number;
   toleranceMm: number;
   uHeightMm: number;
   minSpacingMm: number;
+  edgeMarginMm: number;
   faceplateHeightMm: number;
   faceplateThicknessMm: number;
 }

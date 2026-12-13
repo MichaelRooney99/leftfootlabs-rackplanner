@@ -29,8 +29,8 @@ describe("keystones — real seeded standard, not a synthetic fixture", () => {
 
   it("getAllKeystones returns exactly the camelCase Keystone shape", () => {
     const keystones = getAllKeystones();
-    expect(keystones.length).toBe(1);
-    expect(Object.keys(keystones[0]).sort()).toEqual(["id", "name", "widthMm", "heightMm"].sort());
+    expect(keystones.length).toBe(2); // the standard jack and the stacked pair
+    expect(Object.keys(keystones[0]).sort()).toEqual(["id", "name", "widthMm", "heightMm", "stackCount"].sort());
     expect(typeof keystones[0].widthMm).toBe("number");
     expect(typeof keystones[0].heightMm).toBe("number");
   });
@@ -40,6 +40,12 @@ describe("keystones — real seeded standard, not a synthetic fixture", () => {
     expect(keystone).toBeDefined();
     expect(keystone!.widthMm).toBe(14.5);
     expect(keystone!.heightMm).toBe(16.0);
+  });
+
+  it("seeds a stacked pair: two sideways jacks in one 16mm-wide column", () => {
+    const pair = getKeystone("keystone-stacked-pair")!;
+    expect([pair.widthMm, pair.heightMm, pair.stackCount]).toEqual([16, 14.5, 2]);
+    expect(getKeystone("keystone-standard")!.stackCount).toBe(1);
   });
 
   it("getKeystone returns undefined for an unknown id, not a thrown error", () => {

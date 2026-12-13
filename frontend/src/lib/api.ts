@@ -23,6 +23,7 @@ export interface Device {
   weightKg: number;
   wattage: number;
   widthMm: number | null;
+  heightMm: number | null; // front-face height as it sits (feet included) — sets the faceplate cutout
   source: "curated" | "community";
   status: "approved" | "pending";
   isKitItem: boolean;
@@ -61,11 +62,14 @@ export async function fetchShelves(): Promise<Shelf[]> {
 // in any way comparable to a mini PC or switch, only a real width and
 // height, both required (never null) since the standard itself
 // guarantees the value regardless of connector type.
+// widthMm/heightMm are one opening as it sits on the faceplate; stackCount
+// openings sit one above another in a single column (2 = stacked pair).
 export interface Keystone {
   id: string;
   name: string;
   widthMm: number;
   heightMm: number;
+  stackCount: number;
 }
 
 export async function fetchKeystones(): Promise<Keystone[]> {
@@ -83,7 +87,8 @@ export interface RackProfile {
   widthMm: number;
   toleranceMm: number;
   uHeightMm: number;
-  minSpacingMm: number;
+  minSpacingMm: number; // between two placed items
+  edgeMarginMm: number; // between an item and either end of the face
   faceplateHeightMm: number;
   faceplateThicknessMm: number;
 }

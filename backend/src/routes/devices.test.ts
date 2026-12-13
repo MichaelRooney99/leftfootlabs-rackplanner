@@ -59,6 +59,7 @@ describe("GET /api/devices — real request through the actual Express app", () 
         "weightKg",
         "wattage",
         "widthMm",
+        "heightMm",
         "source",
         "status",
         "isKitItem",

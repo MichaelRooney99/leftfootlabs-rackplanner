@@ -19,8 +19,8 @@ export function seed(): void {
 
   const insertDevice = db.prepare(`
     INSERT OR IGNORE INTO devices
-      (id, name, manufacturer, u_height, depth_mm, weight_kg, wattage, width_mm, source, status, is_kit_item)
-    VALUES (@id, @name, @manufacturer, @uHeight, @depthMm, @weightKg, @wattage, @widthMm, @source, @status, @isKitItem)
+      (id, name, manufacturer, u_height, depth_mm, weight_kg, wattage, width_mm, height_mm, source, status, is_kit_item)
+    VALUES (@id, @name, @manufacturer, @uHeight, @depthMm, @weightKg, @wattage, @widthMm, @heightMm, @source, @status, @isKitItem)
   `);
 
   insertDevice.run({
@@ -32,6 +32,7 @@ export function seed(): void {
     weightKg: 0, // frame weight not yet measured — placeholder, flag before shipping real numbers
     wattage: 0,
     widthMm: null,
+    heightMm: null,
     source: "curated",
     status: "approved",
     isKitItem: 1,
@@ -69,6 +70,7 @@ export function seed(): void {
       weightKg: 1.32,
       wattage: 35,
       widthMm: 179,
+      heightMm: 37, // 34.5mm body on 2.5mm rubber feet, as it sits on a shelf (Lenovo: "34.5 / 37 mm with rubber feet")
     },
     {
       // NETGEAR GS308E (hardware v4) spec: 158 x 101 x 29mm, 0.5kg, 3.7W max.
@@ -80,6 +82,7 @@ export function seed(): void {
       weightKg: 0.5,
       wattage: 3.7,
       widthMm: 158,
+      heightMm: 29,
     },
     {
       // NETGEAR GS308T (S350 series, smart managed) spec: 158 x 101 x 30mm,
@@ -93,6 +96,7 @@ export function seed(): void {
       weightKg: 0.41,
       wattage: 6.4,
       widthMm: 158,
+      heightMm: 30,
     },
     {
       // TP-Link spec: 99.8 x 98 x 25mm. Power: 4.29W for the switch itself
@@ -112,12 +116,23 @@ export function seed(): void {
       weightKg: 0,
       wattage: 4.29,
       widthMm: 99.8,
+      heightMm: 25,
     },
   ];
 
   for (const device of realDevices) {
     insertDevice.run({ ...device, source: "curated", status: "approved", isKitItem: 0 });
+    // INSERT OR IGNORE won't touch a row that already exists, so a database
+    // seeded before these columns were filled in gets them set here too.
+    db.prepare(`UPDATE devices SET width_mm = ?, height_mm = ? WHERE id = ?`).run(device.widthMm, device.heightMm, device.id);
   }
+
+  // An earlier version of this list seeded the plain unmanaged GS308; the
+  // real switch is the GS308T (S350 series). Renaming the id in the list
+  // above only stops new databases getting the wrong row — existing ones
+  // keep it, so it's removed explicitly. A saved layout that placed it
+  // reports it as not found, the same as any missing catalog item.
+  db.prepare(`DELETE FROM devices WHERE id = 'netgear-gs308'`).run();
 
   // The universal 10-inch rack standard — one row, id fixed at 1 by the
   // table's own CHECK constraint. ±2mm tolerance matches the real
@@ -246,7 +261,7 @@ export function seed(): void {
       // fits, a honeycomb floor, and slots at the front that the planner's
       // generated faceplates drop into. maxDepthMm is the floor behind the
       // faceplate slots (200 - 7.95mm of slot and retaining lip).
-      // usableWidthMm is the 200mm face between its front flanges — the
+      // usableWidthMm is the 208mm face between its front flanges — the
       // same FACE_WIDTH as frontend/src/lib/trayFit.ts; keep them in step.
       id: "leftfootlabs-tray-10in-1u-200mm",
       name: "leftfootLabs 10-inch Tray (1U, 200mm, honeycomb)",
@@ -255,7 +270,7 @@ export function seed(): void {
       uHeight: 1, // 44.2mm, a hair under 1U so neighbouring trays don't bind
       maxDepthMm: 192,
       maxWeightKg: null,
-      usableWidthMm: 200,
+      usableWidthMm: 208,
       isStandard: 1, // the Build page's standard shelf: it's the tray the planner's faceplates are designed for, and the one people can download
     },
     // Two drive mounts from a real home lab. Each is a front panel with
@@ -315,6 +330,8 @@ export function seed(): void {
   db.prepare(`UPDATE shelves SET is_standard = 0 WHERE id <> 'leftfootlabs-tray-10in-1u-200mm'`).run();
   db.prepare(`UPDATE shelves SET is_standard = 1 WHERE id = 'leftfootlabs-tray-10in-1u-200mm'`).run();
   db.prepare(`UPDATE shelves SET usable_width_mm = 200 WHERE id = 'community-universal-tray-13cm'`).run();
+  // ...and leftfootLabs' tray's face widened from 200 to 208mm (2026-12-12).
+  db.prepare(`UPDATE shelves SET usable_width_mm = 208 WHERE id = 'leftfootlabs-tray-10in-1u-200mm'`).run();
 
   // Faceplate dimensions now follow the tray's slots: a 5mm plate,
   // 41.7mm tall (standing on the 2.5mm floor, flush with the 44.2mm tray
@@ -323,6 +340,11 @@ export function seed(): void {
   // the old 44.4 / 2.4 lived only in column defaults on existing databases.
   db.prepare(`UPDATE rack_profiles SET faceplate_height_mm = 41.7, faceplate_thickness_mm = 5 WHERE id = 1`).run();
 
+  // Faceplate edge margin, separate from the 8mm between items (see
+  // RackProfile in types/index.ts). Set explicitly, like the faceplate
+  // values above, so an existing row doesn't rely on a column default.
+  db.prepare(`UPDATE rack_profiles SET edge_margin_mm = 2.5 WHERE id = 1`).run();
+
   // One real keystone entry — every real keystone jack shares the exact
   // same standardized 14.5mm x 16.0mm face regardless of connector type
   // (RJ45, RJ11, F-connector, HDMI, USB all snap into the identical real
@@ -330,8 +352,17 @@ export function seed(): void {
   // sources. One universal row, not a per-connector-type catalog, since
   // the standard itself guarantees the dimension is the same either way.
   db.prepare(`
-    INSERT OR IGNORE INTO keystones (id, name, width_mm, height_mm)
-    VALUES ('keystone-standard', 'Standard Keystone Jack (RJ45/Cat6 and compatible)', 14.5, 16.0)
+    INSERT OR IGNORE INTO keystones (id, name, width_mm, height_mm, stack_count)
+    VALUES ('keystone-standard', 'Standard Keystone Jack (RJ45/Cat6 and compatible)', 14.5, 16.0, 1)
+  `).run();
+
+  // Two standard jacks turned sideways and stacked in one column — the
+  // way a real home-lab mount fits a pair beside an M920q. Each opening is
+  // the standard face rotated (16 wide × 14.5 tall), so the pair takes 16mm
+  // of the shelf's width instead of two keystones' 14.5 + 8 + 14.5.
+  db.prepare(`
+    INSERT OR IGNORE INTO keystones (id, name, width_mm, height_mm, stack_count)
+    VALUES ('keystone-stacked-pair', 'Keystone Jacks ×2, stacked (turned sideways)', 16.0, 14.5, 2)
   `).run();
 }
 

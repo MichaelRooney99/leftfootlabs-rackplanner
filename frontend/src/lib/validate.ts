@@ -127,11 +127,11 @@ export function validateLayoutClient(
     for (let i = 0; i < faceItems.length; i++) {
       const item = faceItems[i];
 
-      if (i === 0 && item.xPositionMm < rackProfile.minSpacingMm) {
+      if (i === 0 && item.xPositionMm < rackProfile.edgeMarginMm) {
         errors.push({
           deviceId: item.id,
           kind: "insufficient_ear_clearance",
-          message: `${item.name} sits ${item.xPositionMm}mm from ${shelf.name}'s left ear — needs at least ${rackProfile.minSpacingMm}mm clearance.`,
+          message: `${item.name} sits ${item.xPositionMm}mm from ${shelf.name}'s left edge — needs at least ${rackProfile.edgeMarginMm}mm.`,
         });
       }
 
@@ -146,11 +146,11 @@ export function validateLayoutClient(
             kind: "exceeds_shelf_face_width",
             message: `${item.name} (ending at ${itemEndMm}mm) doesn't fit within ${shelf.name}'s ${shelf.usableWidthMm}mm usable width at all.`,
           });
-        } else if (itemEndMm > shelf.usableWidthMm - rackProfile.minSpacingMm) {
+        } else if (itemEndMm > shelf.usableWidthMm - rackProfile.edgeMarginMm) {
           errors.push({
             deviceId: item.id,
             kind: "insufficient_ear_clearance",
-            message: `${item.name} ends ${(shelf.usableWidthMm - itemEndMm).toFixed(1)}mm from ${shelf.name}'s right ear — needs at least ${rackProfile.minSpacingMm}mm clearance.`,
+            message: `${item.name} ends ${(shelf.usableWidthMm - itemEndMm).toFixed(1)}mm from ${shelf.name}'s right edge — needs at least ${rackProfile.edgeMarginMm}mm.`,
           });
         }
       }

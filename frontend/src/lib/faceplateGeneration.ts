@@ -1,7 +1,7 @@
 import { primitives, booleans } from "@jscad/modeling";
 import { serialize } from "@jscad/stl-serializer";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
-import type { Keystone, PlacedShelf, Shelf } from "./api";
+import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
 import { FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_THICKNESS, FIT_CLEARANCE, TAB_REACH, TAB_THICKNESS } from "./trayFit";
 
 // The faceplate: a 5mm plate that drops into the slots at the front of the
@@ -10,7 +10,8 @@ import { FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_THICKNESS, FIT_CLEARANCE, TAB_R
 // trayFit.ts, the same file the tray's slots are cut from, so the two
 // can't drift apart.
 //
-// Keystones only for now: no device has a measured cutout height yet, and
+// Cutouts: every keystone, and every device with a measured front face
+// (width and height). A device with either unmeasured gets no cutout —
 // guessing one would ship a confident-looking part cut to invented numbers.
 //
 // Shape, front view:          Top view (one end):
@@ -31,6 +32,19 @@ export const KEYSTONE_PANEL_THICKNESS = 2;
 // How far the thinned pocket extends past the cutout on every side,
 // leaving room for the jack's body and latch behind the panel.
 export const KEYSTONE_POCKET_MARGIN = 3;
+// Gap between the openings of a stacked keystone column — measured from a
+// real home-lab M920q mount that stacks two jacks sideways.
+export const KEYSTONE_STACK_GAP = 3.2;
+
+// A device's opening is its front face plus this all round — 1mm, as in
+// the same real M920q mount (a 181mm opening for the 179mm PC).
+export const DEVICE_CUTOUT_CLEARANCE = 1;
+// Solid plate kept below and above every device opening, so the faceplate
+// stays one closed frame instead of splitting into an open-bottomed U.
+// The device stands on the tray floor like the plate does, so the bottom
+// strip covers at most the device's lowest 2mm (an M920q's rubber feet).
+export const DEVICE_CUTOUT_BOTTOM_STRIP = 2;
+export const DEVICE_CUTOUT_TOP_STRIP = 2;
 
 function box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Geom3 {
   return primitives.cuboid({
@@ -42,7 +56,8 @@ function box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: num
 export function generateFaceplateGeometry(
   shelf: Shelf,
   placement: PlacedShelf,
-  keystonesById: Map<string, Keystone>
+  keystonesById: Map<string, Keystone>,
+  devicesById: Map<string, Device> = new Map()
 ): Geom3 {
   if (shelf.usableWidthMm === null) {
     throw new Error(`${shelf.name} has no real measured usable width — can't generate a faceplate for it.`);
@@ -73,13 +88,42 @@ export function generateFaceplateGeometry(
     const keystone = keystonesById.get(placedKeystone.keystoneId);
     if (!keystone) continue; // already reported by validation; generation just skips what it can't resolve
 
+    // One opening, or a column of them (a stacked pair), centred on the
+    // plate's height. Each gets its own thinned pocket; pockets of a
+    // stacked column overlap and simply merge.
     const x0 = placedKeystone.xPositionMm;
-    const y0 = (height - keystone.heightMm) / 2;
-    cutters.push(box(x0, x0 + keystone.widthMm, y0, y0 + keystone.heightMm, -overcut, thickness + overcut));
+    const n = keystone.stackCount;
+    const columnHeight = n * keystone.heightMm + (n - 1) * KEYSTONE_STACK_GAP;
     const m = KEYSTONE_POCKET_MARGIN;
-    cutters.push(
-      box(x0 - m, x0 + keystone.widthMm + m, y0 - m, y0 + keystone.heightMm + m, -overcut, thickness - KEYSTONE_PANEL_THICKNESS)
-    );
+    for (let k = 0; k < n; k++) {
+      const y0 = (height - columnHeight) / 2 + k * (keystone.heightMm + KEYSTONE_STACK_GAP);
+      cutters.push(box(x0, x0 + keystone.widthMm, y0, y0 + keystone.heightMm, -overcut, thickness + overcut));
+      // A jack near the edge (the 2.5mm edge margin is less than the 3mm
+      // pocket margin) would have its pocket run off the face and gouge
+      // the tab that slides into the tray slot — so the pocket stops at
+      // the body's edge and the tab stays whole.
+      cutters.push(
+        box(
+          Math.max(x0 - m, play),
+          Math.min(x0 + keystone.widthMm + m, face - play),
+          y0 - m,
+          y0 + keystone.heightMm + m,
+          -overcut,
+          thickness - KEYSTONE_PANEL_THICKNESS
+        )
+      );
+    }
+  }
+
+  for (const placedDevice of placement.placedDevices) {
+    const device = devicesById.get(placedDevice.deviceId);
+    if (!device || device.widthMm === null || device.heightMm === null) continue; // unmeasured: no cutout rather than a guessed one
+    const x0 = (placedDevice.xPositionMm ?? 0) - DEVICE_CUTOUT_CLEARANCE;
+    const x1 = (placedDevice.xPositionMm ?? 0) + device.widthMm + DEVICE_CUTOUT_CLEARANCE;
+    // The device stands on the tray floor, the same surface the plate
+    // stands on, so its face runs from the plate's bottom edge up.
+    const top = Math.min(device.heightMm + DEVICE_CUTOUT_CLEARANCE, height - DEVICE_CUTOUT_TOP_STRIP);
+    cutters.push(box(x0, x1, DEVICE_CUTOUT_BOTTOM_STRIP, top, -overcut, thickness + overcut));
   }
 
   if (cutters.length > 0) plate = booleans.subtract(plate, booleans.union(...cutters));

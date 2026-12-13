@@ -11,6 +11,7 @@ function rowToKeystone(row: any): Keystone {
     name: row.name,
     widthMm: row.width_mm,
     heightMm: row.height_mm,
+    stackCount: row.stack_count,
   };
 }
 

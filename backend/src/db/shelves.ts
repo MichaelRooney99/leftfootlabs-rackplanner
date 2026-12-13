@@ -51,6 +51,7 @@ export function getRackProfile(): RackProfile {
     toleranceMm: row.tolerance_mm,
     uHeightMm: row.u_height_mm,
     minSpacingMm: row.min_spacing_mm,
+    edgeMarginMm: row.edge_margin_mm,
     faceplateHeightMm: row.faceplate_height_mm,
     faceplateThicknessMm: row.faceplate_thickness_mm,
   };

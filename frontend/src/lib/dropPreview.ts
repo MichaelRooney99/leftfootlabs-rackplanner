@@ -26,13 +26,14 @@ export interface DropPreviewInput {
   gridMm: number;
   faceWidthMm: number; // what's rendered — usable width, or the shelf width as an approximate stand-in
   usableWidthMm: number | null; // the real measured figure, null when unknown
-  minSpacingMm: number;
+  minSpacingMm: number; // between items
+  edgeMarginMm: number; // from either end of the face
   widthMm: number | null; // the item being dragged
   existingItems: { xPositionMm: number; widthMm: number | null }[];
 }
 
 export function previewDrop(input: DropPreviewInput): DropPreview {
-  const { rawMm, gridMm, faceWidthMm, usableWidthMm, minSpacingMm, widthMm, existingItems } = input;
+  const { rawMm, gridMm, faceWidthMm, usableWidthMm, minSpacingMm, edgeMarginMm, widthMm, existingItems } = input;
   const x = snapToGrid(rawMm, gridMm);
 
   if (x > faceWidthMm) {
@@ -54,12 +55,12 @@ export function previewDrop(input: DropPreviewInput): DropPreview {
 
   // Left-ear clearance only applies to whichever item ends up leftmost.
   const wouldBeLeftmost = existingItems.every((item) => item.xPositionMm > x);
-  if (wouldBeLeftmost && x < minSpacingMm) {
-    return { xPositionMm: x, status: "warning", reason: `Needs ${minSpacingMm}mm clearance from the left ear` };
+  if (wouldBeLeftmost && x < edgeMarginMm) {
+    return { xPositionMm: x, status: "warning", reason: `Needs ${edgeMarginMm}mm from the left edge` };
   }
 
-  if (usableWidthMm !== null && endX !== null && endX > usableWidthMm - minSpacingMm) {
-    return { xPositionMm: x, status: "warning", reason: `Needs ${minSpacingMm}mm clearance from the right ear` };
+  if (usableWidthMm !== null && endX !== null && endX > usableWidthMm - edgeMarginMm) {
+    return { xPositionMm: x, status: "warning", reason: `Needs ${edgeMarginMm}mm from the right edge` };
   }
 
   for (const item of existingItems) {

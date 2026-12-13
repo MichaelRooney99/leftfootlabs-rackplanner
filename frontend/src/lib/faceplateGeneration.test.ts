@@ -1,15 +1,20 @@
 import { describe, it, expect } from "vitest";
-import { measurements } from "@jscad/modeling";
+import { booleans, measurements, primitives } from "@jscad/modeling";
 import {
   generateFaceplateGeometry,
   exportFaceplateSTL,
+  DEVICE_CUTOUT_BOTTOM_STRIP,
+  DEVICE_CUTOUT_CLEARANCE,
   KEYSTONE_PANEL_THICKNESS,
   KEYSTONE_POCKET_MARGIN,
+  KEYSTONE_STACK_GAP,
 } from "./faceplateGeneration";
-import { FACEPLATE_HEIGHT, FACEPLATE_THICKNESS, FIT_CLEARANCE, TAB_THICKNESS } from "./trayFit";
-import type { Keystone, PlacedShelf, Shelf } from "./api";
+import { FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_THICKNESS, FIT_CLEARANCE, TAB_REACH, TAB_THICKNESS } from "./trayFit";
 
-// The leftfootLabs tray: a 200mm face between its front flanges.
+const { cuboid } = primitives;
+import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
+
+// The leftfootLabs tray: a 208mm face between its front flanges.
 const TRAY_SHELF: Shelf = {
   id: "leftfootlabs-tray-10in-1u-200mm",
   name: "leftfootLabs 10-inch Tray",
@@ -18,7 +23,7 @@ const TRAY_SHELF: Shelf = {
   uHeight: 1,
   maxDepthMm: 192,
   maxWeightKg: null,
-  usableWidthMm: 200,
+  usableWidthMm: FACE_WIDTH,
   isStandard: true,
   source: "curated",
   status: "approved",
@@ -26,8 +31,33 @@ const TRAY_SHELF: Shelf = {
 
 const NO_WIDTH_SHELF: Shelf = { ...TRAY_SHELF, id: "no-width", usableWidthMm: null };
 
-const REAL_KEYSTONE: Keystone = { id: "keystone-standard", name: "Standard Keystone Jack", widthMm: 14.5, heightMm: 16 };
-const keystonesById = new Map([[REAL_KEYSTONE.id, REAL_KEYSTONE]]);
+const REAL_KEYSTONE: Keystone = { id: "keystone-standard", name: "Standard Keystone Jack", widthMm: 14.5, heightMm: 16, stackCount: 1 };
+const STACKED_PAIR: Keystone = { id: "keystone-stacked-pair", name: "Keystone Jacks ×2, stacked", widthMm: 16, heightMm: 14.5, stackCount: 2 };
+const keystonesById = new Map([
+  [REAL_KEYSTONE.id, REAL_KEYSTONE],
+  [STACKED_PAIR.id, STACKED_PAIR],
+]);
+
+// Lenovo M920q as seeded: 179mm wide, 37mm tall on its feet.
+const M920Q: Device = {
+  id: "lenovo-thinkcentre-m920q",
+  name: "Lenovo ThinkCentre M920q Tiny",
+  manufacturer: "Lenovo",
+  uHeight: 1,
+  depthMm: 182.9,
+  weightKg: 1.32,
+  wattage: 35,
+  widthMm: 179,
+  heightMm: 37,
+  source: "curated",
+  status: "approved",
+  isKitItem: false,
+};
+const UNMEASURED: Device = { ...M920Q, id: "unmeasured", heightMm: null };
+const devicesById = new Map([
+  [M920Q.id, M920Q],
+  [UNMEASURED.id, UNMEASURED],
+]);
 
 const placementWith = (...xs: number[]): PlacedShelf => ({
   shelfId: TRAY_SHELF.id,
@@ -40,9 +70,9 @@ const volumeOf = (p: PlacedShelf) => measurements.measureVolume(generateFaceplat
 
 // What the plate should weigh in mm³, worked out by hand from the design:
 // the 5mm body between the flanges (less the fit play), plus a 2mm-thick
-// tab at each end reaching 4.5mm past the 200mm face.
+// tab at each end reaching 4.5mm past the face.
 const play = FIT_CLEARANCE / 2;
-const bodyVolume = (200 - 2 * play) * FACEPLATE_HEIGHT * FACEPLATE_THICKNESS;
+const bodyVolume = (FACE_WIDTH - 2 * play) * FACEPLATE_HEIGHT * FACEPLATE_THICKNESS;
 const tabVolume = (4.5 + play) * FACEPLATE_HEIGHT * TAB_THICKNESS;
 const plainVolume = bodyVolume + 2 * tabVolume;
 
@@ -57,12 +87,12 @@ describe("generateFaceplateGeometry", () => {
     expect(() => generateFaceplateGeometry(NO_WIDTH_SHELF, placementWith(), keystonesById)).toThrow();
   });
 
-  it("is the tray's faceplate shape: 5mm body, 2mm tabs reaching ±104.5mm, 42.5mm tall", () => {
+  it("is the tray's faceplate shape: 5mm body, 2mm tabs reaching 4.5mm past the face, standing flush with the tray top", () => {
     const geometry = generateFaceplateGeometry(TRAY_SHELF, placementWith(), keystonesById);
     const [min, max] = measurements.measureBoundingBox(geometry);
-    // Face runs 0–200 in the plate's own X, so the tabs reach −4.5 to 204.5.
+    // Face runs 0–208 in the plate's own X, so the tabs reach −4.5 to 212.5.
     expect(min[0]).toBeCloseTo(-4.5, 6);
-    expect(max[0]).toBeCloseTo(204.5, 6);
+    expect(max[0]).toBeCloseTo(FACE_WIDTH + 4.5, 6);
     expect(max[1] - min[1]).toBeCloseTo(FACEPLATE_HEIGHT, 6);
     expect(max[2] - min[2]).toBeCloseTo(FACEPLATE_THICKNESS, 6);
     expect(measurements.measureVolume(geometry)).toBeCloseTo(plainVolume, 3);
@@ -96,6 +126,60 @@ describe("generateFaceplateGeometry", () => {
     };
     expect(() => generateFaceplateGeometry(TRAY_SHELF, placement, keystonesById)).not.toThrow();
     expect(volumeOf(placement)).toBeCloseTo(plainVolume, 3);
+  });
+});
+
+describe("device and stacked-keystone cutouts", () => {
+  const withDevice = (deviceId: string, x: number, keystones: PlacedShelf["placedKeystones"] = []): PlacedShelf => ({
+    shelfId: TRAY_SHELF.id,
+    startU: 1,
+    placedDevices: [{ deviceId, xPositionMm: x }],
+    placedKeystones: keystones,
+  });
+  const volume = (p: PlacedShelf) => measurements.measureVolume(generateFaceplateGeometry(TRAY_SHELF, p, keystonesById, devicesById));
+
+  it("cuts a device's whole front face plus 1mm all round, keeping a solid strip along the bottom", () => {
+    // 181mm wide (179 + 1 each side); from the 2mm bottom strip up to 38mm (37 + 1).
+    const opening = (179 + 2 * DEVICE_CUTOUT_CLEARANCE) * (37 + DEVICE_CUTOUT_CLEARANCE - DEVICE_CUTOUT_BOTTOM_STRIP);
+    expect(plainVolume - volume(withDevice(M920Q.id, 26.5))).toBeCloseTo(opening * FACEPLATE_THICKNESS, 3);
+  });
+
+  it("skips a device whose height isn't measured, rather than guessing an opening", () => {
+    expect(volume(withDevice(UNMEASURED.id, 26.5))).toBeCloseTo(plainVolume, 3);
+  });
+
+  it("cuts a stacked pair as two sideways openings one above the other, each thinned for clip-in", () => {
+    const placement: PlacedShelf = { ...placementWith(), placedKeystones: [{ keystoneId: STACKED_PAIR.id, xPositionMm: 2.5 }] };
+    const cut = 2 * 16 * 14.5;
+    // Two pockets, each 3mm round its opening; 3.2mm apart, so they overlap
+    // vertically by 2×3 − 3.2 = 2.8mm and merge into one.
+    // At 2.5mm from the edge the 3mm pocket would run off the face, so it
+    // stops at the body's edge (0.15mm in, half the fit clearance).
+    const pocketWidth = 2.5 + 16 + KEYSTONE_POCKET_MARGIN - FIT_CLEARANCE / 2;
+    const pocketUnion = pocketWidth * (2 * (14.5 + 2 * KEYSTONE_POCKET_MARGIN) - (2 * KEYSTONE_POCKET_MARGIN - KEYSTONE_STACK_GAP));
+    const expected = cut * FACEPLATE_THICKNESS + (pocketUnion - cut) * (FACEPLATE_THICKNESS - KEYSTONE_PANEL_THICKNESS);
+    expect(plainVolume - volume(placement)).toBeCloseTo(expected, 3);
+  });
+
+  it("never cuts into the tab, even for a jack at the 2.5mm edge margin", () => {
+    const geometry = generateFaceplateGeometry(
+      TRAY_SHELF,
+      { ...placementWith(), placedKeystones: [{ keystoneId: STACKED_PAIR.id, xPositionMm: 2.5 }] },
+      keystonesById,
+      devicesById
+    );
+    const tabOnly = booleans.intersect(geometry, cuboid({ size: [10, 100, 100], center: [-5 + FIT_CLEARANCE / 2, 0, 0] }));
+    const tabReach = TAB_REACH - FACE_WIDTH / 2;
+    expect(measurements.measureVolume(tabOnly)).toBeCloseTo((tabReach + FIT_CLEARANCE / 2) * FACEPLATE_HEIGHT * TAB_THICKNESS, 3);
+  });
+
+  it("fits the real M920q layout on the 208mm face: stacked pair, then the PC, with nothing overlapping", () => {
+    // 2.5 + 16 + 8 + 179 + 2.5 = 208. The pair's pocket and the PC's opening
+    // are separate cuts; removed volume is exactly their sum.
+    const both = volume(withDevice(M920Q.id, 26.5, [{ keystoneId: STACKED_PAIR.id, xPositionMm: 2.5 }]));
+    const pairOnly = volume({ ...placementWith(), placedKeystones: [{ keystoneId: STACKED_PAIR.id, xPositionMm: 2.5 }] });
+    const pcOnly = volume(withDevice(M920Q.id, 26.5));
+    expect(plainVolume - both).toBeCloseTo(plainVolume - pairOnly + (plainVolume - pcOnly), 3);
   });
 });
 

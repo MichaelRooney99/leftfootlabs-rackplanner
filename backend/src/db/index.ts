@@ -30,7 +30,8 @@ export function migrate(): void {
       depth_mm      REAL NOT NULL,
       weight_kg     REAL NOT NULL,
       wattage       REAL NOT NULL,
-      width_mm      REAL,          -- nullable: unmeasured for every real seeded device so far, flagged not guessed
+      width_mm      REAL,          -- nullable: front-face width; flagged unmeasured, not guessed
+      height_mm     REAL,          -- nullable: front-face height as it sits (feet included); sets the faceplate cutout
       source        TEXT NOT NULL DEFAULT 'curated' CHECK (source IN ('curated', 'community')),
       status        TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('approved', 'pending')),
       is_kit_item   INTEGER NOT NULL DEFAULT 0
@@ -84,6 +85,7 @@ export function migrate(): void {
       tolerance_mm            REAL NOT NULL,
       u_height_mm             REAL NOT NULL,
       min_spacing_mm          REAL NOT NULL DEFAULT 8,
+      edge_margin_mm          REAL NOT NULL DEFAULT 2.5,
       faceplate_height_mm     REAL NOT NULL DEFAULT 41.7,
       faceplate_thickness_mm  REAL NOT NULL DEFAULT 5
     );
@@ -99,10 +101,11 @@ export function migrate(): void {
     -- unmeasured-placeholder state for this table the way there is for
     -- devices/shelves.
     CREATE TABLE IF NOT EXISTS keystones (
-      id        TEXT PRIMARY KEY,
-      name      TEXT NOT NULL,
-      width_mm  REAL NOT NULL,
-      height_mm REAL NOT NULL
+      id          TEXT PRIMARY KEY,
+      name        TEXT NOT NULL,
+      width_mm    REAL NOT NULL,
+      height_mm   REAL NOT NULL,
+      stack_count INTEGER NOT NULL DEFAULT 1  -- openings stacked in one column (2 = a stacked pair)
     );
 
     CREATE TABLE IF NOT EXISTS layouts (
@@ -147,6 +150,9 @@ export function migrate(): void {
   if (!devicesColumns.some((c) => c.name === "width_mm")) {
     db.exec(`ALTER TABLE devices ADD COLUMN width_mm REAL`);
   }
+  if (!devicesColumns.some((c) => c.name === "height_mm")) {
+    db.exec(`ALTER TABLE devices ADD COLUMN height_mm REAL`);
+  }
 
   const shelvesColumns = db.prepare(`PRAGMA table_info(shelves)`).all() as { name: string }[];
   if (!shelvesColumns.some((c) => c.name === "usable_width_mm")) {
@@ -169,6 +175,9 @@ export function migrate(): void {
   if (!rackProfilesColumns.some((c) => c.name === "faceplate_height_mm")) {
     db.exec(`ALTER TABLE rack_profiles ADD COLUMN faceplate_height_mm REAL NOT NULL DEFAULT 41.7`);
   }
+  if (!rackProfilesColumns.some((c) => c.name === "edge_margin_mm")) {
+    db.exec(`ALTER TABLE rack_profiles ADD COLUMN edge_margin_mm REAL NOT NULL DEFAULT 2.5`);
+  }
   if (!rackProfilesColumns.some((c) => c.name === "faceplate_thickness_mm")) {
     db.exec(`ALTER TABLE rack_profiles ADD COLUMN faceplate_thickness_mm REAL NOT NULL DEFAULT 5`);
   }
@@ -183,5 +192,8 @@ export function migrate(): void {
   const keystonesColumns = db.prepare(`PRAGMA table_info(keystones)`).all() as { name: string }[];
   if (!keystonesColumns.some((c) => c.name === "height_mm")) {
     db.exec(`ALTER TABLE keystones ADD COLUMN height_mm REAL NOT NULL DEFAULT 16.0`);
+  }
+  if (!keystonesColumns.some((c) => c.name === "stack_count")) {
+    db.exec(`ALTER TABLE keystones ADD COLUMN stack_count INTEGER NOT NULL DEFAULT 1`);
   }
 }

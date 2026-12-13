@@ -6,7 +6,14 @@ import { fetchDevices, fetchShelves, type Device, type Shelf } from "../lib/api"
 // two-tier catalog someone building a layout actually browses, shelves
 // first since that's the real build order (place a shelf, then place
 // devices onto it).
-export function Library() {
+interface LibraryProps {
+  // Devices picked as "in my build" — these become the Build page's
+  // Devices list.
+  selectedDeviceIds: Set<string>;
+  onToggleDevice: (deviceId: string) => void;
+}
+
+export function Library({ selectedDeviceIds, onToggleDevice }: LibraryProps) {
   const [shelves, setShelves] = useState<Shelf[] | null>(null);
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,7 +87,8 @@ export function Library() {
         <p className="section-note">
           Placed on a shelf, not directly in the rack — each device's own
           depth and weight are what get checked against whichever shelf
-          it's on.
+          it's on. Tick the devices you own to make them available on the
+          Build page; your picks are saved in this browser.
         </p>
         {!error && devices === null && <p className="state-message">Loading devices…</p>}
         {devices !== null && devices.length === 0 && (
@@ -90,6 +98,7 @@ export function Library() {
           <table className="spec-table">
             <thead>
               <tr>
+                <th className="select-col">In build</th>
                 <th>Name</th>
                 <th className="numeric">U</th>
                 <th className="numeric">Depth (mm)</th>
@@ -100,6 +109,19 @@ export function Library() {
             <tbody>
               {devices.map((d) => (
                 <tr key={d.id}>
+                  <td className="select-col">
+                    {/* Kit items ship with a shelf rather than being
+                        placed on one, so there's nothing to pick. */}
+                    {!d.isKitItem && (
+                      <input
+                        type="checkbox"
+                        className="build-select"
+                        checked={selectedDeviceIds.has(d.id)}
+                        onChange={() => onToggleDevice(d.id)}
+                        aria-label={`Use ${d.name} in my build`}
+                      />
+                    )}
+                  </td>
                   <td>
                     <span className="item-name">
                       {d.name}

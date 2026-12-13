@@ -27,6 +27,7 @@ function makeDevice(overrides: Partial<Device> & { id: string }): Device {
     weightKg: 1,
     wattage: 10,
     widthMm: null,
+    heightMm: null,
     source: "curated",
     status: "approved",
     isKitItem: false,
@@ -39,11 +40,12 @@ function makeKeystone(overrides: Partial<Keystone> & { id: string }): Keystone {
     name: `Test Keystone ${overrides.id}`,
     widthMm: 14.5,
     heightMm: 16,
+    stackCount: 1,
     ...overrides,
   };
 }
 
-const RACK_PROFILE: RackProfile = { widthMm: 254, toleranceMm: 2, uHeightMm: 44.45, minSpacingMm: 8, faceplateHeightMm: 44.4, faceplateThicknessMm: 2.4 };
+const RACK_PROFILE: RackProfile = { widthMm: 254, toleranceMm: 2, uHeightMm: 44.45, minSpacingMm: 8, edgeMarginMm: 2.5, faceplateHeightMm: 41.7, faceplateThicknessMm: 5 };
 
 describe("validateLayoutClient — parity with the backend's validateLayout", () => {
   const compliantShelf = makeShelf({ id: "compliant", widthMm: 254 });
@@ -143,9 +145,9 @@ describe("validateLayoutClient — parity with the backend's validateLayout", ()
     expect(result.valid).toBe(true);
   });
 
-  it("an item too close to the shelf's left ear fails with insufficient_ear_clearance, checked from position alone", () => {
+  it("an item too close to the face's left edge fails with insufficient_ear_clearance, checked from position alone", () => {
     const result = build([
-      { shelfId: nullWeightShelf.id, startU: 1, placedDevices: [{ deviceId: wideDevice.id, xPositionMm: 5 }] },
+      { shelfId: nullWeightShelf.id, startU: 1, placedDevices: [{ deviceId: wideDevice.id, xPositionMm: 2 }] }, // under the 2.5mm edge margin
     ]);
     expect(result.valid).toBe(false);
     expect(result.errors.some((e) => e.kind === "insufficient_ear_clearance" && e.deviceId === wideDevice.id)).toBe(true);
@@ -153,7 +155,7 @@ describe("validateLayoutClient — parity with the backend's validateLayout", ()
 
   it("left-ear clearance is still checked even when the item's own width is unmeasured", () => {
     const result = build([
-      { shelfId: nullWeightShelf.id, startU: 1, placedDevices: [{ deviceId: noWidthDevice.id, xPositionMm: 3 }] },
+      { shelfId: nullWeightShelf.id, startU: 1, placedDevices: [{ deviceId: noWidthDevice.id, xPositionMm: 1 }] },
     ]);
     expect(result.valid).toBe(false);
     expect(result.errors[0].kind).toBe("insufficient_ear_clearance");
@@ -176,7 +178,7 @@ describe("validateLayoutClient — parity with the backend's validateLayout", ()
 
   it("an item that fits within usable width but violates the right-ear buffer fails with insufficient_ear_clearance", () => {
     const result = build([
-      { shelfId: measuredWidthShelf.id, startU: 1, placedDevices: [{ deviceId: narrowDevice.id, xPositionMm: 200 }] },
+      { shelfId: measuredWidthShelf.id, startU: 1, placedDevices: [{ deviceId: narrowDevice.id, xPositionMm: 202 }] }, // ends 2mm from the 214mm edge
     ]);
     expect(result.valid).toBe(false);
     expect(result.errors.some((e) => e.kind === "insufficient_ear_clearance")).toBe(true);
@@ -204,7 +206,7 @@ describe("validateLayoutClient — parity with the backend's validateLayout", ()
         shelfId: nullWeightShelf.id,
         startU: 1,
         placedDevices: [],
-        placedKeystones: [{ keystoneId: realKeystone.id, xPositionMm: 2 }],
+        placedKeystones: [{ keystoneId: realKeystone.id, xPositionMm: 1 }],
       },
     ]);
     expect(result.valid).toBe(false);

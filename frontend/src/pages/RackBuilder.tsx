@@ -14,10 +14,11 @@ import {
   type ValidationResult,
 } from "../lib/api";
 import { canPlaceAt } from "../lib/placement";
-import { previewDrop, type DropPreview } from "../lib/dropPreview";
+import { clearanceAnchors, previewDrop, type DropPreview } from "../lib/dropPreview";
 import { validateLayoutClient } from "../lib/validate";
 import { movePlacedItem, removePlacedItem, type PlacedItemRef } from "../lib/shelfEdits";
 import { initialCursor, moveCursor, type CursorKey, type PlacementCursor } from "../lib/placementCursor";
+import { edgeMarginFor } from "../lib/faceGaps";
 import { TRAY_DOWNLOAD_PATH, TRAY_SHELF_ID } from "../lib/trayFit";
 import { lazy, Suspense } from "react";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
@@ -285,8 +286,8 @@ export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBu
       gridMm: HORIZONTAL_GRID_MM,
       faceWidthMm: faceWidthFor(shelf),
       usableWidthMm: shelf.usableWidthMm,
-      minSpacingMm: rackProfile.minSpacingMm,
-      edgeMarginMm: rackProfile.edgeMarginMm,
+      gaps: rackProfile,
+      kind: payload.kind,
       widthMm: widthOf(payload),
       existingItems,
     });
@@ -408,7 +409,7 @@ export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBu
       dropHeld("Put back down.");
       return;
     }
-    const start = initialCursor(cursorShelves, payload.from ?? null, firstGridPointAfterEdge());
+    const start = initialCursor(cursorShelves, payload.from ?? null, firstGridPointAfterEdge(payload.kind));
     if (!start) {
       setAnnouncement("Place a shelf in the rack first, then pick up a part.");
       return;
@@ -426,6 +427,26 @@ export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBu
   function firstOpenSpot(start: PlacementCursor, payload: DragPayload): PlacementCursor {
     const shelf = cursorShelves.find((s) => s.startU === start.startU);
     if (!shelf) return start;
+    // Exact clearance spots first (just clearing the edge or a
+    // neighbour), so a tight layout lands where it fits with no slack;
+    // then the grid, as before.
+    const placement = placedShelves.find((p) => p.startU === start.startU);
+    const shelfDef = placement ? shelvesById.get(placement.shelfId) : undefined;
+    if (placement && shelfDef && rackProfile) {
+      const anchors = clearanceAnchors({
+        usableWidthMm: shelfDef.usableWidthMm,
+        gaps: rackProfile,
+        kind: payload.kind,
+        widthMm: widthOf(payload),
+        existingItems: [
+          ...placement.placedDevices.map((pd) => ({ kind: "device" as const, xPositionMm: pd.xPositionMm ?? 0, widthMm: devicesById.get(pd.deviceId)?.widthMm ?? null })),
+          ...(placement.placedKeystones ?? []).map((pk) => ({ kind: "keystone" as const, xPositionMm: pk.xPositionMm, widthMm: keystonesById.get(pk.keystoneId)?.widthMm ?? null })),
+        ],
+      });
+      for (const x of anchors) {
+        if (computeDropAt(start.startU, x, payload)?.status === "ok") return { startU: start.startU, xMm: x };
+      }
+    }
     let fallback: PlacementCursor | null = null;
     for (let x = start.xMm; x <= shelf.faceWidthMm; x += HORIZONTAL_GRID_MM) {
       const status = computeDropAt(start.startU, x, payload)?.status;
@@ -435,10 +456,11 @@ export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBu
     return fallback ?? start;
   }
 
-  // The first snap-grid position that clears the face's edge margin
-  // (2.5mm → 4mm on the 2mm grid) — where a new part's cursor starts.
-  function firstGridPointAfterEdge(): number {
-    const margin = rackProfile?.edgeMarginMm ?? 0;
+  // The first snap-grid position that clears the face's edge margin —
+  // where a new part's cursor starts scanning (devices and keystones have
+  // different margins). firstOpenSpot tries the exact margin before this.
+  function firstGridPointAfterEdge(kind: "device" | "keystone" = "device"): number {
+    const margin = rackProfile ? edgeMarginFor(kind, rackProfile) : 0;
     return Math.ceil(margin / HORIZONTAL_GRID_MM) * HORIZONTAL_GRID_MM;
   }
 
@@ -522,7 +544,7 @@ export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBu
   useEffect(() => {
     if (!held || !cursor) return;
     if (cursorShelves.some((s) => s.startU === cursor.startU)) return;
-    const next = initialCursor(cursorShelves, null, firstGridPointAfterEdge());
+    const next = initialCursor(cursorShelves, null, firstGridPointAfterEdge(held.kind));
     if (next) setCursor(next);
     else dropHeld("No shelves left — put back down.");
   });
@@ -1033,7 +1055,9 @@ export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBu
                 <a href={TRAY_DOWNLOAD_PATH} download>
                   leftfootLabs tray (STL)
                 </a>
-                . Print it back side down — the tabs lie flat and no supports are needed.
+                . The STL comes ready to print front face down, so keystone cages print without bridging. Turn
+                supports on, set to <strong>build plate only</strong> — that supports the two tabs and nothing inside the
+                cages.
               </p>
               {/* Collapsing unmounts the three.js scene rather than hiding
                   it with CSS — no point keeping a WebGL render loop running

@@ -52,6 +52,9 @@ export function getRackProfile(): RackProfile {
     uHeightMm: row.u_height_mm,
     minSpacingMm: row.min_spacing_mm,
     edgeMarginMm: row.edge_margin_mm,
+    deviceKeystoneGapMm: row.device_keystone_gap_mm,
+    keystoneGapMm: row.keystone_gap_mm,
+    keystoneEdgeMarginMm: row.keystone_edge_margin_mm,
     faceplateHeightMm: row.faceplate_height_mm,
     faceplateThicknessMm: row.faceplate_thickness_mm,
   };

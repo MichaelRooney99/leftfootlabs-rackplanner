@@ -140,14 +140,12 @@ export function seed(): void {
   // designs (see the shelf rows below); a table rather than a hardcoded
   // constant leaves room for a second rack-width profile later without
   // a schema change, even though only 10-inch exists today. min_spacing_mm
-  // (8mm) is the real minimum gap required both between two placed items
-  // on a shelf's face and between an item and the shelf's own "ear" —
-  // named explicitly here rather than left to the column's default, same
-  // preference for explicit real values over implicit ones as elsewhere
-  // in this file (e.g. wattage: 0, not left unset).
+  // is the gap between two devices on a shelf's face (4mm — each device
+  // opening has 1mm of clearance, leaving a 2mm wall); the other gaps are
+  // set further down, with the keystones they apply to.
   db.prepare(`
     INSERT OR IGNORE INTO rack_profiles (id, width_mm, tolerance_mm, u_height_mm, min_spacing_mm)
-    VALUES (1, 254, 2, 44.45, 8)
+    VALUES (1, 254, 2, 44.45, 4)
   `).run();
 
   // Seven real, independently-measured 10-inch shelves — none of them a
@@ -340,29 +338,41 @@ export function seed(): void {
   // the old 44.4 / 2.4 lived only in column defaults on existing databases.
   db.prepare(`UPDATE rack_profiles SET faceplate_height_mm = 41.7, faceplate_thickness_mm = 5 WHERE id = 1`).run();
 
-  // Faceplate edge margin, separate from the 8mm between items (see
+  // Device edge margin, separate from the gaps between items (see
   // RackProfile in types/index.ts). Set explicitly, like the faceplate
   // values above, so an existing row doesn't rely on a column default.
   db.prepare(`UPDATE rack_profiles SET edge_margin_mm = 2.5 WHERE id = 1`).run();
 
-  // One real keystone entry — every real keystone jack shares the exact
-  // same standardized 14.5mm x 16.0mm face regardless of connector type
-  // (RJ45, RJ11, F-connector, HDMI, USB all snap into the identical real
-  // cutout), confirmed convergent across multiple independent real
-  // sources. One universal row, not a per-connector-type catalog, since
-  // the standard itself guarantees the dimension is the same either way.
+  // Keystone footprints are the cage cavity each jack needs in the
+  // printed faceplate — opening, latch room and rear lip — measured and
+  // tuned over ten test prints with real CAT6A jacks. Along the jack's
+  // latch axis that's 22.2mm; across
+  // it, 15.0mm. The cage walls aren't part of the footprint: they come
+  // from rack_profiles' gaps, which depend on what sits next to it.
+  //
+  // A single jack stands upright: 15.0 wide × 22.2 tall.
   db.prepare(`
     INSERT OR IGNORE INTO keystones (id, name, width_mm, height_mm, stack_count)
-    VALUES ('keystone-standard', 'Standard Keystone Jack (RJ45/Cat6 and compatible)', 14.5, 16.0, 1)
+    VALUES ('keystone-standard', 'Standard Keystone Jack (RJ45/Cat6 and compatible)', 15.0, 22.2, 1)
   `).run();
 
-  // Two standard jacks turned sideways and stacked in one column — the
-  // way a real home-lab mount fits a pair beside an M920q. Each opening is
-  // the standard face rotated (16 wide × 14.5 tall), so the pair takes 16mm
-  // of the shelf's width instead of two keystones' 14.5 + 8 + 14.5.
+  // Two jacks turned sideways and stacked in one column, 4.7mm apart —
+  // the way a real home-lab mount fits a pair beside an M920q:
+  // 22.2 wide × (15.0 + 4.7 + 15.0) = 34.7 tall.
   db.prepare(`
     INSERT OR IGNORE INTO keystones (id, name, width_mm, height_mm, stack_count)
-    VALUES ('keystone-stacked-pair', 'Keystone Jacks ×2, stacked (turned sideways)', 16.0, 14.5, 2)
+    VALUES ('keystone-stacked-pair', 'Keystone Jacks ×2, stacked (turned sideways)', 22.2, 34.7, 2)
+  `).run();
+
+  // Existing databases seeded the bare jack sizes (14.5 × 16 and
+  // 16 × 14.5), and the single 8mm gap / no keystone gaps — INSERT OR
+  // IGNORE won't touch those rows, so set the real values explicitly.
+  db.prepare(`UPDATE keystones SET width_mm = 15.0, height_mm = 22.2 WHERE id = 'keystone-standard'`).run();
+  db.prepare(`UPDATE keystones SET width_mm = 22.2, height_mm = 34.7 WHERE id = 'keystone-stacked-pair'`).run();
+  db.prepare(`
+    UPDATE rack_profiles
+    SET min_spacing_mm = 4, device_keystone_gap_mm = 3, keystone_gap_mm = 2, keystone_edge_margin_mm = 1.3
+    WHERE id = 1
   `).run();
 }
 

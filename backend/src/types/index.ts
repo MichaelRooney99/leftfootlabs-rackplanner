@@ -59,10 +59,13 @@ export interface Shelf {
 // to a mini PC or switch. The only thing it shares with a device for
 // placement purposes is real width and a need for spacing from whatever
 // sits next to it on a shelf's face.
-// widthMm/heightMm are one opening's face as it sits on the faceplate
-// (a jack turned sideways is 16 wide × 14.5 tall). stackCount is how many
-// identical openings sit one above another in a single column — 2 for a
-// stacked pair — so a pair takes one keystone's width on the shelf face.
+// widthMm/heightMm are the keystone's footprint on the faceplate: the
+// whole cage cavity the jack needs (opening, latch room, rear lip), not
+// just the 14.5 × 16 jack. A single jack stands upright (15.0 wide ×
+// 22.2 tall); a stacked pair is two jacks turned sideways, one above the
+// other (22.2 wide × 34.7 tall). The cage's walls are not included —
+// they come from the gaps in RackProfile, which differ by neighbour.
+// stackCount is how many openings sit in that column (1 or 2).
 export interface Keystone {
   id: string;
   name: string;
@@ -73,18 +76,26 @@ export interface Keystone {
 
 // The universal 10-inch rack standard — one row today, structured as a
 // table rather than a constant to future-proof multi-profile support
-// even though only 10-inch is in scope for now. minSpacingMm is the
-// minimum gap (8mm) between two placed items; edgeMarginMm (2.5mm) is the
-// minimum between an item and either end of the shelf's face — enough
-// faceplate left there for strength. One value used to cover both; a
-// real mount measured at ~8mm between items but only a few mm from its
-// edges showed they're different rules.
+// even though only 10-inch is in scope for now.
+//
+// Gaps between items on a shelf's face depend on what sits on each side,
+// because they're really the walls of plastic left between openings in
+// the printed faceplate (all verified by test prints):
+//   device–device      minSpacingMm         4mm   (each device opening has 1mm clearance → 2mm wall)
+//   device–keystone    deviceKeystoneGapMm  3mm   (2mm cage wall + the device's 1mm clearance)
+//   keystone–keystone  keystoneGapMm        2mm   (2mm cage wall)
+//   device–edge        edgeMarginMm         2.5mm
+//   keystone–edge      keystoneEdgeMarginMm 1.3mm  (a 1.15mm printed wall — the plate body sits 0.15mm
+//                                                   inside the face edge for fit play; the tray's side wall backs it)
 export interface RackProfile {
   widthMm: number;
   toleranceMm: number;
   uHeightMm: number;
   minSpacingMm: number;
   edgeMarginMm: number;
+  deviceKeystoneGapMm: number;
+  keystoneGapMm: number;
+  keystoneEdgeMarginMm: number;
   faceplateHeightMm: number;
   faceplateThicknessMm: number;
 }

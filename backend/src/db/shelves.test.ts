@@ -128,12 +128,16 @@ describe("shelf row -> Shelf shape", () => {
     expect(tpLink!.maxDepthMm).toBe(102.53);
   });
 
-  it("getRackProfile returns the seeded universal 10-inch standard, including the real 8mm minimum spacing and faceplate constants", () => {
+  it("getRackProfile returns the seeded universal 10-inch standard, including the gap table and faceplate constants", () => {
     const profile = getRackProfile();
     expect(profile.widthMm).toBe(254);
     expect(profile.toleranceMm).toBe(2);
     expect(profile.uHeightMm).toBe(44.45);
-    expect(profile.minSpacingMm).toBe(8);
+    expect(profile.minSpacingMm).toBe(4);
+    expect(profile.edgeMarginMm).toBe(2.5);
+    expect(profile.deviceKeystoneGapMm).toBe(3);
+    expect(profile.keystoneGapMm).toBe(2);
+    expect(profile.keystoneEdgeMarginMm).toBe(1.3);
     expect(profile.faceplateHeightMm).toBe(41.7);
     expect(profile.faceplateThicknessMm).toBe(5);
   });

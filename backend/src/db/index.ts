@@ -84,8 +84,11 @@ export function migrate(): void {
       width_mm                REAL NOT NULL,
       tolerance_mm            REAL NOT NULL,
       u_height_mm             REAL NOT NULL,
-      min_spacing_mm          REAL NOT NULL DEFAULT 8,
+      min_spacing_mm          REAL NOT NULL DEFAULT 4,
       edge_margin_mm          REAL NOT NULL DEFAULT 2.5,
+      device_keystone_gap_mm  REAL NOT NULL DEFAULT 3,
+      keystone_gap_mm         REAL NOT NULL DEFAULT 2,
+      keystone_edge_margin_mm REAL NOT NULL DEFAULT 1.3,
       faceplate_height_mm     REAL NOT NULL DEFAULT 41.7,
       faceplate_thickness_mm  REAL NOT NULL DEFAULT 5
     );
@@ -96,10 +99,10 @@ export function migrate(): void {
     -- device for placement purposes is real width and a need for spacing
     -- from whatever's next to it. width_mm/height_mm are NOT NULL, not
     -- nullable like devices.width_mm/shelves.usable_width_mm — every
-    -- real keystone jack shares the exact same real standardized
-    -- 14.5mm x 16.0mm face regardless of connector type, so there's no
-    -- unmeasured-placeholder state for this table the way there is for
-    -- devices/shelves.
+    -- keystone jack shares the same standardized face regardless of
+    -- connector type, so there's no unmeasured state here. They hold the
+    -- keystone's footprint on the faceplate: the cage cavity the jack
+    -- needs, not the bare 14.5 × 16 jack (see seed.ts).
     CREATE TABLE IF NOT EXISTS keystones (
       id          TEXT PRIMARY KEY,
       name        TEXT NOT NULL,
@@ -180,6 +183,15 @@ export function migrate(): void {
   }
   if (!rackProfilesColumns.some((c) => c.name === "faceplate_thickness_mm")) {
     db.exec(`ALTER TABLE rack_profiles ADD COLUMN faceplate_thickness_mm REAL NOT NULL DEFAULT 5`);
+  }
+  if (!rackProfilesColumns.some((c) => c.name === "device_keystone_gap_mm")) {
+    db.exec(`ALTER TABLE rack_profiles ADD COLUMN device_keystone_gap_mm REAL NOT NULL DEFAULT 3`);
+  }
+  if (!rackProfilesColumns.some((c) => c.name === "keystone_gap_mm")) {
+    db.exec(`ALTER TABLE rack_profiles ADD COLUMN keystone_gap_mm REAL NOT NULL DEFAULT 2`);
+  }
+  if (!rackProfilesColumns.some((c) => c.name === "keystone_edge_margin_mm")) {
+    db.exec(`ALTER TABLE rack_profiles ADD COLUMN keystone_edge_margin_mm REAL NOT NULL DEFAULT 1.3`);
   }
   db.prepare(`UPDATE rack_profiles SET min_spacing_mm = 8 WHERE id = 1 AND min_spacing_mm IS NULL`).run();
 

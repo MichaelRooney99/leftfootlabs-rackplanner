@@ -1,7 +1,26 @@
 import { getShelf, getRackProfile } from "./shelves.js";
 import { getDevice } from "./devices.js";
 import { getKeystone } from "./keystones.js";
-import type { PlacedShelf, ValidationError, ValidationResult } from "../types/index.js";
+import type { PlacedShelf, RackProfile, ValidationError, ValidationResult } from "../types/index.js";
+
+type ItemKind = "device" | "keystone";
+
+// Positions are rounded to 0.01mm; an exact fit (an item ending right on
+// the edge margin) must not fail by a float hair.
+const EPS = 0.001;
+
+// The gap two neighbours need is the wall of plastic left between their
+// openings in the printed faceplate, so it depends on what both of them
+// are (see RackProfile in types/index.ts for the numbers and why).
+function gapBetween(a: ItemKind, b: ItemKind, profile: RackProfile): number {
+  if (a === "device" && b === "device") return profile.minSpacingMm;
+  if (a === "keystone" && b === "keystone") return profile.keystoneGapMm;
+  return profile.deviceKeystoneGapMm;
+}
+
+function edgeMarginFor(kind: ItemKind, profile: RackProfile): number {
+  return kind === "keystone" ? profile.keystoneEdgeMarginMm : profile.edgeMarginMm;
+}
 
 // Occupied-U tracking is the whole collision check — two shelves whose
 // [startU, startU + uHeight) ranges overlap is a collision, full stop.
@@ -112,13 +131,13 @@ export function validateLayout(rackSizeU: number, placedShelves: PlacedShelf[]):
     // nothing about it can be checked — its left-ear clearance only
     // needs its position, not its width, so that stays checkable even
     // when the item's width is a real, honest unknown.
-    type FaceItem = { id: string; name: string; xPositionMm: number; widthMm: number | null };
+    type FaceItem = { id: string; name: string; kind: ItemKind; xPositionMm: number; widthMm: number | null };
     const faceItems: FaceItem[] = [];
 
     for (const devicePlacement of placement.placedDevices) {
       const device = getDevice(devicePlacement.deviceId);
       if (!device || devicePlacement.xPositionMm === undefined) continue; // already reported above, or not yet positioned
-      faceItems.push({ id: device.id, name: device.name, xPositionMm: devicePlacement.xPositionMm, widthMm: device.widthMm });
+      faceItems.push({ id: device.id, name: device.name, kind: "device", xPositionMm: devicePlacement.xPositionMm, widthMm: device.widthMm });
     }
     for (const keystonePlacement of placement.placedKeystones ?? []) {
       const keystone = getKeystone(keystonePlacement.keystoneId);
@@ -130,7 +149,7 @@ export function validateLayout(rackSizeU: number, placedShelves: PlacedShelf[]):
         });
         continue;
       }
-      faceItems.push({ id: keystone.id, name: keystone.name, xPositionMm: keystonePlacement.xPositionMm, widthMm: keystone.widthMm });
+      faceItems.push({ id: keystone.id, name: keystone.name, kind: "keystone", xPositionMm: keystonePlacement.xPositionMm, widthMm: keystone.widthMm });
     }
 
     faceItems.sort((a, b) => a.xPositionMm - b.xPositionMm);
@@ -140,11 +159,12 @@ export function validateLayout(rackSizeU: number, placedShelves: PlacedShelf[]):
 
       // Left-ear clearance — needs only the item's real position, not its
       // width, so this runs even for an item whose width is unmeasured.
-      if (i === 0 && item.xPositionMm < rackProfile.edgeMarginMm) {
+      const edgeMargin = edgeMarginFor(item.kind, rackProfile);
+      if (i === 0 && item.xPositionMm < edgeMargin - EPS) {
         errors.push({
           deviceId: item.id,
           kind: "insufficient_ear_clearance",
-          message: `${item.name} sits ${item.xPositionMm}mm from ${shelf.name}'s left edge — needs at least ${rackProfile.edgeMarginMm}mm.`,
+          message: `${item.name} sits ${item.xPositionMm}mm from ${shelf.name}'s left edge — needs at least ${edgeMargin}mm.`,
         });
       }
 
@@ -158,17 +178,17 @@ export function validateLayout(rackSizeU: number, placedShelves: PlacedShelf[]):
       // guessed for most shelves today, same treatment maxWeightKg's
       // null already gets above.
       if (shelf.usableWidthMm !== null) {
-        if (itemEndMm > shelf.usableWidthMm) {
+        if (itemEndMm > shelf.usableWidthMm + EPS) {
           errors.push({
             deviceId: item.id,
             kind: "exceeds_shelf_face_width",
             message: `${item.name} (ending at ${itemEndMm}mm) doesn't fit within ${shelf.name}'s ${shelf.usableWidthMm}mm usable width at all.`,
           });
-        } else if (itemEndMm > shelf.usableWidthMm - rackProfile.edgeMarginMm) {
+        } else if (itemEndMm > shelf.usableWidthMm - edgeMargin + EPS) {
           errors.push({
             deviceId: item.id,
             kind: "insufficient_ear_clearance",
-            message: `${item.name} ends ${(shelf.usableWidthMm - itemEndMm).toFixed(1)}mm from ${shelf.name}'s right edge — needs at least ${rackProfile.edgeMarginMm}mm.`,
+            message: `${item.name} ends ${(shelf.usableWidthMm - itemEndMm).toFixed(1)}mm from ${shelf.name}'s right edge — needs at least ${edgeMargin}mm.`,
           });
         }
       }
@@ -176,11 +196,12 @@ export function validateLayout(rackSizeU: number, placedShelves: PlacedShelf[]):
       // Neighbor spacing — only needs this item's own end position and
       // the next item's real start position, not the next item's width.
       const next = faceItems[i + 1];
-      if (next && itemEndMm + rackProfile.minSpacingMm > next.xPositionMm) {
+      const gap = next ? gapBetween(item.kind, next.kind, rackProfile) : 0;
+      if (next && itemEndMm + gap > next.xPositionMm + EPS) {
         errors.push({
           deviceId: next.id,
           kind: "insufficient_spacing",
-          message: `${next.name} is too close to ${item.name} — needs at least ${rackProfile.minSpacingMm}mm between them.`,
+          message: `${next.name} is too close to ${item.name} — needs at least ${gap}mm between them.`,
         });
       }
     }

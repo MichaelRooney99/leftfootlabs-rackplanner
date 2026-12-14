@@ -1,40 +1,57 @@
-import { primitives, booleans } from "@jscad/modeling";
+import { primitives, booleans, hulls } from "@jscad/modeling";
 import { serialize } from "@jscad/stl-serializer";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
 import { FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_THICKNESS, FIT_CLEARANCE, TAB_REACH, TAB_THICKNESS } from "./trayFit";
 
 // The faceplate: a 5mm plate that drops into the slots at the front of the
-// leftfootLabs tray (and of the community tray it was measured against —
-// its 2.2mm slot takes the same 2mm tabs). Every fit number comes from
-// trayFit.ts, the same file the tray's slots are cut from, so the two
-// can't drift apart.
+// leftfootLabs tray. Every fit number comes from trayFit.ts, the same
+// file the tray's slots are cut from, so the two can't drift apart.
 //
 // Cutouts: every keystone, and every device with a measured front face
 // (width and height). A device with either unmeasured gets no cutout —
 // guessing one would ship a confident-looking part cut to invented numbers.
 //
-// Shape, front view:          Top view (one end):
-//   ┌────────────────────┐      front ▬▬▬▬▬▬▬▬▬▬▬▬   5mm body
-//  ┌┤  ▢    ▢       ▢   ├┐     back  ▬▬▬▬▬▬▬▬▬▬▬▬▬▬ 2mm tab → in the slot
-//  └┤                    ├┘
-//   └────────────────────┘
+// Keystones sit in a CAGE: a 10mm-deep block behind the plate, only
+// around them. A keystone jack is held at two depths — its latch hooks
+// behind a 1.7mm front panel and its back end rests behind a rear lip at
+// 10mm — so it can't rock. The profile was settled over ten test prints
+// against real CAT6A jacks:
+// the bare opening rocked, a square rear lip snapped, a 45° ramp alone
+// let jacks pop out, and a ramp ending in a 0.4mm flat land held.
 //
-// Built print-ready, back face down (z = 0 is the back): the tabs lie on
-// the bed, the front prints as the clean top surface, and the keystone
-// pockets below are a short bridge rather than an overhang needing
-// supports.
+// Printed FRONT FACE DOWN, so every cavity grows upward and nothing
+// bridges. The output is in that print orientation: z = 0 is the front
+// face (on the bed), z grows toward the back, and the plate is upside
+// down (y = 0 is its top edge) — a 180° turn about X, a proper rotation,
+// so the part isn't mirrored. The tabs at the back of the plate then sit
+// 3mm above the bed and need supports ("on build plate only").
+//
+// Top view, one end (front at the bottom):
+//            ┌──┐ cage, 10mm deep — keystones only
+//   tab ▬▬▬▬▬┤  │
+//       ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬ 5mm plate
+//   front face (on the bed)
 
-// Keystone jacks clip into thin panels — a 5mm plate is too thick for
-// their latch. Around each keystone cutout the plate is thinned from the
-// back to this, leaving the front face flush and unbroken.
-export const KEYSTONE_PANEL_THICKNESS = 2;
-// How far the thinned pocket extends past the cutout on every side,
-// leaving room for the jack's body and latch behind the panel.
-export const KEYSTONE_POCKET_MARGIN = 3;
-// Gap between the openings of a stacked keystone column — measured from a
-// real home-lab M920q mount that stacks two jacks sideways.
-export const KEYSTONE_STACK_GAP = 3.2;
+// ── Keystone opening, by depth from the front face ──────────────────
+// The latch axis is the jack's long direction: vertical for an upright
+// single, horizontal for a stacked pair turned sideways.
+export const KEYSTONE_OPENING_LATCH = 16.4; // front opening along the latch axis
+export const KEYSTONE_OPENING_SHORT = 15.0; // across it — straight the full cage depth, guiding the jack
+export const KEYSTONE_PANEL = 1.7; // front panel the latch hooks behind
+export const KEYSTONE_LIP_RAMP = 2.95; // the lip end widens this much across the panel, so the jack can rotate in
+export const KEYSTONE_CAVITY_LIP = 1.7; // cavity behind the panel, lip end
+export const KEYSTONE_CAVITY_LATCH = 1.15; // cavity behind the panel, latch end — room for the hook
+export const KEYSTONE_CAGE_DEPTH = 10; // back face of the rear lips; the jack catches here — 11 left it 1mm recessed
+export const KEYSTONE_REAR_LIP_START = 8.55; // latch-end rear lip starts ramping in here
+export const KEYSTONE_REAR_LIP_LAND = 0.4; // flat land at the back of the latch-end lip — what actually holds the jack
+export const KEYSTONE_STACK_GAP = 4.7; // between the two openings of a stacked pair
+export const KEYSTONE_CAGE_WALL = 2; // cage wall around the cavities (shared between neighbouring keystones)
+// Along the latch axis, the cavity spans 2.95 + 1.7 + 16.4 + 1.15 = 22.2mm
+// — the keystone's footprint, as seeded in the catalog.
+const LIP_END_SPAN = KEYSTONE_LIP_RAMP + KEYSTONE_CAVITY_LIP; // footprint edge → front opening, lip end
+const LIP_STEP = KEYSTONE_CAVITY_LIP; // lip-end rear lip: steps in by the cavity's extra width, 45°
+const LATCH_STEP = KEYSTONE_CAVITY_LATCH; // latch-end rear lip: back to the front opening's edge
 
 // A device's opening is its front face plus this all round — 1mm, as in
 // the same real M920q mount (a 181mm opening for the 179mm PC).
@@ -46,11 +63,61 @@ export const DEVICE_CUTOUT_CLEARANCE = 1;
 export const DEVICE_CUTOUT_BOTTOM_STRIP = 2;
 export const DEVICE_CUTOUT_TOP_STRIP = 2;
 
-function box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Geom3 {
-  return primitives.cuboid({
-    size: [x1 - x0, y1 - y0, z1 - z0],
-    center: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2],
-  });
+// Boxes are given in "design" coordinates — x along the face from its left
+// edge (as seen from the front), y up from the plate's bottom edge, d the
+// depth behind the front face — and placed straight into print
+// coordinates (y flipped, d → z). Hulls of these boxes keep their slopes.
+function makeBox(height: number) {
+  return (x0: number, x1: number, y0: number, y1: number, d0: number, d1: number): Geom3 =>
+    primitives.cuboid({
+      size: [x1 - x0, y1 - y0, d1 - d0],
+      center: [(x0 + x1) / 2, height - (y0 + y1) / 2, (d0 + d1) / 2],
+    });
+}
+
+type Box = ReturnType<typeof makeBox>;
+
+// One keystone opening's full cut, cage cavity included. (cx, cy) is the
+// centre of the front opening. The latch axis runs along x ("x") or y
+// ("y"); latchDir says which way along it the latch end points.
+function keystoneCut(box: Box, cx: number, cy: number, axis: "x" | "y", latchDir: 1 | -1): Geom3 {
+  const s = KEYSTONE_OPENING_SHORT / 2;
+  // a0..a1 run along the latch axis from the opening's centre, + toward
+  // the latch end; sHalf is the half-width across it.
+  const r = (a0: number, a1: number, d0: number, d1: number, sHalf = s): Geom3 => {
+    const [lo, hi] = latchDir > 0 ? [a0, a1] : [-a1, -a0];
+    return axis === "x" ? box(cx + lo, cx + hi, cy - sHalf, cy + sHalf, d0, d1) : box(cx - sHalf, cx + sHalf, cy + lo, cy + hi, d0, d1);
+  };
+  const h = KEYSTONE_OPENING_LATCH / 2;
+  const lipEdge = -h - LIP_END_SPAN;
+  const latchEdge = h + KEYSTONE_CAVITY_LATCH;
+  const cage = KEYSTONE_CAGE_DEPTH;
+  const panel = KEYSTONE_PANEL;
+  return booleans.union(
+    // Front panel: square at the latch end; the lip end ramps out across
+    // it. The slope runs from 1mm in front of the face (the cutter's
+    // overcut) to the back of the panel, exactly as on the coupons that
+    // printed and passed — which makes the lip end 1.09mm wider at the
+    // face itself (17.5mm along the latch axis there, not 16.4).
+    hulls.hull(r(-h, h, -1, 0), r(-h - KEYSTONE_LIP_RAMP, h, panel - 0.001, panel)),
+    // Cavity behind the panel, full width up to where the lip-end ramp starts…
+    r(lipEdge, latchEdge, panel, cage - LIP_STEP),
+    // …and on the latch side up to its own ramp.
+    r(0, latchEdge, panel, KEYSTONE_REAR_LIP_START - 0.3),
+    // Lip-end rear lip: a 45° ramp ending at the back face. Widened by
+    // 0.002mm across the latch axis so its side walls don't share a plane
+    // with the latch-side cuts (coplanar cut walls leave open edges).
+    hulls.hull(
+      r(lipEdge, 0, cage - LIP_STEP - 0.001, cage - LIP_STEP, s + 0.002),
+      r(lipEdge + LIP_STEP, 0, cage, cage + 1, s + 0.002)
+    ),
+    // Latch-end rear lip: a steeper ramp, then a flat land to the back face.
+    hulls.hull(
+      r(0, latchEdge, KEYSTONE_REAR_LIP_START - 0.5, KEYSTONE_REAR_LIP_START),
+      r(0, latchEdge - LATCH_STEP, cage - KEYSTONE_REAR_LIP_LAND - 0.001, cage - KEYSTONE_REAR_LIP_LAND)
+    ),
+    r(0, latchEdge - LATCH_STEP, cage - KEYSTONE_REAR_LIP_LAND - 0.01, cage + 1)
+  );
 }
 
 export function generateFaceplateGeometry(
@@ -69,49 +136,55 @@ export function generateFaceplateGeometry(
   const face = shelf.usableWidthMm;
   const height = FACEPLATE_HEIGHT;
   const thickness = FACEPLATE_THICKNESS;
+  const box = makeBox(height);
   // The body sits between the tray's front flanges with a little play;
-  // the tabs reach past it into the slots.
+  // the tabs reach past it into the slots, at the back of the plate.
   const play = FIT_CLEARANCE / 2;
   const tabReach = TAB_REACH - FACE_WIDTH / 2; // 4.5mm past each edge of the face
+  const tabFront = thickness - TAB_THICKNESS;
 
-  let plate = booleans.union(
+  const solids: Geom3[] = [
     box(play, face - play, 0, height, 0, thickness),
-    box(-tabReach, play, 0, height, 0, TAB_THICKNESS),
-    box(face - play, face + tabReach, 0, height, 0, TAB_THICKNESS)
-  );
+    box(-tabReach, play, 0, height, tabFront, thickness),
+    box(face - play, face + tabReach, 0, height, tabFront, thickness),
+  ];
 
   // Cutters run 1mm past the faces they cut, so no two faces sit exactly
   // on the same plane — that's what produces broken booleans.
   const overcut = 1;
   const cutters: Geom3[] = [];
+
   for (const placedKeystone of placement.placedKeystones ?? []) {
     const keystone = keystonesById.get(placedKeystone.keystoneId);
     if (!keystone) continue; // already reported by validation; generation just skips what it can't resolve
 
-    // One opening, or a column of them (a stacked pair), centred on the
-    // plate's height. Each gets its own thinned pocket; pockets of a
-    // stacked column overlap and simply merge.
     const x0 = placedKeystone.xPositionMm;
-    const n = keystone.stackCount;
-    const columnHeight = n * keystone.heightMm + (n - 1) * KEYSTONE_STACK_GAP;
-    const m = KEYSTONE_POCKET_MARGIN;
-    for (let k = 0; k < n; k++) {
-      const y0 = (height - columnHeight) / 2 + k * (keystone.heightMm + KEYSTONE_STACK_GAP);
-      cutters.push(box(x0, x0 + keystone.widthMm, y0, y0 + keystone.heightMm, -overcut, thickness + overcut));
-      // A jack near the edge (the 2.5mm edge margin is less than the 3mm
-      // pocket margin) would have its pocket run off the face and gouge
-      // the tab that slides into the tray slot — so the pocket stops at
-      // the body's edge and the tab stays whole.
-      cutters.push(
-        box(
-          Math.max(x0 - m, play),
-          Math.min(x0 + keystone.widthMm + m, face - play),
-          y0 - m,
-          y0 + keystone.heightMm + m,
-          -overcut,
-          thickness - KEYSTONE_PANEL_THICKNESS
-        )
-      );
+    const x1 = x0 + keystone.widthMm;
+    // The cage: the keystone's footprint plus a wall all round, the full
+    // height of the plate, from its back to the cage depth. Clamped to the
+    // plate body so it never reaches the tab. Neighbouring keystones' cages
+    // overlap and merge into one block with a shared wall.
+    solids.push(
+      box(Math.max(x0 - KEYSTONE_CAGE_WALL, play), Math.min(x1 + KEYSTONE_CAGE_WALL, face - play), 0, height, thickness - 0.01, KEYSTONE_CAGE_DEPTH)
+    );
+
+    if (keystone.stackCount > 1) {
+      // Jacks turned sideways, stacked in one column. The lip end — the
+      // longer reach — faces whichever plate edge is nearer.
+      const lipEndLeft = x0 + keystone.widthMm / 2 <= face / 2;
+      const cx = lipEndLeft ? x0 + LIP_END_SPAN + KEYSTONE_OPENING_LATCH / 2 : x1 - LIP_END_SPAN - KEYSTONE_OPENING_LATCH / 2;
+      const n = keystone.stackCount;
+      const column = n * KEYSTONE_OPENING_SHORT + (n - 1) * KEYSTONE_STACK_GAP;
+      for (let k = 0; k < n; k++) {
+        const cy = (height - column) / 2 + KEYSTONE_OPENING_SHORT / 2 + k * (KEYSTONE_OPENING_SHORT + KEYSTONE_STACK_GAP);
+        cutters.push(keystoneCut(box, cx, cy, "x", lipEndLeft ? 1 : -1));
+      }
+    } else {
+      // A single jack stands upright, latch end at the top, footprint
+      // centred on the plate's height.
+      const footprintBottom = (height - keystone.heightMm) / 2;
+      const cy = footprintBottom + LIP_END_SPAN + KEYSTONE_OPENING_LATCH / 2;
+      cutters.push(keystoneCut(box, (x0 + x1) / 2, cy, "y", 1));
     }
   }
 
@@ -123,11 +196,11 @@ export function generateFaceplateGeometry(
     // The device stands on the tray floor, the same surface the plate
     // stands on, so its face runs from the plate's bottom edge up.
     const top = Math.min(device.heightMm + DEVICE_CUTOUT_CLEARANCE, height - DEVICE_CUTOUT_TOP_STRIP);
-    cutters.push(box(x0, x1, DEVICE_CUTOUT_BOTTOM_STRIP, top, -overcut, thickness + overcut));
+    cutters.push(box(x0, x1, DEVICE_CUTOUT_BOTTOM_STRIP, top, -overcut, KEYSTONE_CAGE_DEPTH + overcut));
   }
 
-  if (cutters.length > 0) plate = booleans.subtract(plate, booleans.union(...cutters));
-  return plate;
+  const body = booleans.union(...solids);
+  return cutters.length > 0 ? booleans.subtract(body, booleans.union(...cutters)) : body;
 }
 
 // Real STL export — @jscad/stl-serializer returns an array of real

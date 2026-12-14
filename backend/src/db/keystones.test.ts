@@ -10,10 +10,10 @@ const { db, migrate } = await import("./index.js");
 const { seed } = await import("./seed.js");
 const { getAllKeystones, getKeystone } = await import("./keystones.js");
 
-// Real seeded data now exists — every keystone jack shares the same
-// standardized 14.5mm x 16.0mm face regardless of connector type, so
-// one universal real row is seeded rather than the table staying empty
-// the way it did before that real research resolved the question.
+// Every keystone jack shares the same standardized face regardless of
+// connector type, so one row covers them all. The seeded sizes are the
+// cage footprint each jack needs in a printed faceplate, measured over
+// test prints — not the bare 14.5 × 16 jack.
 describe("keystones — real seeded standard, not a synthetic fixture", () => {
   beforeAll(() => {
     migrate();
@@ -35,16 +35,16 @@ describe("keystones — real seeded standard, not a synthetic fixture", () => {
     expect(typeof keystones[0].heightMm).toBe("number");
   });
 
-  it("seeds the real standardized keystone dimensions — 14.5mm x 16.0mm", () => {
+  it("seeds a single jack's cage footprint — 15.0mm wide x 22.2mm tall, upright", () => {
     const keystone = getKeystone("keystone-standard");
     expect(keystone).toBeDefined();
-    expect(keystone!.widthMm).toBe(14.5);
-    expect(keystone!.heightMm).toBe(16.0);
+    expect(keystone!.widthMm).toBe(15.0);
+    expect(keystone!.heightMm).toBe(22.2);
   });
 
-  it("seeds a stacked pair: two sideways jacks in one 16mm-wide column", () => {
+  it("seeds a stacked pair: two sideways jacks, 4.7mm apart, in one 22.2mm-wide column", () => {
     const pair = getKeystone("keystone-stacked-pair")!;
-    expect([pair.widthMm, pair.heightMm, pair.stackCount]).toEqual([16, 14.5, 2]);
+    expect([pair.widthMm, pair.heightMm, pair.stackCount]).toEqual([22.2, 34.7, 2]);
     expect(getKeystone("keystone-standard")!.stackCount).toBe(1);
   });
 

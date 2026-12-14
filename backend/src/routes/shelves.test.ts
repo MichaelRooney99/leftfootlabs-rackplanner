@@ -70,8 +70,11 @@ describe("GET /api/shelves and /api/rack-profile — real requests through the a
       widthMm: 254,
       toleranceMm: 2,
       uHeightMm: 44.45,
-      minSpacingMm: 8,
+      minSpacingMm: 4,
       edgeMarginMm: 2.5,
+      deviceKeystoneGapMm: 3,
+      keystoneGapMm: 2,
+      keystoneEdgeMarginMm: 1.3,
       faceplateHeightMm: 41.7,
       faceplateThicknessMm: 5,
     });

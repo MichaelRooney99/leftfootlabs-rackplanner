@@ -45,7 +45,11 @@ function makeKeystone(overrides: Partial<Keystone> & { id: string }): Keystone {
   };
 }
 
-const RACK_PROFILE: RackProfile = { widthMm: 254, toleranceMm: 2, uHeightMm: 44.45, minSpacingMm: 8, edgeMarginMm: 2.5, faceplateHeightMm: 41.7, faceplateThicknessMm: 5 };
+const RACK_PROFILE: RackProfile = {
+  widthMm: 254, toleranceMm: 2, uHeightMm: 44.45,
+  minSpacingMm: 4, edgeMarginMm: 2.5, deviceKeystoneGapMm: 3, keystoneGapMm: 2, keystoneEdgeMarginMm: 1.3,
+  faceplateHeightMm: 41.7, faceplateThicknessMm: 5,
+};
 
 describe("validateLayoutClient — parity with the backend's validateLayout", () => {
   const compliantShelf = makeShelf({ id: "compliant", widthMm: 254 });
@@ -185,14 +189,14 @@ describe("validateLayoutClient — parity with the backend's validateLayout", ()
     expect(result.errors.some((e) => e.kind === "exceeds_shelf_face_width")).toBe(false);
   });
 
-  it("two items closer together than 8mm fail with insufficient_spacing", () => {
+  it("two devices closer together than 4mm fail with insufficient_spacing", () => {
     const result = build([
       {
         shelfId: nullWeightShelf.id,
         startU: 1,
         placedDevices: [
           { deviceId: wideDevice.id, xPositionMm: 20 },
-          { deviceId: narrowDevice.id, xPositionMm: 45 },
+          { deviceId: narrowDevice.id, xPositionMm: 43 }, // 3mm after the 20mm-wide device
         ],
       },
     ]);
@@ -206,7 +210,7 @@ describe("validateLayoutClient — parity with the backend's validateLayout", ()
         shelfId: nullWeightShelf.id,
         startU: 1,
         placedDevices: [],
-        placedKeystones: [{ keystoneId: realKeystone.id, xPositionMm: 1 }],
+        placedKeystones: [{ keystoneId: realKeystone.id, xPositionMm: 1 }], // under the 1.3mm keystone edge margin
       },
     ]);
     expect(result.valid).toBe(false);

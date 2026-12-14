@@ -62,8 +62,10 @@ export async function fetchShelves(): Promise<Shelf[]> {
 // in any way comparable to a mini PC or switch, only a real width and
 // height, both required (never null) since the standard itself
 // guarantees the value regardless of connector type.
-// widthMm/heightMm are one opening as it sits on the faceplate; stackCount
-// openings sit one above another in a single column (2 = stacked pair).
+// widthMm/heightMm are the keystone's footprint on the faceplate — the
+// cage cavity the jack needs, not the bare 14.5 × 16 jack: a single jack
+// stands upright (15.0 × 22.2); a stacked pair is two jacks sideways, one
+// above the other (22.2 × 34.7). stackCount is how many (1 or 2).
 export interface Keystone {
   id: string;
   name: string;
@@ -87,8 +89,11 @@ export interface RackProfile {
   widthMm: number;
   toleranceMm: number;
   uHeightMm: number;
-  minSpacingMm: number; // between two placed items
-  edgeMarginMm: number; // between an item and either end of the face
+  minSpacingMm: number; // between two devices
+  edgeMarginMm: number; // between a device and either end of the face
+  deviceKeystoneGapMm: number; // between a device and a keystone
+  keystoneGapMm: number; // between two keystones
+  keystoneEdgeMarginMm: number; // between a keystone and either end of the face
   faceplateHeightMm: number;
   faceplateThicknessMm: number;
 }

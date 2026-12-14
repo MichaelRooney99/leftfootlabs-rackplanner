@@ -39,6 +39,10 @@ export function FaceplatePreview({ geometry }: { geometry: Geom3 }) {
     container.appendChild(renderer.domElement);
 
     const threeGeometry = geom3ToThreeGeometry(geometry);
+    // The geometry comes in print orientation — front face down, plate
+    // upside down. Turn it 180° about X so the preview shows the front, the
+    // right way up, the way it'll look in the rack.
+    threeGeometry.rotateX(Math.PI);
     threeGeometry.center(); // real generated coordinates start at the origin corner, not centered — center for a sane default view
     threeGeometry.computeBoundingBox();
     const size = new THREE.Vector3();

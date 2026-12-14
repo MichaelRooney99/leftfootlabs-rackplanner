@@ -1,18 +1,18 @@
 import { describe, it, expect } from "vitest";
 import { booleans, measurements, primitives } from "@jscad/modeling";
+import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 import {
   generateFaceplateGeometry,
   exportFaceplateSTL,
   DEVICE_CUTOUT_BOTTOM_STRIP,
   DEVICE_CUTOUT_CLEARANCE,
-  KEYSTONE_PANEL_THICKNESS,
-  KEYSTONE_POCKET_MARGIN,
-  KEYSTONE_STACK_GAP,
+  KEYSTONE_CAGE_DEPTH,
 } from "./faceplateGeneration";
-import { FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_THICKNESS, FIT_CLEARANCE, TAB_REACH, TAB_THICKNESS } from "./trayFit";
+import { FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_THICKNESS, FIT_CLEARANCE, TAB_THICKNESS } from "./trayFit";
+import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
 
 const { cuboid } = primitives;
-import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
+const H = FACEPLATE_HEIGHT;
 
 // The leftfootLabs tray: a 208mm face between its front flanges.
 const TRAY_SHELF: Shelf = {
@@ -31,11 +31,12 @@ const TRAY_SHELF: Shelf = {
 
 const NO_WIDTH_SHELF: Shelf = { ...TRAY_SHELF, id: "no-width", usableWidthMm: null };
 
-const REAL_KEYSTONE: Keystone = { id: "keystone-standard", name: "Standard Keystone Jack", widthMm: 14.5, heightMm: 16, stackCount: 1 };
-const STACKED_PAIR: Keystone = { id: "keystone-stacked-pair", name: "Keystone Jacks ×2, stacked", widthMm: 16, heightMm: 14.5, stackCount: 2 };
+// Seeded footprints: the cage cavity each needs, not the bare jack.
+const SINGLE: Keystone = { id: "keystone-standard", name: "Standard Keystone Jack", widthMm: 15.0, heightMm: 22.2, stackCount: 1 };
+const PAIR: Keystone = { id: "keystone-stacked-pair", name: "Keystone Jacks ×2, stacked", widthMm: 22.2, heightMm: 34.7, stackCount: 2 };
 const keystonesById = new Map([
-  [REAL_KEYSTONE.id, REAL_KEYSTONE],
-  [STACKED_PAIR.id, STACKED_PAIR],
+  [SINGLE.id, SINGLE],
+  [PAIR.id, PAIR],
 ]);
 
 // Lenovo M920q as seeded: 179mm wide, 37mm tall on its feet.
@@ -59,133 +60,169 @@ const devicesById = new Map([
   [UNMEASURED.id, UNMEASURED],
 ]);
 
-const placementWith = (...xs: number[]): PlacedShelf => ({
-  shelfId: TRAY_SHELF.id,
-  startU: 1,
-  placedDevices: [],
-  placedKeystones: xs.map((xPositionMm) => ({ keystoneId: REAL_KEYSTONE.id, xPositionMm })),
+function placement(keystones: [Keystone, number][] = [], devices: [Device, number][] = []): PlacedShelf {
+  return {
+    shelfId: TRAY_SHELF.id,
+    startU: 1,
+    placedDevices: devices.map(([d, xPositionMm]) => ({ deviceId: d.id, xPositionMm })),
+    placedKeystones: keystones.map(([k, xPositionMm]) => ({ keystoneId: k.id, xPositionMm })),
+  };
+}
+const generate = (p: PlacedShelf) => generateFaceplateGeometry(TRAY_SHELF, p, keystonesById, devicesById);
+
+// Is there plastic at this point? Given in design coordinates — x from the
+// face's left edge, y up from the plate's bottom, d behind the front face —
+// and converted to the print orientation the generator outputs (front
+// face down, plate upside down: y_print = H − y, z_print = d).
+function solidAt(geometry: Geom3, x: number, y: number, d: number): boolean {
+  const probe = cuboid({ size: [0.1, 0.1, 0.1], center: [x, H - y, d] });
+  return measurements.measureVolume(booleans.intersect(geometry, probe)) > 0.0005;
+}
+
+// Open edges in the exported STL — every edge must be shared by exactly
+// two triangles, or a slicer has to guess (the coupons once shipped with
+// 18 open edges where two cut shapes shared a side plane).
+function openEdges(geometry: Geom3): number {
+  const stl = new DataView(exportFaceplateSTL(geometry));
+  const ids = new Map<string, number>();
+  const id = (p: number[]) => {
+    const key = p.map((v) => v.toFixed(4)).join(",");
+    if (!ids.has(key)) ids.set(key, ids.size);
+    return ids.get(key)!;
+  };
+  const edges = new Map<string, number>();
+  for (let t = 0; t < stl.getUint32(80, true); t++) {
+    const v = [0, 1, 2].map((k) => id([0, 1, 2].map((c) => stl.getFloat32(84 + t * 50 + 12 + k * 12 + c * 4, true))));
+    for (const [a, b] of [[v[0], v[1]], [v[1], v[2]], [v[2], v[0]]]) {
+      const key = a < b ? `${a}-${b}` : `${b}-${a}`;
+      edges.set(key, (edges.get(key) ?? 0) + 1);
+    }
+  }
+  return [...edges.values()].filter((n) => n !== 2).length;
+}
+
+// The plain plate, worked out by hand: the 5mm body between the flanges
+// (less the fit play), plus a 2mm-thick tab at each end reaching 4.5mm
+// past the face.
+const play = FIT_CLEARANCE / 2;
+const plainVolume = (FACE_WIDTH - 2 * play) * H * FACEPLATE_THICKNESS + 2 * (4.5 + play) * H * TAB_THICKNESS;
+
+describe("generateFaceplateGeometry — the plate", () => {
+  it("throws for a shelf with no measured usable width, rather than guessing one", () => {
+    expect(() => generateFaceplateGeometry(NO_WIDTH_SHELF, placement(), keystonesById)).toThrow(/usable width/);
+  });
+
+  it("is the tray's faceplate shape, printed front face down: 5mm body, tabs 4.5mm past the face at the back", () => {
+    const plate = generate(placement());
+    expect(measurements.measureVolume(plate)).toBeCloseTo(plainVolume, 3);
+    const [min, max] = measurements.measureBoundingBox(plate);
+    [-4.5, 0, 0].forEach((v, i) => expect(min[i]).toBeCloseTo(v, 6));
+    [FACE_WIDTH + 4.5, H, FACEPLATE_THICKNESS].forEach((v, i) => expect(max[i]).toBeCloseTo(v, 6));
+    // The tabs sit at the back of the plate (3–5mm behind the front face).
+    expect(solidAt(plate, -2, 20, 4)).toBe(true);
+    expect(solidAt(plate, -2, 20, 2)).toBe(false);
+  });
+
+  it("is watertight", () => {
+    expect(openEdges(generate(placement()))).toBe(0);
+  });
 });
 
-const volumeOf = (p: PlacedShelf) => measurements.measureVolume(generateFaceplateGeometry(TRAY_SHELF, p, keystonesById));
-
-// What the plate should weigh in mm³, worked out by hand from the design:
-// the 5mm body between the flanges (less the fit play), plus a 2mm-thick
-// tab at each end reaching 4.5mm past the face.
-const play = FIT_CLEARANCE / 2;
-const bodyVolume = (FACE_WIDTH - 2 * play) * FACEPLATE_HEIGHT * FACEPLATE_THICKNESS;
-const tabVolume = (4.5 + play) * FACEPLATE_HEIGHT * TAB_THICKNESS;
-const plainVolume = bodyVolume + 2 * tabVolume;
-
-// One keystone removes a through-cut of its own size, plus a pocket ring
-// around it taken down to the thin panel thickness.
-const cutArea = 14.5 * 16;
-const pocketArea = (14.5 + 2 * KEYSTONE_POCKET_MARGIN) * (16 + 2 * KEYSTONE_POCKET_MARGIN);
-const perKeystone = cutArea * FACEPLATE_THICKNESS + (pocketArea - cutArea) * (FACEPLATE_THICKNESS - KEYSTONE_PANEL_THICKNESS);
-
-describe("generateFaceplateGeometry", () => {
-  it("throws for a shelf with no measured usable width, rather than guessing one", () => {
-    expect(() => generateFaceplateGeometry(NO_WIDTH_SHELF, placementWith(), keystonesById)).toThrow();
+describe("keystone cages", () => {
+  it("adds a 10mm-deep cage only around keystones; the rest of the plate stays 5mm", () => {
+    const plate = generate(placement([[SINGLE, 50]])); // footprint 50–65, cage 48–67
+    expect(measurements.measureBoundingBox(plate)[1][2]).toBe(KEYSTONE_CAGE_DEPTH);
+    expect(solidAt(plate, 48.5, 5, 9)).toBe(true); // cage wall
+    expect(solidAt(plate, 47, 5, 9)).toBe(false); // just outside the cage
+    expect(solidAt(plate, 47, 5, 4)).toBe(true); // …where the 5mm plate still is
+    expect(solidAt(plate, 120, 20, 7)).toBe(false); // nothing behind the plate elsewhere
   });
 
-  it("is the tray's faceplate shape: 5mm body, 2mm tabs reaching 4.5mm past the face, standing flush with the tray top", () => {
-    const geometry = generateFaceplateGeometry(TRAY_SHELF, placementWith(), keystonesById);
-    const [min, max] = measurements.measureBoundingBox(geometry);
-    // Face runs 0–208 in the plate's own X, so the tabs reach −4.5 to 212.5.
-    expect(min[0]).toBeCloseTo(-4.5, 6);
-    expect(max[0]).toBeCloseTo(FACE_WIDTH + 4.5, 6);
-    expect(max[1] - min[1]).toBeCloseTo(FACEPLATE_HEIGHT, 6);
-    expect(max[2] - min[2]).toBeCloseTo(FACEPLATE_THICKNESS, 6);
-    expect(measurements.measureVolume(geometry)).toBeCloseTo(plainVolume, 3);
+  it("cuts a single upright jack's profile: 16.4 × 15.0 opening, 1.7mm panel, ramped lip end, rear lip at 10mm with a flat land", () => {
+    const plate = generate(placement([[SINGLE, 50]]));
+    // Footprint 50–65 × 9.75–31.95 (22.2 tall, centred); front opening x 50–65, y 14.4–30.8.
+    expect(solidAt(plate, 57.5, 22.6, 0.5)).toBe(false); // front opening
+    expect(solidAt(plate, 50.2, 22.6, 0.5)).toBe(false); // 15.0 wide: open just inside each side…
+    expect(solidAt(plate, 49.8, 22.6, 0.5)).toBe(true); // …solid just outside
+    // Latch end (top): square through the 1.7mm panel, then 1.15mm of hook room.
+    expect(solidAt(plate, 57.5, 31.2, 0.5)).toBe(true);
+    expect(solidAt(plate, 57.5, 31.2, 3)).toBe(false);
+    // Rear lip at the latch end: ramp from 8.55, then a flat land 9.6–10.
+    expect(solidAt(plate, 57.5, 31.2, 9.0)).toBe(false);
+    expect(solidAt(plate, 57.5, 31.2, 9.8)).toBe(true);
+    // Lip end (bottom): the opening widens across the panel so the jack
+    // can rotate in — from 13.31 at the face (the ramp starts at the 1mm
+    // overcut, as printed on the coupons) to 11.45 at the panel's back.
+    expect(solidAt(plate, 57.5, 12.8, 0.1)).toBe(true);
+    expect(solidAt(plate, 57.5, 12.8, 1.2)).toBe(false);
   });
 
-  it("cuts a keystone through the plate and thins a pocket around it to a clip-in 2mm panel", () => {
-    expect(plainVolume - volumeOf(placementWith(20))).toBeCloseTo(perKeystone, 3);
+  it("cuts a stacked pair as two sideways openings 4.7mm apart, lip end toward the nearer edge", () => {
+    // Left half: lip end faces left. Front openings x 5.95–22.35 (the lip
+    // end already 1.09mm wider at the face); rows centred at y 11 and 30.7.
+    const left = generate(placement([[PAIR, 1.3]]));
+    expect(solidAt(left, 6.3, 11, 0.5)).toBe(false);
+    expect(solidAt(left, 4.5, 11, 0.05)).toBe(true);
+    expect(solidAt(left, 22.7, 11, 0.5)).toBe(true); // latch end: square
+    expect(solidAt(left, 22.0, 11, 0.5)).toBe(false);
+    expect(solidAt(left, 14, 30.7, 0.5)).toBe(false); // the upper opening
+    expect(solidAt(left, 14, 20.85, 0.5)).toBe(true); // the 4.7mm bar between them
+    // Right half: mirrored, lip end faces right. Front openings x 181.15–197.55.
+    const right = generate(placement([[PAIR, 180]]));
+    expect(solidAt(right, 181.5, 11, 0.5)).toBe(false);
+    expect(solidAt(right, 180.8, 11, 0.5)).toBe(true); // latch end, now on the left: square
+    expect(solidAt(right, 199.6, 11, 0.05)).toBe(true);
+    expect(solidAt(right, 198.2, 11, 0.5)).toBe(false); // lip end ramping out to the right
   });
 
-  it("cuts two separate keystones independently", () => {
-    expect(plainVolume - volumeOf(placementWith(20, 100))).toBeCloseTo(2 * perKeystone, 3);
+  it("never cuts into the tab, even for a pair at the keystone edge margin", () => {
+    const plate = generate(placement([[PAIR, 1.3]]));
+    const tabOnly = booleans.intersect(plate, cuboid({ size: [10, 100, 100], center: [-5 + play, 0, 0] }));
+    expect(measurements.measureVolume(tabOnly)).toBeCloseTo((4.5 + play) * H * TAB_THICKNESS, 3);
   });
 
-  it("leaves a solid wall between the pockets of keystones at the 8mm minimum spacing", () => {
-    // 8mm apart, two 3mm pocket margins still leave 2mm of full-thickness
-    // plate between them — each keystone removes exactly its own share.
-    expect(plainVolume - volumeOf(placementWith(20, 20 + 14.5 + 8))).toBeCloseTo(2 * perKeystone, 3);
-  });
-
-  it("merges overlapping pockets without removing anything twice", () => {
-    // 4mm apart (closer than validation allows, but the generator must
-    // still be correct): the pockets overlap by 2mm.
-    const overlap = 2 * (16 + 2 * KEYSTONE_POCKET_MARGIN) * (FACEPLATE_THICKNESS - KEYSTONE_PANEL_THICKNESS);
-    expect(plainVolume - volumeOf(placementWith(20, 20 + 14.5 + 4))).toBeCloseTo(2 * perKeystone - overlap, 3);
+  it("merges neighbouring keystones' cages into one block with a shared wall", () => {
+    const plate = generate(placement([[SINGLE, 50], [SINGLE, 67]])); // 2mm apart
+    expect(solidAt(plate, 66, 5, 9)).toBe(true); // the shared wall
+    expect(openEdges(plate)).toBe(0);
   });
 
   it("skips a placed keystone id that isn't in the catalog, rather than throwing", () => {
-    const placement: PlacedShelf = {
-      ...placementWith(),
-      placedKeystones: [{ keystoneId: "does-not-exist", xPositionMm: 20 }],
-    };
-    expect(() => generateFaceplateGeometry(TRAY_SHELF, placement, keystonesById)).not.toThrow();
-    expect(volumeOf(placement)).toBeCloseTo(plainVolume, 3);
+    const p: PlacedShelf = { ...placement(), placedKeystones: [{ keystoneId: "nope", xPositionMm: 30 }] };
+    expect(measurements.measureVolume(generate(p))).toBeCloseTo(plainVolume, 3);
+  });
+
+  it("is watertight for a single, a pair, and a mirrored pair", () => {
+    expect(openEdges(generate(placement([[SINGLE, 50]])))).toBe(0);
+    expect(openEdges(generate(placement([[PAIR, 1.3]])))).toBe(0);
+    expect(openEdges(generate(placement([[PAIR, 180]])))).toBe(0);
   });
 });
 
-describe("device and stacked-keystone cutouts", () => {
-  const withDevice = (deviceId: string, x: number, keystones: PlacedShelf["placedKeystones"] = []): PlacedShelf => ({
-    shelfId: TRAY_SHELF.id,
-    startU: 1,
-    placedDevices: [{ deviceId, xPositionMm: x }],
-    placedKeystones: keystones,
-  });
-  const volume = (p: PlacedShelf) => measurements.measureVolume(generateFaceplateGeometry(TRAY_SHELF, p, keystonesById, devicesById));
-
+describe("device cutouts", () => {
   it("cuts a device's whole front face plus 1mm all round, keeping a solid strip along the bottom", () => {
     // 181mm wide (179 + 1 each side); from the 2mm bottom strip up to 38mm (37 + 1).
     const opening = (179 + 2 * DEVICE_CUTOUT_CLEARANCE) * (37 + DEVICE_CUTOUT_CLEARANCE - DEVICE_CUTOUT_BOTTOM_STRIP);
-    expect(plainVolume - volume(withDevice(M920Q.id, 26.5))).toBeCloseTo(opening * FACEPLATE_THICKNESS, 3);
+    const removed = plainVolume - measurements.measureVolume(generate(placement([], [[M920Q, 26.5]])));
+    expect(removed).toBeCloseTo(opening * FACEPLATE_THICKNESS, 3);
   });
 
   it("skips a device whose height isn't measured, rather than guessing an opening", () => {
-    expect(volume(withDevice(UNMEASURED.id, 26.5))).toBeCloseTo(plainVolume, 3);
+    expect(measurements.measureVolume(generate(placement([], [[UNMEASURED, 26.5]])))).toBeCloseTo(plainVolume, 3);
   });
 
-  it("cuts a stacked pair as two sideways openings one above the other, each thinned for clip-in", () => {
-    const placement: PlacedShelf = { ...placementWith(), placedKeystones: [{ keystoneId: STACKED_PAIR.id, xPositionMm: 2.5 }] };
-    const cut = 2 * 16 * 14.5;
-    // Two pockets, each 3mm round its opening; 3.2mm apart, so they overlap
-    // vertically by 2×3 − 3.2 = 2.8mm and merge into one.
-    // At 2.5mm from the edge the 3mm pocket would run off the face, so it
-    // stops at the body's edge (0.15mm in, half the fit clearance).
-    const pocketWidth = 2.5 + 16 + KEYSTONE_POCKET_MARGIN - FIT_CLEARANCE / 2;
-    const pocketUnion = pocketWidth * (2 * (14.5 + 2 * KEYSTONE_POCKET_MARGIN) - (2 * KEYSTONE_POCKET_MARGIN - KEYSTONE_STACK_GAP));
-    const expected = cut * FACEPLATE_THICKNESS + (pocketUnion - cut) * (FACEPLATE_THICKNESS - KEYSTONE_PANEL_THICKNESS);
-    expect(plainVolume - volume(placement)).toBeCloseTo(expected, 3);
-  });
-
-  it("never cuts into the tab, even for a jack at the 2.5mm edge margin", () => {
-    const geometry = generateFaceplateGeometry(
-      TRAY_SHELF,
-      { ...placementWith(), placedKeystones: [{ keystoneId: STACKED_PAIR.id, xPositionMm: 2.5 }] },
-      keystonesById,
-      devicesById
-    );
-    const tabOnly = booleans.intersect(geometry, cuboid({ size: [10, 100, 100], center: [-5 + FIT_CLEARANCE / 2, 0, 0] }));
-    const tabReach = TAB_REACH - FACE_WIDTH / 2;
-    expect(measurements.measureVolume(tabOnly)).toBeCloseTo((tabReach + FIT_CLEARANCE / 2) * FACEPLATE_HEIGHT * TAB_THICKNESS, 3);
-  });
-
-  it("fits the real M920q layout on the 208mm face: stacked pair, then the PC, with nothing overlapping", () => {
-    // 2.5 + 16 + 8 + 179 + 2.5 = 208. The pair's pocket and the PC's opening
-    // are separate cuts; removed volume is exactly their sum.
-    const both = volume(withDevice(M920Q.id, 26.5, [{ keystoneId: STACKED_PAIR.id, xPositionMm: 2.5 }]));
-    const pairOnly = volume({ ...placementWith(), placedKeystones: [{ keystoneId: STACKED_PAIR.id, xPositionMm: 2.5 }] });
-    const pcOnly = volume(withDevice(M920Q.id, 26.5));
-    expect(plainVolume - both).toBeCloseTo(plainVolume - pairOnly + (plainVolume - pcOnly), 3);
+  it("builds the real M920q layout: pair at 1.3, a 2mm cage wall, then the PC's opening — watertight", () => {
+    const plate = generate(placement([[PAIR, 1.3]], [[M920Q, 26.5]]));
+    // Pair footprint 1.3–23.5, cage wall 23.5–25.5, PC opening from 25.5.
+    expect(solidAt(plate, 24.5, 20, 7)).toBe(true); // the wall, full cage depth
+    expect(solidAt(plate, 26, 20, 2)).toBe(false); // the PC opening
+    expect(openEdges(plate)).toBe(0);
   });
 });
 
 describe("exportFaceplateSTL", () => {
   it("produces a structurally valid binary STL buffer", () => {
-    const buffer = exportFaceplateSTL(generateFaceplateGeometry(TRAY_SHELF, placementWith(20), keystonesById));
+    const buffer = exportFaceplateSTL(generate(placement([[SINGLE, 50]])));
     // Binary STL: an 80-byte header, a 4-byte little-endian triangle
     // count, then 50 bytes per triangle.
     const view = new DataView(buffer);

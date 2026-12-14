@@ -182,14 +182,25 @@ describe("faceplate + tray, assembled", () => {
       source: "curated",
       status: "approved",
     };
-    const keystone: Keystone = { id: "k", name: "Keystone", widthMm: 14.5, heightMm: 16, stackCount: 1 };
+    // Keystone cages reach 5mm behind the plate, so the assembly includes
+    // them at both ends of the face (where the tray's corners are) and in
+    // the middle: a stacked pair at the keystone edge margin, two singles,
+    // and a mirrored pair at the far edge.
+    const single: Keystone = { id: "k", name: "Keystone", widthMm: 15.0, heightMm: 22.2, stackCount: 1 };
+    const pair: Keystone = { id: "p", name: "Keystone pair", widthMm: 22.2, heightMm: 34.7, stackCount: 2 };
     const placement: PlacedShelf = {
       shelfId: shelf.id,
       startU: 1,
       placedDevices: [],
-      placedKeystones: [8, 32, 100, 177.5].map((xPositionMm) => ({ keystoneId: "k", xPositionMm })),
+      placedKeystones: [
+        { keystoneId: "p", xPositionMm: 1.3 },
+        { keystoneId: "k", xPositionMm: 60 },
+        { keystoneId: "k", xPositionMm: 77 },
+        { keystoneId: "p", xPositionMm: FACE_WIDTH - 1.3 - 22.2 },
+      ],
     };
-    const stl = new DataView(exportFaceplateSTL(generateFaceplateGeometry(shelf, placement, new Map([["k", keystone]]))));
+    const keystones = new Map([["k", single], ["p", pair]]);
+    const stl = new DataView(exportFaceplateSTL(generateFaceplateGeometry(shelf, placement, keystones)));
 
     // STL → indexed mesh: weld identical corners into one vertex.
     const index = new Map<string, number>();
@@ -205,12 +216,14 @@ describe("faceplate + tray, assembled", () => {
         }
         tri.push(index.get(key)!);
       }
-    // Faceplate frame: X along the face from its left edge, Y up, Z = 0 at
-    // the back. Tray frame: X centred, Y = depth from the front face, Z up.
+    // Faceplate frame (as printed, front face down): X along the face from
+    // its left edge, Y = 0 at the plate's TOP edge (it prints upside down),
+    // Z = depth behind the front face. Tray frame: X centred, Y = depth
+    // from the front face, Z up.
     plate = new Manifold(new Mesh({ numProp: 3, vertProperties: new Float32Array(pos), triVerts: new Uint32Array(tri) }))
-      .translate([-FACE_WIDTH / 2, 0, -FACEPLATE_THICKNESS]) // front face to z = 0
-      .rotate([90, 0, 0]) // up becomes Z, back becomes +Y
-      .translate([0, 0, SLOT_BOTTOM_Z]);
+      .translate([-FACE_WIDTH / 2, 0, 0])
+      .rotate([-90, 0, 0]) // depth becomes +Y; the top edge goes to Z = 0, the bottom to Z = −height
+      .translate([0, 0, FACEPLATE_HEIGHT + SLOT_BOTTOM_Z]); // bottom edge onto the floor
   });
 
   it("seats in the tray with no overlapping material, flush with the front and the top", () => {

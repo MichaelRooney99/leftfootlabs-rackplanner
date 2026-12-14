@@ -41,8 +41,8 @@ describe("GET /api/keystones — real requests through the actual Express app", 
     const res = await request(app).get("/api/keystones/keystone-standard");
 
     expect(res.status).toBe(200);
-    expect(res.body.widthMm).toBe(14.5);
-    expect(res.body.heightMm).toBe(16.0);
+    expect(res.body.widthMm).toBe(15.0);
+    expect(res.body.heightMm).toBe(22.2);
   });
 
   it("GET /api/keystones/:id returns 404 for an unknown id", async () => {

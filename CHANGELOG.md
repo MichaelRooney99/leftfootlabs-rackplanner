@@ -11,6 +11,9 @@ catalog size is now its cage footprint, and the single 8mm spacing rule
 became a gap table by neighbour type, because the gap is really the
 plastic wall left between two openings. Mike's M920q layout (stacked pair
 + M920q on the 208mm face) fits with zero slack and generates watertight.
+A full printed faceplate then showed device openings had more play than
+needed, so their clearance dropped from 1mm to 0.5mm a side, with the
+space going into thicker walls.
 
 ### Added
 - `frontend/src/lib/faceGaps.ts` — `gapBetween` / `edgeMarginFor`, shared
@@ -49,6 +52,10 @@ plastic wall left between two openings. Mike's M920q layout (stacked pair
 - Tray assembly test uses the front-down frame and places cages at both
   ends of the face and in the middle.
 - Download note: print front face down, supports on build plate only.
+- Device opening clearance 1mm → 0.5mm on each side
+  (`DEVICE_CUTOUT_CLEARANCE`): the M920q opening is now 180 × 35.5mm
+  (was 181 × 36). Gaps unchanged, so walls between openings are 0.5mm
+  thicker beside every device (3mm device–device, 2.5mm device–cage).
 
 ### Fixed
 - `backend/src/db/validate.test.ts` in the repo held the shelf tests (a
@@ -81,6 +88,10 @@ plastic wall left between two openings. Mike's M920q layout (stacked pair
   matches the tested coupon.
 - Edge-wall coupon (1.15mm) printed 12-14: strong through repeated jack
   insertion and removal.
+- Full planner-generated M920q faceplate printed 12-14: both jacks (CAT6A
+  and HDMI) seat flush in the stacked pair, the tray fit holds, and the
+  M920q fits — with a dime (1.35mm) sliding into the gap beside it but not
+  a quarter (1.75mm), which is what led to the 0.5mm clearance.
 
 ## 2026-12-13 — Keystone Fit Testing (Cage Design Settled, Not Yet in the Planner)
 

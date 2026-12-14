@@ -53,9 +53,13 @@ const LIP_END_SPAN = KEYSTONE_LIP_RAMP + KEYSTONE_CAVITY_LIP; // footprint edge 
 const LIP_STEP = KEYSTONE_CAVITY_LIP; // lip-end rear lip: steps in by the cavity's extra width, 45°
 const LATCH_STEP = KEYSTONE_CAVITY_LATCH; // latch-end rear lip: back to the front opening's edge
 
-// A device's opening is its front face plus this all round — 1mm, as in
-// the same real M920q mount (a 181mm opening for the 179mm PC).
-export const DEVICE_CUTOUT_CLEARANCE = 1;
+// A device's opening is its front face plus this all round. It started at
+// 1mm, copied from a real M920q mount (a 181mm opening for the 179mm PC),
+// but a printed faceplate showed that's more play than needed — a dime
+// (1.35mm) slid into the gap beside the PC. 0.5mm leaves 1mm of total
+// play; the freed space went into thicker walls between openings rather
+// than tighter gaps.
+export const DEVICE_CUTOUT_CLEARANCE = 0.5;
 // Solid plate kept below and above every device opening, so the faceplate
 // stays one closed frame instead of splitting into an open-bottomed U.
 // The device stands on the tray floor like the plate does, so the bottom

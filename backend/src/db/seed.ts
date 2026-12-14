@@ -141,7 +141,7 @@ export function seed(): void {
   // constant leaves room for a second rack-width profile later without
   // a schema change, even though only 10-inch exists today. min_spacing_mm
   // is the gap between two devices on a shelf's face (4mm — each device
-  // opening has 1mm of clearance, leaving a 2mm wall); the other gaps are
+  // opening has 0.5mm of clearance, leaving a 3mm wall); the other gaps are
   // set further down, with the keystones they apply to.
   db.prepare(`
     INSERT OR IGNORE INTO rack_profiles (id, width_mm, tolerance_mm, u_height_mm, min_spacing_mm)

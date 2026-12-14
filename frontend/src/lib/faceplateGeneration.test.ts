@@ -200,8 +200,8 @@ describe("keystone cages", () => {
 });
 
 describe("device cutouts", () => {
-  it("cuts a device's whole front face plus 1mm all round, keeping a solid strip along the bottom", () => {
-    // 181mm wide (179 + 1 each side); from the 2mm bottom strip up to 38mm (37 + 1).
+  it("cuts a device's whole front face plus 0.5mm all round, keeping a solid strip along the bottom", () => {
+    // 180mm wide (179 + 0.5 each side); from the 2mm bottom strip up to 37.5mm (37 + 0.5).
     const opening = (179 + 2 * DEVICE_CUTOUT_CLEARANCE) * (37 + DEVICE_CUTOUT_CLEARANCE - DEVICE_CUTOUT_BOTTOM_STRIP);
     const removed = plainVolume - measurements.measureVolume(generate(placement([], [[M920Q, 26.5]])));
     expect(removed).toBeCloseTo(opening * FACEPLATE_THICKNESS, 3);
@@ -213,9 +213,12 @@ describe("device cutouts", () => {
 
   it("builds the real M920q layout: pair at 1.3, a 2mm cage wall, then the PC's opening — watertight", () => {
     const plate = generate(placement([[PAIR, 1.3]], [[M920Q, 26.5]]));
-    // Pair footprint 1.3–23.5, cage wall 23.5–25.5, PC opening from 25.5.
-    expect(solidAt(plate, 24.5, 20, 7)).toBe(true); // the wall, full cage depth
-    expect(solidAt(plate, 26, 20, 2)).toBe(false); // the PC opening
+    // Pair footprint 1.3–23.5, cage wall 23.5–25.5, plate 25.5–26, PC opening from 26.
+    expect(solidAt(plate, 24.5, 20, 7)).toBe(true); // the cage wall, full cage depth
+    expect(solidAt(plate, 25.8, 20, 2)).toBe(true); // the extra 0.5mm of plate from the tighter clearance
+    expect(solidAt(plate, 26.3, 20, 2)).toBe(false); // the PC opening
+    expect(solidAt(plate, 205.7, 20, 2)).toBe(false); // opening ends 0.5mm past the PC (205.5)…
+    expect(solidAt(plate, 206.2, 20, 2)).toBe(true); // …then plate
     expect(openEdges(plate)).toBe(0);
   });
 });

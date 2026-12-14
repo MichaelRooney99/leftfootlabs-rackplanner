@@ -81,8 +81,8 @@ export interface Keystone {
 // Gaps between items on a shelf's face depend on what sits on each side,
 // because they're really the walls of plastic left between openings in
 // the printed faceplate (all verified by test prints):
-//   device–device      minSpacingMm         4mm   (each device opening has 1mm clearance → 2mm wall)
-//   device–keystone    deviceKeystoneGapMm  3mm   (2mm cage wall + the device's 1mm clearance)
+//   device–device      minSpacingMm         4mm   (each device opening has 0.5mm clearance → 3mm wall)
+//   device–keystone    deviceKeystoneGapMm  3mm   (2mm cage wall + 0.5mm extra wall + the device's 0.5mm clearance)
 //   keystone–keystone  keystoneGapMm        2mm   (2mm cage wall)
 //   device–edge        edgeMarginMm         2.5mm
 //   keystone–edge      keystoneEdgeMarginMm 1.3mm  (a 1.15mm printed wall — the plate body sits 0.15mm

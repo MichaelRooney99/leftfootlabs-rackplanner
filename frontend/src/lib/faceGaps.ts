@@ -4,7 +4,7 @@ import type { RackProfile } from "./api";
 // left between their openings in the printed faceplate, so it depends on
 // what sits on each side. The numbers live in the rack profile (fetched,
 // same source the backend validates against):
-//   device–device      minSpacingMm         (each device opening has 1mm clearance)
+//   device–device      minSpacingMm         (each device opening has 0.5mm clearance)
 //   device–keystone    deviceKeystoneGapMm  (2mm cage wall + the device's clearance)
 //   keystone–keystone  keystoneGapMm        (2mm cage wall)
 //   from either end    edgeMarginMm for a device, keystoneEdgeMarginMm for a keystone

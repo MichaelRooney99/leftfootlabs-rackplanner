@@ -28,17 +28,19 @@ placed or validated.
 rack → shelf → device / keystone.
 
 - `rack_profiles` — one row, the universal 10-inch standard: 254mm width,
-  ±2mm tolerance, 44.45mm/U, 8mm between items on a face, 2.5mm from
-  each edge of the face, and the faceplate constants (41.7mm tall, 5mm
-  thick — sized to stand in the leftfootLabs tray)
+  ±2mm tolerance, 44.45mm/U, the gaps between items on a face (see
+  Validation), and the faceplate constants (41.7mm tall, 5mm thick —
+  sized to stand in the leftfootLabs tray)
 - `shelves` — real community shelf designs with capacity numbers
   (`max_depth_mm`, `max_weight_kg`), an optional `usable_width_mm`, and an
   `is_standard` flag marking the shelf the Build page offers
 - `devices` — U height, depth, weight, watts, optional `width_mm` and
   `height_mm` (the front face, from manufacturer spec sheets; both are
   needed for a faceplate cutout)
-- `keystones` — a single jack (14.5mm × 16.0mm) and a stacked pair
-  turned sideways (two 16mm × 14.5mm openings, `stack_count` 2)
+- `keystones` — a single jack and a stacked pair turned sideways
+  (`stack_count` 2). Their sizes are the footprint of the cage each needs
+  in the faceplate, not the bare 14.5 × 16mm jack: single 15.0 × 22.2mm,
+  pair 22.2 × 34.7mm
 - `layouts` — immutable snapshots, with `placed_shelves` (including each
   shelf's devices and keystones, positioned in mm)
 
@@ -71,7 +73,12 @@ panel, red if the drop will be refused. Drag a placed item to move it
 along the shelf or onto another one; the × button removes exactly one
 item. With a valid layout, Generate Faceplate builds a 3D preview and
 an STL download. Each placed device with a measured width and height
-gets an opening in the plate; keystones get clip-in openings.
+gets an opening in the plate. Keystones get a cage: a 10mm-deep block
+behind the plate, only around them, that holds a jack at two depths so
+it clicks in flush and doesn't rock — the profile was tuned over ten
+test prints with real CAT6A jacks. The STL comes in print orientation,
+front face down; print it with supports set to build plate only (for the
+two tabs).
 
 Generated faceplates slide into the leftfootLabs tray — a one-time
 print (254 × 200 × 44.2mm, honeycomb floor) downloadable from the shelf
@@ -94,6 +101,22 @@ Keyboard (2.1.1) criteria for this interaction.
 rack height and width, shelf depth and weight capacity, and — across a
 shelf's face — overflow, distance from each edge of the face, and
 spacing between items.
+
+The gap two neighbours need is the wall of plastic left between their
+openings in the printed faceplate, so it depends on what's on each side:
+
+| Between | Gap |
+|---|---|
+| two devices | 4mm |
+| a device and a keystone | 3mm |
+| two keystones | 2mm |
+| a device and the face edge | 2.5mm |
+| a keystone and the face edge | 1.3mm |
+
+Drops snap to a 0.5mm grid, except within half a step of a spot where
+the item exactly clears an edge or a neighbour — there it snaps to that
+spot, so tight layouts (a keystone pair and an M920q on a 208mm face,
+zero slack) land where they fit.
 
 ## Not yet
 

@@ -1,5 +1,140 @@
 # Changelog
 
+## 2026-12-14 — Keystone Cage Faceplates (16) and the Gap Table
+
+### Summary
+The keystone design settled by test prints is now what the planner
+generates. Faceplates come out front-face-down, with a 10mm cage behind
+the plate around keystones only: a 1.7mm front panel for the latch, a
+cavity, and rear lips ending in a 0.4mm flat land at 10mm. A keystone's
+catalog size is now its cage footprint, and the single 8mm spacing rule
+became a gap table by neighbour type, because the gap is really the
+plastic wall left between two openings. Mike's M920q layout (stacked pair
++ M920q on the 208mm face) fits with zero slack and generates watertight.
+
+### Added
+- `frontend/src/lib/faceGaps.ts` — `gapBetween` / `edgeMarginFor`, shared
+  by `validateLayoutClient` and `previewDrop` so they can't disagree.
+- `rack_profiles.device_keystone_gap_mm` (3), `keystone_gap_mm` (2),
+  `keystone_edge_margin_mm` (1.3) — PRAGMA guards + backfill.
+- Magnetic snapping (`clearanceAnchors` in `dropPreview.ts`): within half
+  a grid step of a spot where the item exactly clears an edge or a
+  neighbour, a drop snaps to that spot instead of the 0.5mm grid. The
+  smart start position tries those spots first.
+- Keystone cage generation: per-opening profile (`keystoneCut`), a cage
+  block per keystone clamped to the plate body and unioned (neighbours
+  share a wall), stacked pairs mirrored so the lip end faces the nearer
+  edge.
+- Tests: gap table at each boundary (backend + frontend), magnetic snap,
+  the M920q layout valid at 208 and landing at exactly 26.5; generator
+  watertight for single / pair / mirrored pair / merged cages / M920q
+  layout, depth probes for the opening, panel, lip-end ramp, rear lip and
+  flat land, cage only around keystones, tab never cut.
+- Scope doc `16-Keystone-Cage-Faceplates` (vault).
+
+### Changed
+- Faceplate output is in print orientation: front face down (z = 0 is the
+  front), plate upside down — a 180° turn about X, so it isn't mirrored.
+  Tabs sit at the back of the plate (supports: build plate only).
+- Faceplate preview turns the geometry back to a front view.
+- Keystone catalog sizes are cage footprints: single 15.0 × 22.2 (was
+  14.5 × 16), pair 22.2 × 34.7 (was 16 × 14.5); backfilled.
+- `min_spacing_mm` 8 → 4 (device–device). Validation and drop preview use
+  the gap by neighbour type; messages name the gap.
+- Keystone edge margin 1.3mm: the plate body sits 0.15mm inside the face
+  edge for fit play, so 1.3 leaves the 1.15mm wall that was printed and
+  tested.
+- Validators and the drop preview compare with a 0.001mm allowance, so an
+  exact fit isn't failed by float rounding.
+- Tray assembly test uses the front-down frame and places cages at both
+  ends of the face and in the middle.
+- Download note: print front face down, supports on build plate only.
+
+### Fixed
+- `backend/src/db/validate.test.ts` in the repo held the shelf tests (a
+  same-name mix-up with `shelves.test.ts` in the 12-12 commit), so 13
+  validation tests weren't running. Restored.
+
+### Investigated
+- **Footprint including a fixed cage wall** (the first choice): the wall a
+  keystone needs differs by neighbour (edge 1.15, keystone 2, device 2 + the
+  device's 1mm clearance), so a fixed wall must be the largest — the M920q
+  layout would need 212.2mm on a 208mm face. Replaced by the gap table.
+- **1.15mm keystone edge margin:** measured from the face edge it leaves a
+  1.0mm wall (0.15 of fit play), thinner than tested; 1.3 keeps the tested
+  1.15mm wall.
+- **Grid-only snapping:** the M920q layout only fits at exact positions
+  (1.3 and 26.5) — off the 0.5mm grid by up to 0.3mm. Hence magnetic
+  snapping.
+- **Lip-end ramp at the face:** the ramp's slope starts at the cutter's
+  1mm overcut, as on the printed coupons, so the lip end is 1.09mm wider
+  at the face (17.5 along the latch axis). Kept — it's the printed,
+  approved geometry; now documented in code.
+
+### Verified
+- Backend 75/75, frontend 102/102, `tsc` clean.
+- Upgrade on a copy of an existing database: keystone footprints, gaps
+  and margins backfilled.
+- Browser (Playwright): keyboard-only build — pair smart-started at 1.3,
+  M920q at 26.5, both "fits", no issues; generated STL downloaded:
+  watertight (0 open edges), 0–10mm deep, front view correct, cross-section
+  matches the tested coupon.
+- Edge-wall coupon (1.15mm) printed 12-14: strong through repeated jack
+  insertion and removal.
+
+## 2026-12-13 — Keystone Fit Testing (Cage Design Settled, Not Yet in the Planner)
+
+### Summary
+The 12-12 test print confirmed the faceplate-to-tray fit, but keystone jacks
+didn't fit the faceplate: openings cut to the exact jack size (14.5 × 16) were
+too small, and the back-down print bridged the thinned pocket across the
+openings. Eight test coupons later, the keystone design is settled: print the
+faceplate front-down, add a 10mm cage behind the plate around keystones only,
+and catch the jack on a rear lip with a 0.4mm flat land. No planner code
+changed today; the spec is recorded for the generator work.
+
+### Added
+- Keystone cage spec (Home Lab project doc `claude/keystone-cage-spec.md`):
+  opening 16.4 × 15.0, 1.7mm front panel, 10mm cage, rear lips, stacked pair
+  4.7mm apart, print orientation and supports.
+
+### Changed
+- Nothing in the repo. Test geometry was generated outside it.
+
+### Fixed
+- Nothing shipped. The faceplate generator still produces the old keystone
+  pocket; replacing it is the next planner task.
+
+### Investigated
+- **Exact-size opening (14.5 × 16):** too small. References and the working
+  mount are about 0.5mm larger on each axis.
+- **Back-down print with a thinned pocket:** bridges cross the openings and
+  string. Every back-down variant either bridged or had no rear support.
+- **16-port reference profile (symmetric 45° slopes):** printed cleanly, but
+  jacks pulled straight out (no square edge for the latch).
+- **Opening + pocket copied from the M920q mount 3MF:** held the jack but
+  rocked; it held only at the front panel.
+- **Blend (tight straight opening, catch ledge, slopes):** fitted, never clicked.
+- **Cage profile measured from the working mount (`m920q_full2.stl`):**
+  front-down, 10mm cage, rear lip from 8.55mm — snug and flush. The square
+  latch-side rear lip broke on removal (pried along layer lines).
+- **Rear lip variants:** 45° ramp to 11mm → good hold, 1mm recessed;
+  no latch-side lip → pops out; ramp ending at the 10mm back face → flush but
+  loose; steep ramp + flat land → 0.7mm firm, **0.4mm chosen** (snug,
+  removable, holds when a cable is inserted).
+- **Whole-plate thickness:** not needed. The cage is local to keystones; the
+  plate and device openings stay 5mm.
+
+### Verified
+- Every coupon checked watertight (0 open edges) and cross-sectioned before
+  printing; one set of open edges (coplanar cut walls) caught and fixed before
+  it printed.
+- Physical tests with a real CAT6A jack: click, flush, hold with a cable
+  inserted, removal without breakage.
+- Pending: local-cage coupon (2mm cage wall beside a device opening, 10mm →
+  5mm step, supported tab in the tray slot); M920q layout is ~1.35mm over the
+  2.5mm right-edge margin with these cage walls.
+
 ## 2026-12-12 — Click/Keyboard Placement (11), leftfootLabs Tray (13), Real Devices, Faceplate Fit, and Catalog Device Selection (15)
 
 ### Summary

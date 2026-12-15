@@ -15,6 +15,7 @@ process.env.RACKPLANNER_DB_PATH = TEST_DB_PATH;
 const { db, migrate } = await import("./index.js");
 const { seed } = await import("./seed.js");
 const { getAllApprovedDevices, getDevice } = await import("./devices.js");
+const { MAX_DEVICE_WIDTH_MM, assertFitsTheFace } = await import("./seed.js");
 
 describe("device row -> Device shape", () => {
   beforeAll(() => {
@@ -56,13 +57,17 @@ describe("device row -> Device shape", () => {
       "source",
       "status",
       "isKitItem",
+      "productLine",
+      "sourceUrl",
     ].sort();
 
     for (const device of devices) {
       expect(Object.keys(device).sort()).toEqual(expectedKeys);
       expect(typeof device.uHeight).toBe("number");
       expect(typeof device.depthMm).toBe("number");
-      expect(typeof device.weightKg).toBe("number");
+      // A real number, or null when the maker doesn't publish one — never
+      // a 0 standing in for "unknown".
+      if (device.weightKg !== null) expect(device.weightKg).toBeGreaterThan(0);
       expect(typeof device.wattage).toBe("number");
       expect(typeof device.isKitItem).toBe("boolean"); // was truthy/falsy 0|1 off the raw row before this fix
       // Either unmeasured (null) or a real positive width — never 0 or
@@ -84,24 +89,71 @@ describe("device row -> Device shape", () => {
     expect(getDevice("does-not-exist")).toBeUndefined();
   });
 
-  it("seeds real placeable devices, so the Build page's device list isn't empty", () => {
+  it("seeds the home-lab gear plus a starter catalog of 1-litre PCs and small switches", () => {
     const placeable = getAllApprovedDevices().filter((d) => !d.isKitItem);
     expect(placeable.map((d) => d.id).sort()).toEqual([
+      "dell-optiplex-3070-micro",
+      "dell-optiplex-7070-micro",
+      "dell-optiplex-7080-micro",
+      "hp-elitedesk-800-g4-mini",
+      "hp-prodesk-600-g4-mini",
+      "hp-prodesk-600-g5-mini",
+      "lenovo-thinkcentre-m70q",
+      "lenovo-thinkcentre-m70q-gen5",
+      "lenovo-thinkcentre-m720q",
       "lenovo-thinkcentre-m920q",
+      "netgear-gs108e",
+      "netgear-gs305",
       "netgear-gs308e",
       "netgear-gs308t",
+      "netgear-gs308v3",
       "tp-link-tl-sg1005p",
+      "tp-link-tl-sg105e",
+      "tp-link-tl-sg108e",
     ]);
   });
 
-  it("gives every placeable device a real width that fits inside a 10-inch rack", () => {
-    // Every seeded device comes from a manufacturer spec sheet with a
-    // published width; and nothing wider than the rack itself belongs in a
-    // 10-inch catalog at all.
+  it("gives every placeable device a real width that a 10-inch faceplate can take (203mm)", () => {
     for (const device of getAllApprovedDevices().filter((d) => !d.isKitItem)) {
       expect(device.widthMm).not.toBeNull();
-      expect(device.widthMm!).toBeLessThan(254);
+      expect(device.widthMm!).toBeLessThanOrEqual(MAX_DEVICE_WIDTH_MM);
     }
+    expect(MAX_DEVICE_WIDTH_MM).toBe(203); // 208mm face less 2.5mm each edge
+  });
+
+  it("refuses a device too wide for the face when it's added — e.g. NETGEAR's 286mm GS316", () => {
+    expect(() => assertFitsTheFace("netgear-gs316", 286)).toThrow(/286mm wide.*203mm/);
+    expect(() => assertFitsTheFace("exactly-203", 203)).not.toThrow();
+    expect(() => assertFitsTheFace("unmeasured", null)).not.toThrow();
+  });
+
+  it("cites a spec sheet for every real device, and puts every device under a manufacturer", () => {
+    for (const device of getAllApprovedDevices()) {
+      expect(device.manufacturer).not.toBeNull();
+      if (!device.isKitItem) expect(device.sourceUrl).toMatch(/^https:\/\//);
+    }
+  });
+
+  it("groups devices by exact manufacturer name and product line", () => {
+    const byId = new Map(getAllApprovedDevices().map((d) => [d.id, d]));
+    expect(byId.get("lenovo-thinkcentre-m920q")).toMatchObject({ manufacturer: "Lenovo", productLine: "ThinkCentre Tiny" });
+    expect(byId.get("dell-optiplex-7070-micro")).toMatchObject({ manufacturer: "Dell", productLine: "OptiPlex Micro" });
+    expect(byId.get("netgear-gs308t")).toMatchObject({ manufacturer: "NETGEAR", productLine: "S350 Smart Switches" });
+    expect(byId.get("lfl-5u-10in")).toMatchObject({ manufacturer: "leftfootLabs", productLine: null });
+    const names = new Set(getAllApprovedDevices().map((d) => d.manufacturer));
+    expect([...names].sort()).toEqual(["Dell", "HP", "Lenovo", "NETGEAR", "TP-Link", "leftfootLabs"]);
+  });
+
+  it("stores Dell's standing-up dimensions turned to how the Micro lies on a shelf", () => {
+    // Dell publishes H 182 x W 36 x D 178mm — flat on a shelf that's a
+    // 182mm-wide, 36mm-tall front face.
+    const dell = getDevice("dell-optiplex-3070-micro")!;
+    expect([dell.widthMm, dell.heightMm, dell.depthMm]).toEqual([182, 36, 178]);
+  });
+
+  it("leaves unpublished weights null instead of 0 (TP-Link, the rack kit)", () => {
+    expect(getDevice("tp-link-tl-sg1005p")!.weightKg).toBeNull();
+    expect(getDevice("lfl-5u-10in")!.weightKg).toBeNull();
   });
 
   it("stores the manufacturer's published numbers exactly (M920q as the example)", () => {

@@ -69,6 +69,7 @@ export function validateLayoutClient(
     }
 
     let shelfWeightTotal = 0;
+    let unweighed = 0;
     for (const devicePlacement of placement.placedDevices) {
       const device = devicesById.get(devicePlacement.deviceId);
       if (!device) {
@@ -88,12 +89,19 @@ export function validateLayoutClient(
         });
       }
 
+      // No published weight: left out of the total, and the message says
+      // so, rather than counted as 0kg. Same as the backend.
+      if (device.weightKg === null) {
+        unweighed++;
+        continue;
+      }
       shelfWeightTotal += device.weightKg;
       if (shelf.maxWeightKg !== null && shelfWeightTotal > shelf.maxWeightKg) {
+        const note = unweighed > 0 ? ` (not counting ${unweighed} device${unweighed === 1 ? "" : "s"} with no published weight)` : "";
         errors.push({
           deviceId: devicePlacement.deviceId,
           kind: "weight_exceeds_shelf",
-          message: `Adding ${device.name} brings ${shelf.name}'s total to ${shelfWeightTotal}kg, over its ${shelf.maxWeightKg}kg limit.`,
+          message: `Adding ${device.name} brings ${shelf.name}'s total to ${shelfWeightTotal}kg, over its ${shelf.maxWeightKg}kg limit${note}.`,
         });
       }
     }

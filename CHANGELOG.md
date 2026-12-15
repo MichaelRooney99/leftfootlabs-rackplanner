@@ -1,5 +1,50 @@
 # Changelog
 
+## 2026-12-14 (evening) — Device Catalog Hierarchy and Starter Catalog
+
+### Summary
+Devices now sit under manufacturers and product lines in their own
+tables, each with a cited spec sheet, and the Catalog gained a search box
+with results grouped by manufacturer. The catalog grew from four placeable
+devices to eighteen: Lenovo ThinkCentre Tiny, Dell OptiPlex Micro and HP
+Desktop Mini PCs, plus more NETGEAR and TP-Link switches. Anything wider
+than 203mm is refused when it's added. The expandable tree is deferred
+until the catalog is big enough to need it.
+
+### Added
+- `manufacturers` and `product_lines` tables; `devices.manufacturer_id`,
+  `product_line_id`, `source_url`. API `Device` adds `productLine` and
+  `sourceUrl`; `manufacturer` is still the name (now joined).
+- Devices: Lenovo M720q, M70q, M70q Gen 5; Dell OptiPlex 3070, 7070,
+  7080 Micro; HP EliteDesk 800 G4 (35W), ProDesk 600 G4 and G5 Desktop
+  Mini; NETGEAR GS305, GS308 (v3), GS108E; TP-Link TL-SG105E, TL-SG108E.
+  Every device cites the spec sheet its numbers came from.
+- `MAX_DEVICE_WIDTH_MM` (203) and `assertFitsTheFace` in the seed.
+- Catalog search (`catalogSearch.ts`): every word must appear in the
+  name, manufacturer or product line, any order or case. Results grouped
+  under manufacturer headings, match count announced to screen readers,
+  "no cutout" shown for a device with no width.
+- Tests: migration from the old devices table (a device the seed doesn't
+  know keeps its id and manufacturer), catalog contents and sources,
+  width limit (NETGEAR's 286mm GS316 as the refused example), Dell's
+  standing dimensions turned flat, null weights, search and grouping.
+
+### Changed
+- `devices.weight_kg` is nullable: unpublished weights are null, not 0
+  (TP-Link switches, the rack kit). Weight totals leave them out and say
+  so in the message.
+- Older databases rebuild the devices table once: each free-text
+  manufacturer becomes a row, every id is kept.
+- Devices are upserted from the seed, so corrected numbers and sources
+  reach existing databases.
+- Wattage for the PCs is their 35W processor class, the same convention
+  the M920q already used.
+
+### Investigated
+- Raspberry Pi 4 and 5: the official product briefs give the board
+  outline but no height or weight, so a bare Pi would have no faceplate
+  cutout. Left out until one is measured in the case it would be racked in.
+
 ## 2026-12-14 (later) — Tray Depths, Shelf Picking, Delete Key
 
 ### Summary

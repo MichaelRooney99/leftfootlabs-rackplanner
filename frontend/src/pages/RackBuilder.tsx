@@ -1015,7 +1015,7 @@ export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, a
                       >
                         <span className="item-name">{d.name}</span>
                         <span className="shelf-picker-spec">
-                          {d.widthMm ? `${d.widthMm}mm wide` : "width unmeasured"} · {d.depthMm}mm deep · {d.weightKg}kg ·{" "}
+                          {d.widthMm ? `${d.widthMm}mm wide` : "width unmeasured"} · {d.depthMm}mm deep · {d.weightKg === null ? "weight unpublished" : `${d.weightKg}kg`} ·{" "}
                           {d.wattage}W
                         </span>
                       </div>

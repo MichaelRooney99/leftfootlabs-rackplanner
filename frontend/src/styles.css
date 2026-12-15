@@ -734,3 +734,73 @@ a {
   outline: 2px solid var(--accent-amber);
   outline-offset: 2px;
 }
+
+/* Catalog device search and manufacturer groups */
+.catalog-search {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  max-width: 28rem;
+}
+
+.catalog-search label {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+
+.catalog-search input {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.5rem 0.75rem;
+  min-height: 2.25rem; /* comfortably over WCAG 2.5.8's 24px target */
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+
+.catalog-search input:focus-visible {
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 1px;
+}
+
+.catalog-group + .catalog-group {
+  margin-top: 1.5rem;
+}
+
+.catalog-group-heading {
+  font-size: 0.95rem;
+  font-weight: 500;
+  margin: 0 0 0.25rem;
+}
+
+.catalog-group-count {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+.spec-table .item-manufacturer a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* One table per manufacturer: fixed column widths so the columns line up
+   from group to group instead of each table sizing itself. */
+.catalog-group .spec-table {
+  table-layout: fixed;
+}
+
+.catalog-group .spec-table th.select-col {
+  width: 5rem;
+}
+
+.catalog-group .spec-table th.numeric {
+  width: 7.5rem;
+}
+
+.catalog-group .spec-table th.numeric:nth-of-type(5) {
+  width: 3rem; /* U */
+}

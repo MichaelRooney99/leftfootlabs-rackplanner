@@ -11,7 +11,8 @@ function rowToDevice(row: any): Device {
   return {
     id: row.id,
     name: row.name,
-    manufacturer: row.manufacturer,
+    manufacturer: row.manufacturer_name ?? null,
+    productLine: row.product_line_name ?? null,
     uHeight: row.u_height,
     depthMm: row.depth_mm,
     weightKg: row.weight_kg,
@@ -21,11 +22,22 @@ function rowToDevice(row: any): Device {
     source: row.source,
     status: row.status,
     isKitItem: !!row.is_kit_item,
+    sourceUrl: row.source_url ?? null,
   };
 }
 
+// Devices with their manufacturer's and product line's names joined in —
+// the API keeps returning `manufacturer` as a name, the same as before the
+// hierarchy existed, so nothing downstream needs to know about the tables.
+const SELECT_DEVICES = `
+  SELECT d.*, m.name AS manufacturer_name, pl.name AS product_line_name
+  FROM devices d
+  LEFT JOIN manufacturers m ON m.id = d.manufacturer_id
+  LEFT JOIN product_lines pl ON pl.id = d.product_line_id
+`;
+
 export function getDevice(deviceId: string): Device | undefined {
-  const row = db.prepare(`SELECT * FROM devices WHERE id = ?`).get(deviceId) as any;
+  const row = db.prepare(`${SELECT_DEVICES} WHERE d.id = ?`).get(deviceId) as any;
   if (!row) return undefined;
   return rowToDevice(row);
 }
@@ -35,7 +47,7 @@ export function getDevice(deviceId: string): Device | undefined {
 // community-submission moderation queue doesn't need a migration.
 export function getAllApprovedDevices(): Device[] {
   const rows = db
-    .prepare(`SELECT * FROM devices WHERE status = 'approved' ORDER BY name`)
+    .prepare(`${SELECT_DEVICES} WHERE d.status = 'approved' ORDER BY d.name`)
     .all() as any[];
   return rows.map(rowToDevice);
 }

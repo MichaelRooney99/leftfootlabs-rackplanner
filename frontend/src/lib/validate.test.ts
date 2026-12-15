@@ -23,6 +23,7 @@ function makeDevice(overrides: Partial<Device> & { id: string }): Device {
   return {
     name: `Test Device ${overrides.id}`,
     manufacturer: null,
+    productLine: null,
     uHeight: 1,
     depthMm: 50,
     weightKg: 1,
@@ -32,6 +33,7 @@ function makeDevice(overrides: Partial<Device> & { id: string }): Device {
     source: "curated",
     status: "approved",
     isKitItem: false,
+    sourceUrl: null,
     ...overrides,
   };
 }
@@ -70,12 +72,13 @@ describe("validateLayoutClient — parity with the backend's validateLayout", ()
   const shallowLight = makeDevice({ id: "shallow-light", depthMm: 50, weightKg: 2 });
   const deep = makeDevice({ id: "deep", depthMm: 150, weightKg: 2 });
   const mediumWeight = makeDevice({ id: "medium-weight", depthMm: 50, weightKg: 3 });
+  const unweighed = makeDevice({ id: "unweighed", depthMm: 50, weightKg: null });
   const wideDevice = makeDevice({ id: "wide", widthMm: 20 });
   const narrowDevice = makeDevice({ id: "narrow", widthMm: 10 });
   const noWidthDevice = makeDevice({ id: "no-width", widthMm: null });
 
   const devicesById = new Map(
-    [shallowLight, deep, mediumWeight, wideDevice, narrowDevice, noWidthDevice].map((d) => [d.id, d])
+    [shallowLight, deep, mediumWeight, unweighed, wideDevice, narrowDevice, noWidthDevice].map((d) => [d.id, d])
   );
 
   const realKeystone = makeKeystone({ id: "keystone-standard", widthMm: 14.5, heightMm: 16 });
@@ -115,6 +118,20 @@ describe("validateLayoutClient — parity with the backend's validateLayout", ()
     const result = build([{ shelfId: badWidthShelf.id, startU: 1, placedDevices: [] }]);
     expect(result.valid).toBe(false);
     expect(result.errors[0].kind).toBe("exceeds_rack_width");
+  });
+
+  it("a device with no published weight is left out of the total, not counted as 0, and the message says so", () => {
+    const result = build([
+      {
+        shelfId: capacityShelf.id,
+        startU: 1,
+        placedDevices: [{ deviceId: mediumWeight.id }, { deviceId: unweighed.id }, { deviceId: mediumWeight.id }],
+      },
+    ]);
+    const weightErrors = result.errors.filter((e) => e.kind === "weight_exceeds_shelf");
+    expect(weightErrors).toHaveLength(1);
+    expect(weightErrors[0].message).toContain("6kg");
+    expect(weightErrors[0].message).toContain("not counting 1 device with no published weight");
   });
 
   it("a device that individually exceeds a shelf's depth fails with depth_exceeds_shelf", () => {

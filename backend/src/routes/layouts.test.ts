@@ -27,8 +27,8 @@ describe("layouts routes — real requests against the placedShelves shape", () 
     migrate();
     seed();
     db.prepare(
-      `INSERT INTO devices (id, name, manufacturer, u_height, depth_mm, weight_kg, wattage, source, status, is_kit_item)
-       VALUES (@id, 'Test Mini PC', NULL, 1, 100, 0.5, @wattage, 'curated', 'approved', 0)`
+      `INSERT INTO devices (id, name, u_height, depth_mm, weight_kg, wattage, source, status, is_kit_item)
+       VALUES (@id, 'Test Mini PC', 1, 100, 0.5, @wattage, 'curated', 'approved', 0)`
     ).run({ id: MINI_PC_ID, wattage: MINI_PC_WATTAGE });
   });
 

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fetchDevices, fetchShelves, type Device, type Shelf } from "../lib/api";
 import { offeredShelfIds } from "../lib/buildSelection";
+import { groupByManufacturer, matchesQuery } from "../lib/catalogSearch";
 
 // Replaces DeviceLibrary.tsx's placeholder, which only ever proved the API
 // round-tripped devices. This shows both shelves and devices — the real
@@ -22,6 +23,7 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
   const [shelves, setShelves] = useState<Shelf[] | null>(null);
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     Promise.all([fetchShelves(), fetchDevices()])
@@ -36,6 +38,15 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
   // catalog only lists what can be picked.
   const listedShelves = shelves?.filter((s) => !s.isRetired) ?? null;
   const offered = shelves ? offeredShelfIds(savedShelfIds, shelves) : new Set<string>();
+
+  const matching = useMemo(() => devices?.filter((d) => matchesQuery(d, query)) ?? null, [devices, query]);
+  const groups = useMemo(() => (matching ? groupByManufacturer(matching) : []), [matching]);
+  // Said out loud as the results change; empty when there's no query, so
+  // the full list loading isn't announced as a "match".
+  const resultsAnnouncement =
+    matching === null || query.trim() === ""
+      ? ""
+      : `${matching.length} device${matching.length === 1 ? "" : "s"} match${matching.length === 1 ? "es" : ""}.`;
 
   return (
     <>
@@ -110,57 +121,121 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
         <p className="section-note">
           Placed on a shelf, not directly in the rack — each device's own
           depth and weight are what get checked against whichever shelf
-          it's on. Tick the devices you own to make them available on the
-          Build page; your picks are saved in this browser.
+          it's on. Every number comes from the manufacturer's spec sheet,
+          linked on each row. Tick the devices you own to make them
+          available on the Build page; your picks are saved in this browser.
         </p>
+
+        <div className="catalog-search">
+          <label htmlFor="device-search">Search devices</label>
+          <input
+            id="device-search"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Name, maker or product line — e.g. tiny, netgear, M920q"
+            autoComplete="off"
+          />
+        </div>
+        <p className="sr-only" aria-live="polite">
+          {resultsAnnouncement}
+        </p>
+
         {!error && devices === null && <p className="state-message">Loading devices…</p>}
         {devices !== null && devices.length === 0 && (
           <p className="state-message">No devices in the catalog yet.</p>
         )}
-        {devices !== null && devices.length > 0 && (
-          <table className="spec-table">
-            <thead>
-              <tr>
-                <th className="select-col">In build</th>
-                <th>Name</th>
-                <th className="numeric">U</th>
-                <th className="numeric">Depth (mm)</th>
-                <th className="numeric">Weight (kg)</th>
-                <th className="numeric">Wattage (W)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {devices.map((d) => (
-                <tr key={d.id}>
-                  <td className="select-col">
-                    {/* Kit items ship with a shelf rather than being
-                        placed on one, so there's nothing to pick. */}
-                    {!d.isKitItem && (
-                      <input
-                        type="checkbox"
-                        className="build-select"
-                        checked={selectedDeviceIds.has(d.id)}
-                        onChange={() => onToggleDevice(d.id)}
-                        aria-label={`Use ${d.name} in my build`}
-                      />
-                    )}
-                  </td>
-                  <td>
-                    <span className="item-name">
-                      {d.name}
-                      {d.isKitItem && <span className="kit-badge">kit</span>}
-                    </span>
-                    {d.manufacturer && <span className="item-manufacturer">{d.manufacturer}</span>}
-                  </td>
-                  <td className="numeric">{d.uHeight}</td>
-                  <td className="numeric">{d.depthMm}</td>
-                  <td className="numeric">{d.weightKg}</td>
-                  <td className="numeric">{d.wattage}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {devices !== null && devices.length > 0 && matching !== null && matching.length === 0 && (
+          <p className="state-message">
+            No devices match “{query.trim()}”.{" "}
+            <button type="button" className="link-button" onClick={() => setQuery("")}>
+              Clear the search
+            </button>
+          </p>
         )}
+        {groups.map((group) => {
+          const headingId = `devices-${group.manufacturer.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+          return (
+            <div key={group.manufacturer} className="catalog-group">
+              <h3 id={headingId} className="catalog-group-heading">
+                {group.manufacturer}{" "}
+                <span className="catalog-group-count">
+                  {group.devices.length} device{group.devices.length === 1 ? "" : "s"}
+                </span>
+              </h3>
+              <table className="spec-table" aria-labelledby={headingId}>
+                <thead>
+                  <tr>
+                    <th className="select-col">In build</th>
+                    <th>Name</th>
+                    <th className="numeric">Width (mm)</th>
+                    <th className="numeric">Depth (mm)</th>
+                    <th className="numeric">U</th>
+                    <th className="numeric">Weight (kg)</th>
+                    <th className="numeric">Wattage (W)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {group.devices.map((d) => (
+                    <tr key={d.id}>
+                      <td className="select-col">
+                        {/* Kit items ship with a shelf rather than being
+                            placed on one, so there's nothing to pick. */}
+                        {!d.isKitItem && (
+                          <input
+                            type="checkbox"
+                            className="build-select"
+                            checked={selectedDeviceIds.has(d.id)}
+                            onChange={() => onToggleDevice(d.id)}
+                            aria-label={`Use ${d.name} in my build`}
+                          />
+                        )}
+                      </td>
+                      <td>
+                        <span className="item-name">
+                          {d.name}
+                          {d.isKitItem && <span className="kit-badge">kit</span>}
+                        </span>
+                        <span className="item-manufacturer">
+                          {d.productLine}
+                          {d.productLine && d.sourceUrl && " · "}
+                          {d.sourceUrl && (
+                            <a href={d.sourceUrl} target="_blank" rel="noopener noreferrer">
+                              spec sheet<span className="sr-only"> for {d.name} (opens in a new tab)</span>
+                            </a>
+                          )}
+                        </span>
+                      </td>
+                      <td className="numeric">
+                        {d.widthMm !== null ? (
+                          d.widthMm
+                        ) : d.isKitItem ? (
+                          <span className="unmeasured">—</span>
+                        ) : (
+                          <span className="unmeasured" title="No published width, so the faceplate can't cut an opening for it">
+                            no cutout
+                          </span>
+                        )}
+                      </td>
+                      <td className="numeric">{d.depthMm}</td>
+                      <td className="numeric">{d.uHeight}</td>
+                      <td className="numeric">
+                        {d.weightKg === null ? (
+                          <span className="unmeasured" title="The manufacturer doesn't publish a weight">
+                            —
+                          </span>
+                        ) : (
+                          d.weightKg
+                        )}
+                      </td>
+                      <td className="numeric">{d.wattage}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        })}
       </section>
     </>
   );

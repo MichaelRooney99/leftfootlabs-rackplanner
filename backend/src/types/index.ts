@@ -16,16 +16,18 @@ export type DeviceStatus = "approved" | "pending";
 export interface Device {
   id: string;
   name: string;
-  manufacturer: string | null;
+  manufacturer: string | null;   // the manufacturer's exact name (from the manufacturers table)
+  productLine: string | null;    // e.g. "ThinkCentre Tiny"; null when the maker goes straight to products
   uHeight: number;      // rack units
   depthMm: number;
-  weightKg: number;
+  weightKg: number | null;  // null: the maker doesn't publish one — unpublished, never a 0 placeholder
   wattage: number;       // typical draw, watts
   widthMm: number | null;   // front-face width as the device sits on a shelf; null when unmeasured — needed for faceplate cutouts, not the rack-width standard (that's Shelf.widthMm)
   heightMm: number | null;  // front-face height as the device sits on a shelf (feet included); null when unmeasured — sets the faceplate cutout's height
   source: DeviceSource;   // unused for filtering until v2 (community submissions)
   status: DeviceStatus;   // unused for filtering until v2
   isKitItem: boolean;     // true for leftfootLabs kit parts/accessories
+  sourceUrl: string | null; // the spec sheet every number came from; null only for the kit item
 }
 
 // A shelf sits between the rack and its devices — the thing that

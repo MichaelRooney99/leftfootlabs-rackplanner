@@ -93,7 +93,10 @@ export function validateLayout(rackSizeU: number, placedShelves: PlacedShelf[]):
     // per item. Skipped entirely when maxWeightKg is null (unmeasured
     // for several real seeded shelves) — a missing number should never
     // silently fail or silently pass as if it were zero.
+    // A device whose maker doesn't publish a weight is left out of the
+    // total, and the message says so, rather than counting as 0kg.
     let shelfWeightTotal = 0;
+    let unweighed = 0;
     for (const devicePlacement of placement.placedDevices) {
       const device = getDevice(devicePlacement.deviceId);
       if (!device) {
@@ -113,12 +116,17 @@ export function validateLayout(rackSizeU: number, placedShelves: PlacedShelf[]):
         });
       }
 
+      if (device.weightKg === null) {
+        unweighed++;
+        continue;
+      }
       shelfWeightTotal += device.weightKg;
       if (shelf.maxWeightKg !== null && shelfWeightTotal > shelf.maxWeightKg) {
+        const note = unweighed > 0 ? ` (not counting ${unweighed} device${unweighed === 1 ? "" : "s"} with no published weight)` : "";
         errors.push({
           deviceId: devicePlacement.deviceId,
           kind: "weight_exceeds_shelf",
-          message: `Adding ${device.name} brings ${shelf.name}'s total to ${shelfWeightTotal}kg, over its ${shelf.maxWeightKg}kg limit.`,
+          message: `Adding ${device.name} brings ${shelf.name}'s total to ${shelfWeightTotal}kg, over its ${shelf.maxWeightKg}kg limit${note}.`,
         });
       }
     }

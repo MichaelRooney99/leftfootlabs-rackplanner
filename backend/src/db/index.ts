@@ -20,21 +20,83 @@ export const db = new Database(DB_PATH);
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
 
+// A stable id from a manufacturer name: "TP-Link" -> "tp-link".
+export function slugify(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function rebuildDevicesWithManufacturers(): void {
+  const names = db
+    .prepare(`SELECT DISTINCT manufacturer FROM devices WHERE manufacturer IS NOT NULL`)
+    .all() as { manufacturer: string }[];
+  const insertManufacturer = db.prepare(`INSERT OR IGNORE INTO manufacturers (id, name) VALUES (?, ?)`);
+
+  db.transaction(() => {
+    for (const { manufacturer } of names) insertManufacturer.run(slugify(manufacturer), manufacturer);
+    db.exec(`
+      CREATE TABLE devices_new (
+        id               TEXT PRIMARY KEY,
+        name             TEXT NOT NULL,
+        manufacturer_id  TEXT REFERENCES manufacturers(id),
+        product_line_id  TEXT REFERENCES product_lines(id),
+        u_height         REAL NOT NULL,
+        depth_mm         REAL NOT NULL,
+        weight_kg        REAL,
+        wattage          REAL NOT NULL,
+        width_mm         REAL,
+        height_mm        REAL,
+        source_url       TEXT,
+        source           TEXT NOT NULL DEFAULT 'curated' CHECK (source IN ('curated', 'community')),
+        status           TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('approved', 'pending')),
+        is_kit_item      INTEGER NOT NULL DEFAULT 0
+      );
+      INSERT INTO devices_new
+        (id, name, manufacturer_id, u_height, depth_mm, weight_kg, wattage, width_mm, height_mm, source, status, is_kit_item)
+      SELECT d.id, d.name, m.id, d.u_height, d.depth_mm, d.weight_kg, d.wattage, d.width_mm, d.height_mm, d.source, d.status, d.is_kit_item
+      FROM devices d LEFT JOIN manufacturers m ON m.name = d.manufacturer;
+      DROP TABLE devices;
+      ALTER TABLE devices_new RENAME TO devices;
+    `);
+  })();
+}
+
 export function migrate(): void {
   db.exec(`
+    -- The device catalog's hierarchy: manufacturer -> product line ->
+    -- device. Names are exact and unique (one spelling of "NETGEAR"), so
+    -- search and grouping never split one maker into two. Some makers go
+    -- straight to products, so a device's line is optional.
+    CREATE TABLE IF NOT EXISTS manufacturers (
+      id        TEXT PRIMARY KEY,   -- slug, e.g. 'netgear'
+      name      TEXT NOT NULL UNIQUE,
+      website   TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS product_lines (
+      id               TEXT PRIMARY KEY,   -- slug, e.g. 'lenovo-thinkcentre-tiny'
+      manufacturer_id  TEXT NOT NULL REFERENCES manufacturers(id),
+      name             TEXT NOT NULL,
+      UNIQUE (manufacturer_id, name)
+    );
+
     CREATE TABLE IF NOT EXISTS devices (
-      id            TEXT PRIMARY KEY,
-      name          TEXT NOT NULL,
-      manufacturer  TEXT,
-      u_height      REAL NOT NULL,
-      depth_mm      REAL NOT NULL,
-      weight_kg     REAL NOT NULL,
-      wattage       REAL NOT NULL,
-      width_mm      REAL,          -- nullable: front-face width; flagged unmeasured, not guessed
-      height_mm     REAL,          -- nullable: front-face height as it sits (feet included); sets the faceplate cutout
-      source        TEXT NOT NULL DEFAULT 'curated' CHECK (source IN ('curated', 'community')),
-      status        TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('approved', 'pending')),
-      is_kit_item   INTEGER NOT NULL DEFAULT 0
+      id               TEXT PRIMARY KEY,
+      name             TEXT NOT NULL,
+      manufacturer_id  TEXT REFERENCES manufacturers(id),
+      product_line_id  TEXT REFERENCES product_lines(id),  -- nullable: some makers go straight to products
+      u_height         REAL NOT NULL,
+      depth_mm         REAL NOT NULL,
+      weight_kg        REAL,          -- nullable: some makers don't publish a weight (TP-Link's switches); unpublished, not 0
+      wattage          REAL NOT NULL,
+      width_mm         REAL,          -- nullable: front-face width; flagged unmeasured, not guessed
+      height_mm        REAL,          -- nullable: front-face height as it sits (feet included); sets the faceplate cutout
+      source_url       TEXT,          -- the spec sheet every number came from (only the kit item has none)
+      source           TEXT NOT NULL DEFAULT 'curated' CHECK (source IN ('curated', 'community')),
+      status           TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('approved', 'pending')),
+      is_kit_item      INTEGER NOT NULL DEFAULT 0
     );
 
     -- Replaces kit_compatibility (dropped below): capacity now lives
@@ -156,6 +218,17 @@ export function migrate(): void {
   }
   if (!devicesColumns.some((c) => c.name === "height_mm")) {
     db.exec(`ALTER TABLE devices ADD COLUMN height_mm REAL`);
+  }
+
+  // The catalog hierarchy (2026-12-14): an older devices table has a
+  // free-text manufacturer column and a weight that can't be null. SQLite
+  // can't drop NOT NULL or swap a column for a foreign key in place, so
+  // the table is rebuilt: each distinct manufacturer name becomes a
+  // manufacturers row first, then every device is copied across pointing
+  // at it. Ids don't change, so saved layouts and Catalog picks still
+  // match. Runs once — the rebuilt table has no manufacturer column.
+  if (devicesColumns.some((c) => c.name === "manufacturer")) {
+    rebuildDevicesWithManufacturers();
   }
 
   const shelvesColumns = db.prepare(`PRAGMA table_info(shelves)`).all() as { name: string }[];

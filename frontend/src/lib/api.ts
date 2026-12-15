@@ -17,16 +17,18 @@ const API_BASE = import.meta.env.VITE_API_BASE ?? "/api";
 export interface Device {
   id: string;
   name: string;
-  manufacturer: string | null;
+  manufacturer: string | null; // exact manufacturer name
+  productLine: string | null; // e.g. "ThinkCentre Tiny"; null when the maker goes straight to products
   uHeight: number;
   depthMm: number;
-  weightKg: number;
+  weightKg: number | null; // null: the maker doesn't publish one
   wattage: number;
   widthMm: number | null;
   heightMm: number | null; // front-face height as it sits (feet included) — sets the faceplate cutout
   source: "curated" | "community";
   status: "approved" | "pending";
   isKitItem: boolean;
+  sourceUrl: string | null; // the spec sheet every number came from; null only for the kit item
 }
 
 export async function fetchDevices(): Promise<Device[]> {

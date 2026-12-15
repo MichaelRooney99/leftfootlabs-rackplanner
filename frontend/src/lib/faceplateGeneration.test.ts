@@ -45,6 +45,7 @@ const M920Q: Device = {
   id: "lenovo-thinkcentre-m920q",
   name: "Lenovo ThinkCentre M920q Tiny",
   manufacturer: "Lenovo",
+  productLine: "ThinkCentre Tiny",
   uHeight: 1,
   depthMm: 182.9,
   weightKg: 1.32,
@@ -54,6 +55,7 @@ const M920Q: Device = {
   source: "curated",
   status: "approved",
   isKitItem: false,
+  sourceUrl: null,
 };
 const UNMEASURED: Device = { ...M920Q, id: "unmeasured", heightMm: null };
 const devicesById = new Map([

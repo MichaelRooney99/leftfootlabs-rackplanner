@@ -26,6 +26,7 @@ const BAD_WIDTH_SHELF = "test-bad-width-shelf";
 const CAPACITY_SHELF = "test-capacity-shelf"; // maxDepthMm: 100, maxWeightKg: 5
 const SHALLOW_LIGHT_DEVICE = "test-shallow-light-device"; // depthMm: 50, weightKg: 2
 const DEEP_DEVICE = "test-deep-device"; // depthMm: 150, weightKg: 2 — exceeds CAPACITY_SHELF's depth alone
+const UNWEIGHED_DEVICE = "test-unweighed-device"; // depthMm: 50, weightKg: null — maker publishes no weight
 const MEDIUM_WEIGHT_DEVICE = "test-medium-weight-device"; // depthMm: 50, weightKg: 3 — fine alone, two of these exceed weight together
 // Real fixture devices with a known width — every real seeded device
 // has widthMm: null today, so width-fit tests need their own fixtures
@@ -59,16 +60,17 @@ describe("validateLayout — collision, height, and rack-width checks against sh
        VALUES (@id, 'Test Capacity Shelf', NULL, 254, 1, 100, 5, 'curated', 'approved')`
     ).run({ id: CAPACITY_SHELF });
     const insertDevice = db.prepare(
-      `INSERT INTO devices (id, name, manufacturer, u_height, depth_mm, weight_kg, wattage, source, status, is_kit_item)
-       VALUES (@id, @name, NULL, 1, @depthMm, @weightKg, 0, 'curated', 'approved', 0)`
+      `INSERT INTO devices (id, name, u_height, depth_mm, weight_kg, wattage, source, status, is_kit_item)
+       VALUES (@id, @name, 1, @depthMm, @weightKg, 0, 'curated', 'approved', 0)`
     );
     insertDevice.run({ id: SHALLOW_LIGHT_DEVICE, name: "Shallow Light Device", depthMm: 50, weightKg: 2 });
     insertDevice.run({ id: DEEP_DEVICE, name: "Deep Device", depthMm: 150, weightKg: 2 });
     insertDevice.run({ id: MEDIUM_WEIGHT_DEVICE, name: "Medium Weight Device", depthMm: 50, weightKg: 3 });
+    insertDevice.run({ id: UNWEIGHED_DEVICE, name: "Unweighed Device", depthMm: 50, weightKg: null });
 
     const insertDeviceWithWidth = db.prepare(
-      `INSERT INTO devices (id, name, manufacturer, u_height, depth_mm, weight_kg, wattage, width_mm, source, status, is_kit_item)
-       VALUES (@id, @name, NULL, 1, 50, 1, 0, @widthMm, 'curated', 'approved', 0)`
+      `INSERT INTO devices (id, name, u_height, depth_mm, weight_kg, wattage, width_mm, source, status, is_kit_item)
+       VALUES (@id, @name, 1, 50, 1, 0, @widthMm, 'curated', 'approved', 0)`
     );
     insertDeviceWithWidth.run({ id: WIDE_DEVICE, name: "Wide Device", widthMm: 20 });
     insertDeviceWithWidth.run({ id: NARROW_DEVICE, name: "Narrow Device", widthMm: 10 });
@@ -185,6 +187,29 @@ describe("validateLayout — collision, height, and rack-width checks against sh
     // total to 6kg, should fail.
     const weightErrors = result.errors.filter((e) => e.kind === "weight_exceeds_shelf");
     expect(weightErrors).toHaveLength(1);
+  });
+
+  it("a device with no published weight is left out of the shelf's total rather than counted as 0, and the message says so", () => {
+    // 3 + (unpublished) + 3: the total is 6kg from the two weighed devices,
+    // over the 5kg limit — and the error names the device it couldn't count.
+    const result = validateLayout(5, [
+      {
+        shelfId: CAPACITY_SHELF,
+        startU: 1,
+        placedDevices: [{ deviceId: MEDIUM_WEIGHT_DEVICE }, { deviceId: UNWEIGHED_DEVICE }, { deviceId: MEDIUM_WEIGHT_DEVICE }],
+      },
+    ]);
+    const weightErrors = result.errors.filter((e) => e.kind === "weight_exceeds_shelf");
+    expect(weightErrors).toHaveLength(1);
+    expect(weightErrors[0].message).toContain("6kg");
+    expect(weightErrors[0].message).toContain("not counting 1 device with no published weight");
+  });
+
+  it("a device with no published weight never fails a weight check on its own", () => {
+    const result = validateLayout(5, [
+      { shelfId: CAPACITY_SHELF, startU: 1, placedDevices: [{ deviceId: UNWEIGHED_DEVICE }] },
+    ]);
+    expect(result.errors.some((e) => e.kind === "weight_exceeds_shelf")).toBe(false);
   });
 
   it("a shelf with an unmeasured (null) weight capacity skips the weight check entirely, even for a heavy device", () => {

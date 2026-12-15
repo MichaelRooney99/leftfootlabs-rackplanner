@@ -20,117 +20,358 @@ const KIT_SKU = "lfl-5u-10in";
 const LEFTFOOTLABS_TRAY_DEPTHS = [125, 150, 175, 200];
 const leftfootlabsTrayId = (depth: number) => `leftfootlabs-tray-10in-1u-${depth}mm`;
 
+// The widest device a faceplate can take: the tray's 208mm face less the
+// 2.5mm device edge margin at each side. Anything wider never enters the
+// catalog — checked here, at the point it's added, not just when drawn.
+export const MAX_DEVICE_WIDTH_MM = 208 - 2 * 2.5; // 203
+
+export function assertFitsTheFace(id: string, widthMm: number | null): void {
+  if (widthMm !== null && widthMm > MAX_DEVICE_WIDTH_MM) {
+    throw new Error(`${id} is ${widthMm}mm wide — wider than the ${MAX_DEVICE_WIDTH_MM}mm a 10-inch faceplate can take.`);
+  }
+}
+
 export function seed(): void {
   migrate();
 
-  const insertDevice = db.prepare(`
-    INSERT OR IGNORE INTO devices
-      (id, name, manufacturer, u_height, depth_mm, weight_kg, wattage, width_mm, height_mm, source, status, is_kit_item)
-    VALUES (@id, @name, @manufacturer, @uHeight, @depthMm, @weightKg, @wattage, @widthMm, @heightMm, @source, @status, @isKitItem)
+  // ── Device catalog ────────────────────────────────────────────────
+  // manufacturer → product line → device. Names are exact and stay that
+  // way: they're what the Catalog searches and groups by.
+  const manufacturers = [
+    { id: "leftfootlabs", name: "leftfootLabs", website: null },
+    { id: "lenovo", name: "Lenovo", website: "https://www.lenovo.com" },
+    { id: "dell", name: "Dell", website: "https://www.dell.com" },
+    { id: "hp", name: "HP", website: "https://www.hp.com" },
+    { id: "netgear", name: "NETGEAR", website: "https://www.netgear.com" },
+    { id: "tp-link", name: "TP-Link", website: "https://www.tp-link.com" },
+  ];
+  const upsertManufacturer = db.prepare(`
+    INSERT INTO manufacturers (id, name, website) VALUES (@id, @name, @website)
+    ON CONFLICT(id) DO UPDATE SET name = excluded.name, website = excluded.website
+  `);
+  for (const m of manufacturers) upsertManufacturer.run(m);
+
+  const productLines = [
+    { id: "lenovo-thinkcentre-tiny", manufacturerId: "lenovo", name: "ThinkCentre Tiny" },
+    { id: "dell-optiplex-micro", manufacturerId: "dell", name: "OptiPlex Micro" },
+    { id: "hp-elitedesk-mini", manufacturerId: "hp", name: "EliteDesk Desktop Mini" },
+    { id: "hp-prodesk-mini", manufacturerId: "hp", name: "ProDesk Desktop Mini" },
+    { id: "netgear-unmanaged", manufacturerId: "netgear", name: "Unmanaged Switches" },
+    { id: "netgear-plus", manufacturerId: "netgear", name: "Plus / Easy Smart Switches" },
+    { id: "netgear-s350", manufacturerId: "netgear", name: "S350 Smart Switches" },
+    { id: "tp-link-easy-smart", manufacturerId: "tp-link", name: "Easy Smart Switches" },
+    { id: "tp-link-unmanaged-poe", manufacturerId: "tp-link", name: "Unmanaged PoE Switches" },
+  ];
+  const upsertLine = db.prepare(`
+    INSERT INTO product_lines (id, manufacturer_id, name) VALUES (@id, @manufacturerId, @name)
+    ON CONFLICT(id) DO UPDATE SET manufacturer_id = excluded.manufacturer_id, name = excluded.name
+  `);
+  for (const line of productLines) upsertLine.run(line);
+
+  // Devices are curated, so the seed is the source of truth for every
+  // field: an existing row is updated in place (same id), which also
+  // carries older databases forward as numbers or sources are corrected.
+  const upsertDevice = db.prepare(`
+    INSERT INTO devices
+      (id, name, manufacturer_id, product_line_id, u_height, depth_mm, weight_kg, wattage, width_mm, height_mm, source_url, source, status, is_kit_item)
+    VALUES (@id, @name, @manufacturerId, @productLineId, @uHeight, @depthMm, @weightKg, @wattage, @widthMm, @heightMm, @sourceUrl, @source, @status, @isKitItem)
+    ON CONFLICT(id) DO UPDATE SET
+      name = excluded.name, manufacturer_id = excluded.manufacturer_id, product_line_id = excluded.product_line_id,
+      u_height = excluded.u_height, depth_mm = excluded.depth_mm, weight_kg = excluded.weight_kg,
+      wattage = excluded.wattage, width_mm = excluded.width_mm, height_mm = excluded.height_mm,
+      source_url = excluded.source_url, is_kit_item = excluded.is_kit_item
   `);
 
-  insertDevice.run({
+  upsertDevice.run({
     id: KIT_SKU,
     name: "leftfootLabs 5U 10-inch Rack Kit",
-    manufacturer: "leftfootLabs",
+    manufacturerId: "leftfootlabs",
+    productLineId: null,
     uHeight: 5,
     depthMm: 254,
-    weightKg: 0, // frame weight not yet measured — placeholder, flag before shipping real numbers
+    weightKg: null, // frame not yet weighed — unpublished, not 0
     wattage: 0,
     widthMm: null,
     heightMm: null,
+    sourceUrl: null,
     source: "curated",
     status: "approved",
     isKitItem: 1,
   });
 
-  // Real devices from a real home lab — the gear this planner was built
-  // around — with every number taken from the manufacturer's own published
-  // spec, not estimated. Before these, the catalog held only the rack kit
-  // (a catalog-only record), so the Build page's device list was empty.
+  // Real devices, every number from the manufacturer's own published
+  // spec (sourceUrl). The first four are the home lab this planner was
+  // built around; the rest are common 1-litre PCs and small switches.
   //
   // Conventions:
-  // - widthMm is the FRONT face as the device sits on a shelf (the side
-  //   with the ports), since that's what a faceplate and the shelf's
-  //   usable width care about. Manufacturer W×D×H already means this.
-  // - uHeight is the rack units the device needs, not its height in mm
-  //   as a fraction: every device here sits inside one 1U shelf.
-  // - wattage is the manufacturer's maximum (or the closest published
-  //   figure, noted per row). Real draw is lower; replace with a
-  //   UPS-measured number when one exists.
-  // - manufacturer spellings are deliberately exact and consistent — they
-  //   are meant to become rows of their own in a future catalog.
+  // - widthMm / heightMm are the FRONT face as the device sits flat on a
+  //   shelf (the side with the ports). Lenovo and HP publish W × D × H in
+  //   that orientation already. Dell publishes the Micro standing up
+  //   (H 182 × W 36 × D 178), so lying flat it's 182 wide × 36 tall.
+  // - uHeight is the rack units the device needs: everything here sits
+  //   inside one 1U shelf.
+  // - wattage: switches use the published maximum. The PCs use their 35W
+  //   processor class (every model here ships with 35W "T" processors) —
+  //   the adapter rating would overstate real draw several times over.
+  //   Replace with a UPS-measured number when one exists.
+  // - weightKg is null when the maker doesn't publish one (TP-Link).
+  // - HP no longer hosts datasheets for these older Desktop Minis; their
+  //   links go to copies of HP's own datasheet kept by resellers.
+  // - Nothing wider than MAX_DEVICE_WIDTH_MM gets in (checked below).
   const realDevices = [
+    // ── Lenovo ThinkCentre Tiny ──
     {
-      // Lenovo spec: 179 x 182.9 x 34.5mm (W x D x H; 37mm on its rubber
-      // feet), 1.32kg. Wattage: Lenovo publishes the adapter rating and a
-      // 35W processor class for the M920q, not a typical system draw — 35W
-      // stands in until a UPS-measured figure replaces it.
-      // Note: 182.9mm deep — deeper than the 133mm community universal
-      // tray, so validation will (correctly) flag it on that shelf.
+      // PSREF: 179 x 182.9 x 34.5mm (37mm on its rubber feet), 1.32kg.
       id: "lenovo-thinkcentre-m920q",
       name: "Lenovo ThinkCentre M920q Tiny",
-      manufacturer: "Lenovo",
-      uHeight: 1,
+      manufacturerId: "lenovo",
+      productLineId: "lenovo-thinkcentre-tiny",
       depthMm: 182.9,
       weightKg: 1.32,
       wattage: 35,
       widthMm: 179,
-      heightMm: 37, // 34.5mm body on 2.5mm rubber feet, as it sits on a shelf (Lenovo: "34.5 / 37 mm with rubber feet")
+      heightMm: 37, // on its rubber feet, as it sits on a shelf
+      sourceUrl: "https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M920_Tiny/ThinkCentre_M920_Tiny_Spec.PDF",
     },
     {
-      // NETGEAR GS308E (hardware v4) spec: 158 x 101 x 29mm, 0.5kg, 3.7W max.
+      // PSREF: 179 x 183 x 34.5 / 37mm with rubber feet, around 1.32kg.
+      id: "lenovo-thinkcentre-m720q",
+      name: "Lenovo ThinkCentre M720q Tiny",
+      manufacturerId: "lenovo",
+      productLineId: "lenovo-thinkcentre-tiny",
+      depthMm: 183,
+      weightKg: 1.32,
+      wattage: 35,
+      widthMm: 179,
+      heightMm: 37,
+      sourceUrl: "https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M720_Tiny/ThinkCentre_M720_Tiny_Spec.PDF",
+    },
+    {
+      // PSREF: 179 x 183 x 34.5 / 37mm with rubber feet, around 1.25kg.
+      id: "lenovo-thinkcentre-m70q",
+      name: "Lenovo ThinkCentre M70q Tiny",
+      manufacturerId: "lenovo",
+      productLineId: "lenovo-thinkcentre-tiny",
+      depthMm: 183,
+      weightKg: 1.25,
+      wattage: 35,
+      widthMm: 179,
+      heightMm: 37,
+      sourceUrl: "https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M70q/ThinkCentre_M70q_Spec.PDF",
+    },
+    {
+      // PSREF: 179 x 182.9 x 36.5mm with rubber feet, around 1.25kg.
+      id: "lenovo-thinkcentre-m70q-gen5",
+      name: "Lenovo ThinkCentre M70q Gen 5 Tiny",
+      manufacturerId: "lenovo",
+      productLineId: "lenovo-thinkcentre-tiny",
+      depthMm: 182.9,
+      weightKg: 1.25,
+      wattage: 35,
+      widthMm: 179,
+      heightMm: 36.5,
+      sourceUrl: "https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M70q_Gen_5/ThinkCentre_M70q_Gen_5_Spec.pdf",
+    },
+    // ── Dell OptiPlex Micro (published standing: H × W × D) ──
+    {
+      // Dell: H 18.2cm x W 3.6cm x D 17.8cm, 1.18kg.
+      id: "dell-optiplex-3070-micro",
+      name: "Dell OptiPlex 3070 Micro",
+      manufacturerId: "dell",
+      productLineId: "dell-optiplex-micro",
+      depthMm: 178,
+      weightKg: 1.18,
+      wattage: 35,
+      widthMm: 182,
+      heightMm: 36,
+      sourceUrl: "https://dell.com/en-us/shop/cty/pdp/spd/optiplex-3070-micro",
+    },
+    {
+      // Dell: H 18.2cm x W 3.6cm x D 17.8cm, 1.18kg.
+      id: "dell-optiplex-7070-micro",
+      name: "Dell OptiPlex 7070 Micro",
+      manufacturerId: "dell",
+      productLineId: "dell-optiplex-micro",
+      depthMm: 178,
+      weightKg: 1.18,
+      wattage: 35,
+      widthMm: 182,
+      heightMm: 36,
+      sourceUrl: "https://www.dell.com/hr/business/p/optiplex-7070-micro/pd",
+    },
+    {
+      // Dell: H 183mm x W 36mm x D 178mm, starting weight 1.30kg.
+      id: "dell-optiplex-7080-micro",
+      name: "Dell OptiPlex 7080 Micro",
+      manufacturerId: "dell",
+      productLineId: "dell-optiplex-micro",
+      depthMm: 178,
+      weightKg: 1.3,
+      wattage: 35,
+      widthMm: 183,
+      heightMm: 36,
+      sourceUrl: "https://www.dell.com/hr/business/p/optiplex-7080-micro/pd",
+    },
+    // ── HP Desktop Mini (17.7 x 17.5 x 3.4cm, W × D × H) ──
+    {
+      // HP datasheet (35W model, reseller copy): 17.7 x 17.5 x 3.4cm, 0.96kg.
+      id: "hp-elitedesk-800-g4-mini",
+      name: "HP EliteDesk 800 G4 Desktop Mini (35W)",
+      manufacturerId: "hp",
+      productLineId: "hp-elitedesk-mini",
+      depthMm: 175,
+      weightKg: 0.96,
+      wattage: 35,
+      widthMm: 177,
+      heightMm: 34,
+      sourceUrl: "https://cdn.blueally.com/itsmartbuys/datasheets/workstation/elitedesk-800-g4-desktop-mini.pdf",
+    },
+    {
+      // HP product sheet (reseller copy): 17.7 x 17.5 x 3.4cm, 1.25kg.
+      id: "hp-prodesk-600-g4-mini",
+      name: "HP ProDesk 600 G4 Desktop Mini",
+      manufacturerId: "hp",
+      productLineId: "hp-prodesk-mini",
+      depthMm: 175,
+      weightKg: 1.25,
+      wattage: 35,
+      widthMm: 177,
+      heightMm: 34,
+      sourceUrl: "https://content.etilize.com/Additional-pdf1/1079783071.pdf",
+    },
+    {
+      // HP datasheet (reseller copy): 17.7 x 17.5 x 3.4cm, 1.25kg.
+      id: "hp-prodesk-600-g5-mini",
+      name: "HP ProDesk 600 G5 Desktop Mini",
+      manufacturerId: "hp",
+      productLineId: "hp-prodesk-mini",
+      depthMm: 175,
+      weightKg: 1.25,
+      wattage: 35,
+      widthMm: 177,
+      heightMm: 34,
+      sourceUrl: "https://barcodesinc.com/media/pdf/HP/prodesk-600-g5-dm.pdf",
+    },
+    // ── NETGEAR ──
+    {
+      // NETGEAR GS308E (hardware v4): 158 x 101 x 29mm, 0.5kg, 3.7W max.
       id: "netgear-gs308e",
       name: "NETGEAR GS308E 8-Port Gigabit Easy Smart Switch",
-      manufacturer: "NETGEAR",
-      uHeight: 1,
+      manufacturerId: "netgear",
+      productLineId: "netgear-plus",
       depthMm: 101,
       weightKg: 0.5,
       wattage: 3.7,
       widthMm: 158,
       heightMm: 29,
+      sourceUrl: "https://www.netgear.com/au/business/wired/switches/easy-smart/gs308ev4/",
     },
     {
-      // NETGEAR GS308T (S350 series, smart managed) spec: 158 x 101 x 30mm,
+      // NETGEAR GS108E: 158 x 105 x 27mm, 0.55kg, 4.45W max.
+      id: "netgear-gs108e",
+      name: "NETGEAR GS108E 8-Port Gigabit Plus Switch",
+      manufacturerId: "netgear",
+      productLineId: "netgear-plus",
+      depthMm: 105,
+      weightKg: 0.55,
+      wattage: 4.45,
+      widthMm: 158,
+      heightMm: 27,
+      sourceUrl: "https://netgear.com/in/business/wired/switches/plus/gs108e",
+    },
+    {
+      // NETGEAR GS308T (S350 series, smart managed): 158 x 101 x 30mm,
       // 0.41kg, 6.4W max. Not the plain unmanaged GS308 — same footprint,
       // different switch.
       id: "netgear-gs308t",
       name: "NETGEAR GS308T S350 8-Port Gigabit Smart Managed Switch",
-      manufacturer: "NETGEAR",
-      uHeight: 1,
+      manufacturerId: "netgear",
+      productLineId: "netgear-s350",
       depthMm: 101,
       weightKg: 0.41,
       wattage: 6.4,
       widthMm: 158,
       heightMm: 30,
+      sourceUrl: "https://es.netgear.com/in/business/wired/switches/smart/gs308t/",
     },
     {
-      // TP-Link spec: 99.8 x 98 x 25mm. Power: 4.29W for the switch itself
-      // with nothing powered over PoE; up to ~74W with its full 65W PoE
-      // budget in use — that extra power goes to whatever is plugged into
-      // the PoE ports, so it isn't counted against the switch here.
-      // weightKg: TP-Link doesn't publish a weight, and the real unit is
-      // in service and can't be taken down to weigh. 0 is a placeholder
-      // (same as the rack kit's). Harmless today — no seeded shelf has a
-      // measured weight capacity, so no weight check runs — but any
-      // weight total that includes this switch is low by its real weight.
+      // NETGEAR GS305 (v3): 101 x 94 x 29mm, 0.24kg, 2.34W max.
+      id: "netgear-gs305",
+      name: "NETGEAR GS305 5-Port Gigabit Unmanaged Switch",
+      manufacturerId: "netgear",
+      productLineId: "netgear-unmanaged",
+      depthMm: 94,
+      weightKg: 0.24,
+      wattage: 2.34,
+      widthMm: 101,
+      heightMm: 29,
+      sourceUrl: "https://www.netgear.com/in/business/wired/switches/unmanaged/gs305/",
+    },
+    {
+      // NETGEAR GS308 (v3): 158 x 101 x 29mm, 0.39kg, 3.04W max.
+      // Id carries "v3": a plain "netgear-gs308" row was once seeded by
+      // mistake in place of the GS308T, and older databases have it
+      // deleted below — keeping the ids apart means that cleanup can never
+      // remove this real switch.
+      id: "netgear-gs308v3",
+      name: "NETGEAR GS308 8-Port Gigabit Unmanaged Switch",
+      manufacturerId: "netgear",
+      productLineId: "netgear-unmanaged",
+      depthMm: 101,
+      weightKg: 0.39,
+      wattage: 3.04,
+      widthMm: 158,
+      heightMm: 29,
+      sourceUrl: "https://www.netgear.com/ae/business/wired/switches/unmanaged/gs308/",
+    },
+    // ── TP-Link (TP-Link doesn't publish switch weights) ──
+    {
+      // TP-Link: 99.8 x 98 x 25mm. 4.29W for the switch itself with
+      // nothing powered over PoE; up to ~74W with its full 65W PoE budget
+      // in use — that goes to whatever is plugged in, so it isn't counted
+      // against the switch here.
       id: "tp-link-tl-sg1005p",
       name: "TP-Link TL-SG1005P 5-Port Gigabit PoE+ Switch",
-      manufacturer: "TP-Link",
-      uHeight: 1,
+      manufacturerId: "tp-link",
+      productLineId: "tp-link-unmanaged-poe",
       depthMm: 98,
-      weightKg: 0,
+      weightKg: null,
       wattage: 4.29,
       widthMm: 99.8,
       heightMm: 25,
+      sourceUrl: "https://www.omadanetworks.com/au/business-networking/soho-switch-unmanaged/tl-sg1005p/v2/",
+    },
+    {
+      // TP-Link datasheet: 100 x 98 x 25mm, 2.658W max.
+      id: "tp-link-tl-sg105e",
+      name: "TP-Link TL-SG105E 5-Port Gigabit Easy Smart Switch",
+      manufacturerId: "tp-link",
+      productLineId: "tp-link-easy-smart",
+      depthMm: 98,
+      weightKg: null,
+      wattage: 2.658,
+      widthMm: 100,
+      heightMm: 25,
+      sourceUrl: "https://static.tp-link.com/2018/201804/20180417/Unmanaged%20Pro%20Switches%20Datasheet.pdf",
+    },
+    {
+      // TP-Link datasheet: 158 x 101 x 25mm, 3.552W max.
+      id: "tp-link-tl-sg108e",
+      name: "TP-Link TL-SG108E 8-Port Gigabit Easy Smart Switch",
+      manufacturerId: "tp-link",
+      productLineId: "tp-link-easy-smart",
+      depthMm: 101,
+      weightKg: null,
+      wattage: 3.552,
+      widthMm: 158,
+      heightMm: 25,
+      sourceUrl: "https://static.tp-link.com/2018/201804/20180417/Unmanaged%20Pro%20Switches%20Datasheet.pdf",
     },
   ];
 
   for (const device of realDevices) {
-    insertDevice.run({ ...device, source: "curated", status: "approved", isKitItem: 0 });
-    // INSERT OR IGNORE won't touch a row that already exists, so a database
-    // seeded before these columns were filled in gets them set here too.
-    db.prepare(`UPDATE devices SET width_mm = ?, height_mm = ? WHERE id = ?`).run(device.widthMm, device.heightMm, device.id);
+    assertFitsTheFace(device.id, device.widthMm);
+    upsertDevice.run({ ...device, uHeight: 1, source: "curated", status: "approved", isKitItem: 0 });
   }
 
   // An earlier version of this list seeded the plain unmanaged GS308; the

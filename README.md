@@ -37,9 +37,13 @@ rack → shelf → device / keystone.
   `is_standard` marks the shelves the Build page offers by default (the
   trays); `is_retired` hides a shelf from the Catalog and Build page while
   keeping it, so saved and shared layouts that use it still load
-- `devices` — U height, depth, weight, watts, optional `width_mm` and
-  `height_mm` (the front face, from manufacturer spec sheets; both are
-  needed for a faceplate cutout)
+- `manufacturers` → `product_lines` → `devices` — the catalog hierarchy
+  (e.g. Lenovo → ThinkCentre Tiny → M920q). A device has U height, depth,
+  watts, a weight (null when the maker doesn't publish one), an optional
+  front-face `width_mm` and `height_mm` (both needed for a faceplate
+  cutout), and a `source_url` for the spec sheet every number came from.
+  Nothing wider than 203mm (the 208mm face less a 2.5mm edge margin each
+  side) is accepted into the catalog.
 - `keystones` — a single jack and a stacked pair turned sideways
   (`stack_count` 2). Their sizes are the footprint of the cage each needs
   in the faceplate, not the bare 14.5 × 16mm jack: single 15.0 × 22.2mm,
@@ -63,8 +67,10 @@ until community submissions are supported.
 
 ## Using the builder
 
-Start in the Catalog: tick the devices you own, and the tray depths you
-print (all four are offered until you pick). Only those appear on the
+Start in the Catalog: search devices by name, maker or product line
+(results are grouped by manufacturer, each row linking its spec sheet),
+tick the ones you own, and tick the tray depths you print (all four are
+offered until you pick). Only those appear on the
 Build page (keystones are always there), and your picks are saved in
 this browser. Switching between Build and Catalog keeps the rack you're
 building.
@@ -138,7 +144,8 @@ zero slack) land where they fit.
 - Accounts
 - Community shelf/device submissions
 - Power/runtime estimate in the builder UI
-- Searchable catalog organised by manufacturer and product line
+- A browsable manufacturer → product line tree in the Catalog (search
+  and grouping are in; the tree waits for a bigger catalog)
 
 ## Local dev
 

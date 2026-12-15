@@ -42,8 +42,10 @@ rack → shelf → device / keystone.
   watts, a weight (null when the maker doesn't publish one), an optional
   front-face `width_mm` and `height_mm` (both needed for a faceplate
   cutout), and a `source_url` for the spec sheet every number came from.
-  Nothing wider than 203mm (the 208mm face less a 2.5mm edge margin each
-  side) is accepted into the catalog.
+  Nothing that doesn't fit a 1U tray is accepted into the catalog: no
+  wider than 203mm (the 208mm face less a 2.5mm edge margin each side),
+  no deeper than 192mm (the deepest tray's floor) and no taller than
+  41.7mm (a 1U tray's room above its floor).
 - `keystones` — a single jack and a stacked pair turned sideways
   (`stack_count` 2). Their sizes are the footprint of the cage each needs
   in the faceplate, not the bare 14.5 × 16mm jack: single 15.0 × 22.2mm,

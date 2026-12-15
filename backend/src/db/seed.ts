@@ -31,6 +31,22 @@ export function assertFitsTheFace(id: string, widthMm: number | null): void {
   }
 }
 
+// The rest of "fits a 1U tray": no deeper than the deepest tray's floor
+// (the 200mm tray's 192mm behind its faceplate slots), and no taller than
+// the space between this tray's floor and the next tray up (a 44.2mm tray
+// less its 2.5mm floor). Checked when a device is added, like the width.
+export const MAX_DEVICE_DEPTH_MM = 192;
+export const MAX_DEVICE_HEIGHT_MM = 41.7;
+
+export function assertFitsATray(id: string, depthMm: number, heightMm: number | null): void {
+  if (depthMm > MAX_DEVICE_DEPTH_MM) {
+    throw new Error(`${id} is ${depthMm}mm deep — deeper than the ${MAX_DEVICE_DEPTH_MM}mm the deepest tray can take.`);
+  }
+  if (heightMm !== null && heightMm > MAX_DEVICE_HEIGHT_MM) {
+    throw new Error(`${id} is ${heightMm}mm tall — taller than the ${MAX_DEVICE_HEIGHT_MM}mm a 1U tray has room for.`);
+  }
+}
+
 export function seed(): void {
   migrate();
 
@@ -38,12 +54,18 @@ export function seed(): void {
   // manufacturer → product line → device. Names are exact and stay that
   // way: they're what the Catalog searches and groups by.
   const manufacturers = [
-    { id: "leftfootlabs", name: "leftfootLabs", website: null },
+    { id: "leftfootlabs", name: "leftfootLabs", website: "https://leftfootlabs.com" },
     { id: "lenovo", name: "Lenovo", website: "https://www.lenovo.com" },
     { id: "dell", name: "Dell", website: "https://www.dell.com" },
     { id: "hp", name: "HP", website: "https://www.hp.com" },
     { id: "netgear", name: "NETGEAR", website: "https://www.netgear.com" },
     { id: "tp-link", name: "TP-Link", website: "https://www.tp-link.com" },
+    { id: "ubiquiti", name: "Ubiquiti", website: "https://www.ui.com" },
+    { id: "mikrotik", name: "MikroTik", website: "https://mikrotik.com" },
+    { id: "qnap", name: "QNAP", website: "https://www.qnap.com" },
+    { id: "protectli", name: "Protectli", website: "https://protectli.com" },
+    { id: "firewalla", name: "Firewalla", website: "https://firewalla.com" },
+    { id: "asus", name: "ASUS", website: "https://www.asus.com" },
   ];
   const upsertManufacturer = db.prepare(`
     INSERT INTO manufacturers (id, name, website) VALUES (@id, @name, @website)
@@ -61,6 +83,16 @@ export function seed(): void {
     { id: "netgear-s350", manufacturerId: "netgear", name: "S350 Smart Switches" },
     { id: "tp-link-easy-smart", manufacturerId: "tp-link", name: "Easy Smart Switches" },
     { id: "tp-link-unmanaged-poe", manufacturerId: "tp-link", name: "Unmanaged PoE Switches" },
+    { id: "ubiquiti-unifi-switching", manufacturerId: "ubiquiti", name: "UniFi Switching" },
+    { id: "ubiquiti-unifi-gateways", manufacturerId: "ubiquiti", name: "UniFi Gateways" },
+    { id: "ubiquiti-edgemax", manufacturerId: "ubiquiti", name: "EdgeMAX" },
+    { id: "mikrotik-crs", manufacturerId: "mikrotik", name: "Cloud Router Switches" },
+    { id: "mikrotik-css", manufacturerId: "mikrotik", name: "Cloud Smart Switches" },
+    { id: "mikrotik-routerboard", manufacturerId: "mikrotik", name: "RouterBOARD" },
+    { id: "qnap-qsw", manufacturerId: "qnap", name: "QSW Switches" },
+    { id: "protectli-vault", manufacturerId: "protectli", name: "Vault" },
+    { id: "firewalla-gold", manufacturerId: "firewalla", name: "Gold" },
+    { id: "asus-nuc", manufacturerId: "asus", name: "NUC" },
   ];
   const upsertLine = db.prepare(`
     INSERT INTO product_lines (id, manufacturer_id, name) VALUES (@id, @manufacturerId, @name)
@@ -367,10 +399,369 @@ export function seed(): void {
       heightMm: 25,
       sourceUrl: "https://static.tp-link.com/2018/201804/20180417/Unmanaged%20Pro%20Switches%20Datasheet.pdf",
     },
+    // ── Added 2026-12-15: commonly racked 10-inch gear ──
+    // Only gear that fits a 1U tray (see assertFitsATray) and has a
+    // manufacturer spec sheet behind every number. Network gear's wattage
+    // is its maximum without PoE output, like the TL-SG1005P above.
+    // Ubiquiti publishes L × W × H without saying which side has the
+    // ports; widthMm here is the side the ports are on.
+    // ── Ubiquiti ──
+    {
+      // Ubiquiti: 99.6 x 163.7 x 31.7mm, 295g, 8W max excluding PoE output.
+      id: "ubiquiti-usw-lite-8-poe",
+      name: "Ubiquiti UniFi Switch Lite 8 PoE (USW-Lite-8-PoE)",
+      manufacturerId: "ubiquiti",
+      productLineId: "ubiquiti-unifi-switching",
+      depthMm: 99.6,
+      weightKg: 0.295,
+      wattage: 8,
+      widthMm: 163.7,
+      heightMm: 31.7,
+      sourceUrl: "https://techspecs.ui.com/unifi/switching/usw-lite-8-poe",
+    },
+    {
+      // Ubiquiti: 107 x 70 x 21mm, 150g, 2.5W max.
+      id: "ubiquiti-usw-flex-mini",
+      name: "Ubiquiti UniFi Flex Mini (USW-Flex-Mini)",
+      manufacturerId: "ubiquiti",
+      productLineId: "ubiquiti-unifi-switching",
+      depthMm: 70,
+      weightKg: 0.15,
+      wattage: 2.5,
+      widthMm: 107,
+      heightMm: 21,
+      sourceUrl: "https://techspecs.ui.com/unifi/switching/usw-flex-mini",
+    },
+    {
+      // Ubiquiti: 117.1 x 90 x 21.2mm, 206g, 5W max on its AC/DC adapter.
+      id: "ubiquiti-usw-flex-2-5g-5",
+      name: "Ubiquiti UniFi Flex Mini 2.5G (USW-Flex-2.5G-5)",
+      manufacturerId: "ubiquiti",
+      productLineId: "ubiquiti-unifi-switching",
+      depthMm: 90,
+      weightKg: 0.206,
+      wattage: 5,
+      widthMm: 117.1,
+      heightMm: 21.2,
+      sourceUrl: "https://techspecs.ui.com/unifi/switching/usw-flex-2-5g-5",
+    },
+    {
+      // Ubiquiti: 203 x 76 x 33mm, 320g (switch alone), 8W max on its
+      // adapter excluding PoE output. Exactly the widest a faceplate takes.
+      id: "ubiquiti-usw-ultra",
+      name: "Ubiquiti UniFi Switch Ultra (USW-Ultra)",
+      manufacturerId: "ubiquiti",
+      productLineId: "ubiquiti-unifi-switching",
+      depthMm: 76,
+      weightKg: 0.32,
+      wattage: 8,
+      widthMm: 203,
+      heightMm: 33,
+      sourceUrl: "https://techspecs.ui.com/unifi/switching/usw-ultra",
+    },
+    {
+      // Ubiquiti: 141.8 x 127.6 x 30mm, 520g, 6.2W max.
+      id: "ubiquiti-ucg-ultra",
+      name: "Ubiquiti UniFi Cloud Gateway Ultra (UCG-Ultra)",
+      manufacturerId: "ubiquiti",
+      productLineId: "ubiquiti-unifi-gateways",
+      depthMm: 127.6,
+      weightKg: 0.52,
+      wattage: 6.2,
+      widthMm: 141.8,
+      heightMm: 30,
+      sourceUrl: "https://techspecs.ui.com/unifi/cloud-gateways/ucg-ultra",
+    },
+    {
+      // Ubiquiti: 141.8 x 127.6 x 30mm, 519g, 16.1W max.
+      id: "ubiquiti-ucg-max",
+      name: "Ubiquiti UniFi Cloud Gateway Max (UCG-Max)",
+      manufacturerId: "ubiquiti",
+      productLineId: "ubiquiti-unifi-gateways",
+      depthMm: 127.6,
+      weightKg: 0.519,
+      wattage: 16.1,
+      widthMm: 141.8,
+      heightMm: 30,
+      sourceUrl: "https://techspecs.ui.com/unifi/cloud-gateways/ucg-max",
+    },
+    {
+      // Ubiquiti: 98 x 98 x 30mm, 320g, 3.83W max.
+      id: "ubiquiti-uxg-lite",
+      name: "Ubiquiti UniFi Gateway Lite (UXG-Lite)",
+      manufacturerId: "ubiquiti",
+      productLineId: "ubiquiti-unifi-gateways",
+      depthMm: 98,
+      weightKg: 0.32,
+      wattage: 3.83,
+      widthMm: 98,
+      heightMm: 30,
+      sourceUrl: "https://techspecs.ui.com/unifi/advanced-hosting/uxg-lite",
+    },
+    {
+      // Ubiquiti: 110 x 75 x 22mm, 175g, 5W max.
+      id: "ubiquiti-er-x",
+      name: "Ubiquiti EdgeRouter X (ER-X)",
+      manufacturerId: "ubiquiti",
+      productLineId: "ubiquiti-edgemax",
+      depthMm: 75,
+      weightKg: 0.175,
+      wattage: 5,
+      widthMm: 110,
+      heightMm: 22,
+      sourceUrl: "https://techspecs.ui.com/uisp/wired/er-x",
+    },
+    // ── MikroTik (doesn't publish weights) ──
+    {
+      // MikroTik: 141 x 115 x 28mm, 10W max without attachments.
+      id: "mikrotik-crs305-1g-4s-in",
+      name: "MikroTik CRS305-1G-4S+IN",
+      manufacturerId: "mikrotik",
+      productLineId: "mikrotik-crs",
+      depthMm: 115,
+      weightKg: null,
+      wattage: 10,
+      widthMm: 141,
+      heightMm: 28,
+      sourceUrl: "https://mikrotik.com/product/crs305_1g_4s_in",
+    },
+    {
+      // MikroTik: 113 x 139 x 28mm, 5W max. Sold as the RB260GS.
+      id: "mikrotik-css106-5g-1s",
+      name: "MikroTik CSS106-5G-1S (RB260GS)",
+      manufacturerId: "mikrotik",
+      productLineId: "mikrotik-css",
+      depthMm: 139,
+      weightKg: null,
+      wattage: 5,
+      widthMm: 113,
+      heightMm: 28,
+      sourceUrl: "https://mikrotik.com/product/RB260GS",
+    },
+    {
+      // MikroTik: 113 x 89 x 28mm, 6W max without attachments.
+      id: "mikrotik-hex-s",
+      name: "MikroTik hEX S (RB760iGS)",
+      manufacturerId: "mikrotik",
+      productLineId: "mikrotik-routerboard",
+      depthMm: 89,
+      weightKg: null,
+      wattage: 6,
+      widthMm: 113,
+      heightMm: 28,
+      sourceUrl: "https://mikrotik.com/product/hex_s",
+    },
+    // ── More TP-Link and NETGEAR switches ──
+    {
+      // TP-Link: 158 x 101 x 25mm, 5.15W max with nothing powered over PoE.
+      id: "tp-link-tl-sg108pe",
+      name: "TP-Link TL-SG108PE 8-Port Gigabit Easy Smart Switch with 4-Port PoE+",
+      manufacturerId: "tp-link",
+      productLineId: "tp-link-easy-smart",
+      depthMm: 101,
+      weightKg: null,
+      wattage: 5.15,
+      widthMm: 158,
+      heightMm: 25,
+      sourceUrl: "https://www.tp-link.com/sa/products/details/tl-sg108pe.html",
+    },
+    {
+      // NETGEAR: 158 x 101 x 29mm, 0.54kg, 7.0W max without PoE.
+      id: "netgear-gs108pe",
+      name: "NETGEAR GS108PE 8-Port Gigabit Plus Switch with 4-Port PoE",
+      manufacturerId: "netgear",
+      productLineId: "netgear-plus",
+      depthMm: 101,
+      weightKg: 0.54,
+      wattage: 7,
+      widthMm: 158,
+      heightMm: 29,
+      sourceUrl: "https://netgear.com/ae/business/wired/switches/plus/gs108pe",
+    },
+    {
+      // NETGEAR: 94 x 100 x 27mm, 0.252kg, 2.6W max.
+      id: "netgear-gs105ev2",
+      name: "NETGEAR GS105Ev2 5-Port Gigabit Easy Smart Switch",
+      manufacturerId: "netgear",
+      productLineId: "netgear-plus",
+      depthMm: 100,
+      weightKg: 0.252,
+      wattage: 2.6,
+      widthMm: 94,
+      heightMm: 27,
+      sourceUrl: "https://www.netgear.com/ie/business/wired/switches/plus/gs105ev2/",
+    },
+    // ── QNAP ──
+    {
+      // QNAP (H x W x D): 34 x 180 x 145mm, 0.722kg, 12W max. The original
+      // (now "legacy") model; the later QSW-2104-2T-R2 is a smaller case.
+      id: "qnap-qsw-2104-2t",
+      name: "QNAP QSW-2104-2T",
+      manufacturerId: "qnap",
+      productLineId: "qnap-qsw",
+      depthMm: 145,
+      weightKg: 0.722,
+      wattage: 12,
+      widthMm: 180,
+      heightMm: 34,
+      sourceUrl: "https://www.qnap.com/en-as/product/qsw-2104-2t/specs",
+    },
+    // ── Firewall appliances ──
+    {
+      // Protectli datasheet: 115 x 107.5 x 39mm, 0.50kg, 20W max.
+      id: "protectli-vault-fw4b",
+      name: "Protectli Vault FW4B",
+      manufacturerId: "protectli",
+      productLineId: "protectli-vault",
+      depthMm: 107.5,
+      weightKg: 0.5,
+      wattage: 20,
+      widthMm: 115,
+      heightMm: 39,
+      sourceUrl: "https://eu.protectli.com/wp-content/uploads/2025/02/FW4B-Datasheet-20250128.pdf",
+    },
+    {
+      // Firewalla: 13 x 11 x 3.4cm, 565g, about 10–15W (the top of the
+      // range is used).
+      id: "firewalla-gold-plus",
+      name: "Firewalla Gold Plus",
+      manufacturerId: "firewalla",
+      productLineId: "firewalla-gold",
+      depthMm: 110,
+      weightKg: 0.565,
+      wattage: 15,
+      widthMm: 130,
+      heightMm: 34,
+      sourceUrl: "https://firewalla.com/products/gold-plus-sfp",
+    },
+    // ── More 1-litre PCs ──
+    {
+      // PSREF: 179 x 183 x 34.5 / 37mm with rubber feet, 1.32kg.
+      id: "lenovo-thinkcentre-m920x",
+      name: "Lenovo ThinkCentre M920x Tiny",
+      manufacturerId: "lenovo",
+      productLineId: "lenovo-thinkcentre-tiny",
+      depthMm: 183,
+      weightKg: 1.32,
+      wattage: 35,
+      widthMm: 179,
+      heightMm: 37,
+      sourceUrl: "https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M920x_Tiny/ThinkCentre_M920x_Tiny_Spec.PDF",
+    },
+    {
+      // PSREF: 179 x 183 x 34.5 / 37mm with rubber feet, 1.25kg.
+      id: "lenovo-thinkcentre-m75q-gen2",
+      name: "Lenovo ThinkCentre M75q Gen 2 Tiny",
+      manufacturerId: "lenovo",
+      productLineId: "lenovo-thinkcentre-tiny",
+      depthMm: 183,
+      weightKg: 1.25,
+      wattage: 35,
+      widthMm: 179,
+      heightMm: 37,
+      sourceUrl: "https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M75q_Gen_2/ThinkCentre_M75q_Gen_2_Spec.pdf",
+    },
+    {
+      // PSREF: 179 x 183 x 34.5 / 37mm with rubber feet, 1.25kg.
+      id: "lenovo-thinkcentre-m90q",
+      name: "Lenovo ThinkCentre M90q Tiny",
+      manufacturerId: "lenovo",
+      productLineId: "lenovo-thinkcentre-tiny",
+      depthMm: 183,
+      weightKg: 1.25,
+      wattage: 35,
+      widthMm: 179,
+      heightMm: 37,
+      sourceUrl: "https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M90q/ThinkCentre_M90q_Spec.PDF",
+    },
+    {
+      // Dell datasheet (reseller copy), standing H x W x D:
+      // 18.2 x 3.6 x 17.8cm, minimum 1.18kg.
+      id: "dell-optiplex-3050-micro",
+      name: "Dell OptiPlex 3050 Micro",
+      manufacturerId: "dell",
+      productLineId: "dell-optiplex-micro",
+      depthMm: 178,
+      weightKg: 1.18,
+      wattage: 35,
+      widthMm: 182,
+      heightMm: 36,
+      sourceUrl: "https://cdn.shopify.com/s/files/1/0103/2368/9529/files/Dell_Optiplex-3050_Datasheet.pdf",
+    },
+    {
+      // Dell: width 36, depth 183, height 178.5mm standing; starting weight
+      // 1.30kg. Lying flat: 178.5mm wide, 36mm tall, 183mm deep.
+      id: "dell-optiplex-7090-micro",
+      name: "Dell OptiPlex 7090 Micro",
+      manufacturerId: "dell",
+      productLineId: "dell-optiplex-micro",
+      depthMm: 183,
+      weightKg: 1.3,
+      wattage: 35,
+      widthMm: 178.5,
+      heightMm: 36,
+      sourceUrl: "https://www.dell.com/en-ca/shop/cty/pdp/spd/optiplex-7090-micro",
+    },
+    {
+      // HP product sheet (reseller copy): 6.96 x 6.88 x 1.33in, 0.96kg.
+      // Every HP Desktop Mini here is the same 17.7 x 17.5 x 3.4cm case.
+      id: "hp-elitedesk-800-g5-mini",
+      name: "HP EliteDesk 800 G5 Desktop Mini",
+      manufacturerId: "hp",
+      productLineId: "hp-elitedesk-mini",
+      depthMm: 175,
+      weightKg: 0.96,
+      wattage: 35,
+      widthMm: 177,
+      heightMm: 34,
+      sourceUrl: "https://inquirecontent2.ingrammicro.com/Manufacturer-Brochure/1065620379.pdf",
+    },
+    {
+      // HP product sheet (reseller copy): 17.7 x 17.5 x 3.4cm, 1.42kg.
+      id: "hp-elitedesk-800-g6-mini",
+      name: "HP EliteDesk 800 G6 Desktop Mini",
+      manufacturerId: "hp",
+      productLineId: "hp-elitedesk-mini",
+      depthMm: 175,
+      weightKg: 1.42,
+      wattage: 35,
+      widthMm: 177,
+      heightMm: 34,
+      sourceUrl: "https://content.etilize.com/Manufacturer-Brochure/1066687512.pdf",
+    },
+    {
+      // HP eDatasheet (reseller copy): 17.7 x 17.5 x 3.4cm, 1.25kg.
+      id: "hp-prodesk-400-g6-mini",
+      name: "HP ProDesk 400 G6 Desktop Mini",
+      manufacturerId: "hp",
+      productLineId: "hp-prodesk-mini",
+      depthMm: 175,
+      weightKg: 1.25,
+      wattage: 35,
+      widthMm: 177,
+      heightMm: 34,
+      sourceUrl: "https://inquirecontent1.ingrammicro.com/Manufacturer-Brochure/1064800091.pdf",
+    },
+    {
+      // ASUS: slim chassis 117 x 112 x 37mm (W x D x H), 500g with a Core
+      // Ultra. Wattage: its Core Ultra 5 125H runs at a 40W cTDP. The
+      // tall chassis (54mm) is too tall for a 1U tray.
+      id: "asus-nuc-14-pro-slim",
+      name: "ASUS NUC 14 Pro (slim chassis)",
+      manufacturerId: "asus",
+      productLineId: "asus-nuc",
+      depthMm: 112,
+      weightKg: 0.5,
+      wattage: 40,
+      widthMm: 117,
+      heightMm: 37,
+      sourceUrl: "https://asus.com/displays-desktops/nucs/nuc-mini-pcs/asus-nuc-14-pro/techspec",
+    },
   ];
 
   for (const device of realDevices) {
     assertFitsTheFace(device.id, device.widthMm);
+    assertFitsATray(device.id, device.depthMm, device.heightMm);
     upsertDevice.run({ ...device, uHeight: 1, source: "curated", status: "approved", isKitItem: 0 });
   }
 

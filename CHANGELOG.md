@@ -1,5 +1,56 @@
 # Changelog
 
+## 2026-12-15 — Catalog: Commonly Racked 10-inch Gear
+
+### Summary
+Twenty-six more devices from a list of the gear most often racked in
+10-inch builds, bringing the catalog to 44 placeable devices from eleven
+manufacturers. Only gear that fits a 1U tray and has a manufacturer spec
+sheet behind every number went in. Single-board computers, NAS units,
+UPSes, PDUs, patch panels and KVMs were left for later. The seed now
+refuses a device too deep or too tall for a tray, as it already did for
+one too wide.
+
+### Added
+- Manufacturers: Ubiquiti, MikroTik, QNAP, Protectli, Firewalla, ASUS,
+  each with product lines.
+- Devices:
+  - Ubiquiti: USW-Lite-8-PoE, Flex Mini, Flex Mini 2.5G, Switch Ultra
+    (203mm, exactly the face limit), UCG-Ultra, UCG-Max, UXG-Lite, ER-X.
+  - MikroTik: CRS305-1G-4S+IN, CSS106-5G-1S (RB260GS), hEX S.
+  - TP-Link TL-SG108PE; NETGEAR GS108PE, GS105Ev2; QNAP QSW-2104-2T.
+  - Protectli Vault FW4B; Firewalla Gold Plus.
+  - Lenovo M920x, M75q Gen 2, M90q; Dell OptiPlex 3050 and 7090 Micro;
+    HP EliteDesk 800 G5 and G6, ProDesk 400 G6 Desktop Mini; ASUS NUC 14
+    Pro (slim chassis).
+- `MAX_DEVICE_DEPTH_MM` (192, the deepest tray's floor) and
+  `MAX_DEVICE_HEIGHT_MM` (41.7, a 1U tray's room above its floor), with
+  `assertFitsATray` run on every seeded device.
+- Tests: every placeable device within the depth and height limits,
+  refusals for too-deep and too-tall gear, the Switch Ultra at exactly
+  the width limit, null weights for MikroTik.
+
+### Changed
+- leftfootLabs' manufacturer website is set to https://leftfootlabs.com.
+- Network gear's wattage is its maximum without PoE output, matching the
+  TL-SG1005P. The ASUS NUC uses its 40W processor cTDP.
+
+### Investigated
+- Left out as too large for a 1U tray: Ubiquiti USW-Lite-16-PoE (43.7mm
+  tall) and Enterprise 8 PoE (44mm tall, 248mm deep); MikroTik CSS610 and
+  CRS310 (44mm tall); Protectli VP2420 (50mm tall); ASUS NUC 14 Pro tall
+  chassis (54mm). Too wide: MikroTik RB5009 (220mm), NETGEAR MS108UP
+  (210mm), Zyxel MG-108 (240mm), GL.iNet Flint 2 (233mm), Ubiquiti ER-4,
+  TP-Link SG2210P, MikroTik CRS309/CSS318.
+- Left out for want of a manufacturer spec sheet: Beelink EQ12, EQ13 and
+  SER5 MAX and the GMKtec NucBox G3 (reseller and review figures only,
+  and they disagree; the SER5 MAX and G3 are also 42–44mm tall),
+  generic N100 firewall boxes, and the Dell OptiPlex 5070 Micro (Dell's
+  pages give no dimensions).
+- Not attempted, needing a decision first: single-board computers and
+  hubs (no published heights), NAS units, UPSes and PDUs, patch panels,
+  KVMs, and the Arris modem.
+
 ## 2026-12-14 (evening) — Device Catalog Hierarchy and Starter Catalog
 
 ### Summary

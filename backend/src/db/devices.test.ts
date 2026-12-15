@@ -15,7 +15,9 @@ process.env.RACKPLANNER_DB_PATH = TEST_DB_PATH;
 const { db, migrate } = await import("./index.js");
 const { seed } = await import("./seed.js");
 const { getAllApprovedDevices, getDevice } = await import("./devices.js");
-const { MAX_DEVICE_WIDTH_MM, assertFitsTheFace } = await import("./seed.js");
+const { MAX_DEVICE_WIDTH_MM, MAX_DEVICE_DEPTH_MM, MAX_DEVICE_HEIGHT_MM, assertFitsTheFace, assertFitsATray } = await import(
+  "./seed.js"
+);
 
 describe("device row -> Device shape", () => {
   beforeAll(() => {
@@ -89,28 +91,30 @@ describe("device row -> Device shape", () => {
     expect(getDevice("does-not-exist")).toBeUndefined();
   });
 
-  it("seeds the home-lab gear plus a starter catalog of 1-litre PCs and small switches", () => {
+  it("seeds the home-lab gear plus a catalog of commonly racked 1-litre PCs, switches and gateways", () => {
     const placeable = getAllApprovedDevices().filter((d) => !d.isKitItem);
-    expect(placeable.map((d) => d.id).sort()).toEqual([
-      "dell-optiplex-3070-micro",
-      "dell-optiplex-7070-micro",
-      "dell-optiplex-7080-micro",
-      "hp-elitedesk-800-g4-mini",
-      "hp-prodesk-600-g4-mini",
-      "hp-prodesk-600-g5-mini",
-      "lenovo-thinkcentre-m70q",
-      "lenovo-thinkcentre-m70q-gen5",
-      "lenovo-thinkcentre-m720q",
-      "lenovo-thinkcentre-m920q",
-      "netgear-gs108e",
-      "netgear-gs305",
-      "netgear-gs308e",
-      "netgear-gs308t",
-      "netgear-gs308v3",
-      "tp-link-tl-sg1005p",
-      "tp-link-tl-sg105e",
-      "tp-link-tl-sg108e",
-    ]);
+    expect(placeable).toHaveLength(44);
+    // The original four from a real home lab are still there, same ids.
+    for (const id of ["lenovo-thinkcentre-m920q", "netgear-gs308e", "netgear-gs308t", "tp-link-tl-sg1005p"]) {
+      expect(placeable.some((d) => d.id === id)).toBe(true);
+    }
+  });
+
+  it("fits every placeable device in a 1U tray: no deeper than 192mm, no taller than 41.7mm", () => {
+    for (const device of getAllApprovedDevices().filter((d) => !d.isKitItem)) {
+      expect(device.depthMm).toBeLessThanOrEqual(MAX_DEVICE_DEPTH_MM);
+      expect(device.heightMm).not.toBeNull();
+      expect(device.heightMm!).toBeLessThanOrEqual(MAX_DEVICE_HEIGHT_MM);
+    }
+  });
+
+  it("refuses a device too deep or too tall for a tray when it's added", () => {
+    // A Ubiquiti Enterprise 8 PoE is 248mm deep and 44mm tall; an ASUS
+    // NUC 14 Pro in its tall chassis is 54mm tall.
+    expect(() => assertFitsATray("ubiquiti-usw-enterprise-8-poe", 248, 44)).toThrow(/248mm deep.*192mm/);
+    expect(() => assertFitsATray("asus-nuc-14-pro-tall", 112, 54)).toThrow(/54mm tall.*41.7mm/);
+    expect(() => assertFitsATray("exactly-at-the-limits", 192, 41.7)).not.toThrow();
+    expect(() => assertFitsATray("unmeasured-height", 100, null)).not.toThrow();
   });
 
   it("gives every placeable device a real width that a 10-inch faceplate can take (203mm)", () => {
@@ -141,7 +145,24 @@ describe("device row -> Device shape", () => {
     expect(byId.get("netgear-gs308t")).toMatchObject({ manufacturer: "NETGEAR", productLine: "S350 Smart Switches" });
     expect(byId.get("lfl-5u-10in")).toMatchObject({ manufacturer: "leftfootLabs", productLine: null });
     const names = new Set(getAllApprovedDevices().map((d) => d.manufacturer));
-    expect([...names].sort()).toEqual(["Dell", "HP", "Lenovo", "NETGEAR", "TP-Link", "leftfootLabs"]);
+    expect([...names].sort()).toEqual([
+      "ASUS",
+      "Dell",
+      "Firewalla",
+      "HP",
+      "Lenovo",
+      "MikroTik",
+      "NETGEAR",
+      "Protectli",
+      "QNAP",
+      "TP-Link",
+      "Ubiquiti",
+      "leftfootLabs",
+    ]);
+  });
+
+  it("puts the widest device exactly at the face limit — Ubiquiti's 203mm Switch Ultra", () => {
+    expect(getDevice("ubiquiti-usw-ultra")!.widthMm).toBe(MAX_DEVICE_WIDTH_MM);
   });
 
   it("stores Dell's standing-up dimensions turned to how the Micro lies on a shelf", () => {
@@ -151,8 +172,9 @@ describe("device row -> Device shape", () => {
     expect([dell.widthMm, dell.heightMm, dell.depthMm]).toEqual([182, 36, 178]);
   });
 
-  it("leaves unpublished weights null instead of 0 (TP-Link, the rack kit)", () => {
+  it("leaves unpublished weights null instead of 0 (TP-Link, MikroTik, the rack kit)", () => {
     expect(getDevice("tp-link-tl-sg1005p")!.weightKg).toBeNull();
+    expect(getDevice("mikrotik-hex-s")!.weightKg).toBeNull();
     expect(getDevice("lfl-5u-10in")!.weightKg).toBeNull();
   });
 

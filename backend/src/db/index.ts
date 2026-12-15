@@ -57,7 +57,8 @@ export function migrate(): void {
       max_depth_mm      REAL NOT NULL,
       max_weight_kg     REAL,          -- nullable: unmeasured for several real seed rows, flagged not guessed
       usable_width_mm   REAL,          -- nullable: unmeasured for every real seeded shelf so far
-      is_standard       INTEGER NOT NULL DEFAULT 0,  -- real flag, not a shelf id hardcoded in the frontend — which shelf the Build page offers, since every real shelf converges on ~254mm anyway and choosing among named products doesn't change what gets generated
+      is_standard       INTEGER NOT NULL DEFAULT 0,  -- real flag, not a shelf id hardcoded in the frontend — the shelves the Build page offers until someone picks their own in the Catalog
+      is_retired        INTEGER NOT NULL DEFAULT 0,  -- hidden from the Catalog and Build page, but kept so layouts that use it still load
       source            TEXT NOT NULL DEFAULT 'curated' CHECK (source IN ('curated', 'community')),
       status            TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('approved', 'pending'))
     );
@@ -163,6 +164,9 @@ export function migrate(): void {
   }
   if (!shelvesColumns.some((c) => c.name === "is_standard")) {
     db.exec(`ALTER TABLE shelves ADD COLUMN is_standard INTEGER NOT NULL DEFAULT 0`);
+  }
+  if (!shelvesColumns.some((c) => c.name === "is_retired")) {
+    db.exec(`ALTER TABLE shelves ADD COLUMN is_retired INTEGER NOT NULL DEFAULT 0`);
   }
 
   // rack_profiles is a single real row, not a fresh-per-database concept

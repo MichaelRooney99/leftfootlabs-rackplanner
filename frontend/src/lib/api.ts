@@ -46,7 +46,8 @@ export interface Shelf {
   maxDepthMm: number;
   maxWeightKg: number | null;
   usableWidthMm: number | null;
-  isStandard: boolean;
+  isStandard: boolean; // the leftfootLabs trays: offered on the Build page until shelves are picked in the Catalog
+  isRetired: boolean; // still returned so layouts that use it load, but not offered anywhere
   source: "curated" | "community";
   status: "approved" | "pending";
 }

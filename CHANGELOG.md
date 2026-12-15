@@ -1,5 +1,53 @@
 # Changelog
 
+## 2026-12-14 (later) — Tray Depths, Shelf Picking, Delete Key
+
+### Summary
+The leftfootLabs tray now comes in four depths — 125, 150, 175 and
+200mm — as four catalog shelves, each with its own STL. Only front to
+back changes, so every faceplate fits every depth, and the existing
+device-depth check flags anything too deep for its tray. Shelves get the
+same "pick what you use" checkboxes in the Catalog as devices. The nine
+reference shelves are retired: hidden from the Catalog and Build page,
+but kept so saved and shared layouts that use them still load. Delete
+now removes a placed item, and clicking × on a picked-up item no longer
+leaves the planner holding something that's gone.
+
+### Added
+- Tray shelves `leftfootlabs-tray-10in-1u-{125,150,175}mm` (max depth =
+  floor behind the slots: 117 / 142 / 167), all `is_standard`.
+- `shelves.is_retired` (PRAGMA guard); `Shelf.isRetired` on the API. GET
+  /api/shelves still returns retired shelves, flagged.
+- `TRAY_DEPTHS`, `trayShelfId`, `trayDownloadPath`, `trayDepthOf` in
+  `trayFit.ts`; tray geometry functions take the depth.
+- `public/downloads/leftfootlabs-tray-10in-1u-{125,150,175}mm.stl`.
+- Shelf selection in the Catalog (`useShelfSelection`, key
+  `rackplanner.buildShelves`). Never picked → the standard shelves are
+  offered; picked → exactly those; retired → never offered.
+- Delete/Backspace on a focused placed item removes it, and on a
+  picked-up placed item removes it; on a part picked up from the list it
+  just puts it back. Ignored while typing in a text field. Focus moves to
+  the next item on that shelf. Announced in the live region.
+- Tests: every tray depth checked for size, watertight, genus, slots,
+  floor, footprint, wall slope and ears; the assembly fit test runs
+  against all four; shelf selection; depths, retirement and standard
+  flags in the seed.
+
+### Changed
+- The footprint mark scales with the tray: depth − 50mm long
+  (75 / 100 / 125 / 150).
+- Build page shelf picker lists the picked trays, each with its own
+  download link and the depth of devices it takes; the faceplate panel
+  links the tray of the shelf it was generated for.
+- Removing an item first puts down anything held, without placing it.
+- The holding banner says "Moving" for a placed item and mentions Delete.
+- The 200mm tray STL's header names its depth (geometry unchanged).
+
+### Fixed
+- Clicking × on an item while it was picked up removed it but left the
+  planner holding it, so the next click tried to place an item that no
+  longer existed.
+
 ## 2026-12-14 — Keystone Cage Faceplates (16) and the Gap Table
 
 ### Summary

@@ -13,6 +13,7 @@ function makeShelf(id: string, uHeight: number): Shelf {
     maxWeightKg: null,
     usableWidthMm: null,
     isStandard: false,
+    isRetired: false,
     source: "curated",
     status: "approved",
   };

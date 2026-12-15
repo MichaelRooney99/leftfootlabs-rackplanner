@@ -3,9 +3,9 @@ import type { Manifold as ManifoldT } from "manifold-3d";
 import {
   EAR_HOLE_CENTER_X,
   EAR_HOLE_Z,
-  FOOT_CENTER,
-  FOOT_LENGTH,
   WALL_BACK_HEIGHT,
+  footCenter,
+  footLength,
   floorHoles,
   generateTray,
   honeycombCenters,
@@ -28,38 +28,47 @@ import {
   SLOT_WIDTH,
   TAB_REACH,
   TAB_THICKNESS,
+  TRAY_DEPTHS,
   TRAY_HEIGHT,
+  type TrayDepth,
 } from "../src/lib/trayFit";
 
 // The tray is checked by probing the real solid, not by trusting the
 // constants: intersect it with a tiny cube at a point and see whether
 // anything is there. Empty where a hole should be, solid where material
-// should be.
-let tray: ManifoldT;
-let solidAt: (x: number, y: number, z: number) => boolean;
-// Fraction of a 0.1mm probe square that falls inside a planned floor hole.
-let holeFraction: (x: number, y: number) => number;
-let holePieces: number;
+// should be. Every check runs on all four depths.
+const trays = new Map<TrayDepth, ManifoldT>();
 
 beforeAll(async () => {
-  tray = await generateTray();
-  const wasm = await loadManifold();
-  solidAt = (x, y, z) => tray.intersect(wasm.Manifold.cube([0.1, 0.1, 0.1], true).translate([x, y, z])).volume() > 0;
-  const holes = await floorHoles();
-  holePieces = holes.decompose().length;
-  holeFraction = (x, y) => holes.intersect(wasm.CrossSection.square([0.1, 0.1], true).translate([x, y])).area() / 0.01;
+  for (const depth of TRAY_DEPTHS) trays.set(depth, await generateTray(depth));
 });
 
-describe("tray geometry", () => {
-  it("is the planned size: 254 wide, 200 deep, a hair under 1U tall", () => {
+describe.each(TRAY_DEPTHS)("tray geometry, %imm deep", (depth) => {
+  let tray: ManifoldT;
+  let solidAt: (x: number, y: number, z: number) => boolean;
+  // Fraction of a 0.1mm probe square that falls inside a planned floor hole.
+  let holeFraction: (x: number, y: number) => number;
+  let holePieces: number;
+  const centers = honeycombCenters(depth);
+
+  beforeAll(async () => {
+    tray = trays.get(depth)!;
+    const wasm = await loadManifold();
+    solidAt = (x, y, z) => tray.intersect(wasm.Manifold.cube([0.1, 0.1, 0.1], true).translate([x, y, z])).volume() > 0;
+    const holes = await floorHoles(depth);
+    holePieces = holes.decompose().length;
+    holeFraction = (x, y) => holes.intersect(wasm.CrossSection.square([0.1, 0.1], true).translate([x, y])).area() / 0.01;
+  });
+
+  it(`is the planned size: 254 wide, ${depth} deep, a hair under 1U tall`, () => {
     const { min, max } = tray.boundingBox();
     expect(max[0] - min[0]).toBeCloseTo(254, 6);
-    expect(max[1] - min[1]).toBeCloseTo(200, 6);
+    expect(max[1] - min[1]).toBeCloseTo(depth, 6);
     expect(max[2] - min[2]).toBeCloseTo(44.2, 6);
   });
 
   it("is watertight: every edge in the exported STL is shared by exactly two triangles", () => {
-    const stl = toBinarySTL(tray);
+    const stl = toBinarySTL(tray, depth);
     const view = new DataView(stl.buffer);
     const count = view.getUint32(80, true);
     const key = (o: number) => [0, 4, 8].map((d) => view.getFloat32(o + d, true)).join(",");
@@ -78,7 +87,8 @@ describe("tray geometry", () => {
   it("has exactly one through-hole per floor hole, ear slot and wall vent (its genus)", () => {
     // Genus counts through-holes in the finished solid. If a floor hole,
     // ear slot or vent failed to cut — or two merged — this would be off.
-    expect(tray.genus()).toBe(holePieces + 6 + 2 * ventPositions().length);
+    expect(ventPositions(depth).length).toBeGreaterThan(0);
+    expect(tray.genus()).toBe(holePieces + 6 + 2 * ventPositions(depth).length);
   });
 
   it("has an open slot each side where the faceplate tab sits, with a flange in front and a lip behind", () => {
@@ -102,32 +112,38 @@ describe("tray geometry", () => {
     // part solid at probe scale — those are skipped as ambiguous, not
     // counted either way.
     let checked = 0;
-    for (const [x, y] of honeycombCenters()) {
+    for (const [x, y] of centers) {
       const f = holeFraction(x, y);
       if (f > 0.999) expect(solidAt(x, y, 1.25)).toBe(false);
       else if (f < 0.001) expect(solidAt(x, y, 1.25)).toBe(true);
       else continue;
       checked++;
     }
-    expect(checked / honeycombCenters().length).toBeGreaterThan(0.95);
+    expect(checked / centers.length).toBeGreaterThan(0.95);
     // Most cells survive; the outline only takes the ones it crosses.
-    const open = honeycombCenters().filter(([x, y]) => holeFraction(x, y) > 0.999).length;
-    expect(open / honeycombCenters().length).toBeGreaterThan(0.8);
+    const open = centers.filter(([x, y]) => holeFraction(x, y) > 0.999).length;
+    expect(open / centers.length).toBeGreaterThan(0.75);
   });
 
-  it("draws the footprint as a solid outline through the honeycomb", () => {
+  it("draws the footprint as a solid outline through the honeycomb, inside the honeycomb area", () => {
     // The flattened footprint's own outline points sit in the middle of
     // the band — every one of them must be solid floor.
-    for (const poly of footprintPolygons(FOOT_LENGTH, ...FOOT_CENTER))
-      for (const [x, y] of poly) expect(solidAt(x, y, 1.25)).toBe(true);
+    const polys = footprintPolygons(footLength(depth), ...footCenter(depth));
+    for (const poly of polys) for (const [x, y] of poly) expect(solidAt(x, y, 1.25)).toBe(true);
+    // ...and the whole mark sits on the floor, clear of the slot lip and the back edge.
+    const ys = polys.flat().map(([, y]) => y);
+    expect(Math.min(...ys)).toBeGreaterThan(SLOT_FRONT_Y + SLOT_WIDTH + 2.8 + 4);
+    expect(Math.max(...ys)).toBeLessThan(depth - 4);
   });
 
   it("slopes the side walls from full height behind the slots down to the back", () => {
+    const back = depth - 0.5;
+    const mid = depth / 2;
     for (const side of [-1, 1]) {
       expect(solidAt(side * 109, 10, 44)).toBe(true); // full height at the front
-      expect(solidAt(side * 109, 199.5, WALL_BACK_HEIGHT - 0.5)).toBe(true); // short at the back...
-      expect(solidAt(side * 109, 199.5, WALL_BACK_HEIGHT + 0.5)).toBe(false); // ...and no taller
-      expect(solidAt(side * 109, 100, wallHeightAt(100) + 0.5)).toBe(false); // on the slope in between
+      expect(solidAt(side * 109, back, WALL_BACK_HEIGHT - 0.5)).toBe(true); // short at the back...
+      expect(solidAt(side * 109, back, WALL_BACK_HEIGHT + 0.5)).toBe(false); // ...and no taller
+      expect(solidAt(side * 109, mid, wallHeightAt(mid, depth) + 0.5)).toBe(false); // on the slope in between
     }
   });
 
@@ -179,6 +195,7 @@ describe("faceplate + tray, assembled", () => {
       maxWeightKg: null,
       usableWidthMm: FACE_WIDTH,
       isStandard: true,
+      isRetired: false,
       source: "curated",
       status: "approved",
     };
@@ -226,17 +243,18 @@ describe("faceplate + tray, assembled", () => {
       .translate([0, 0, FACEPLATE_HEIGHT + SLOT_BOTTOM_Z]); // bottom edge onto the floor
   });
 
-  it("seats in the tray with no overlapping material, flush with the front and the top", () => {
+  // The same plate in every depth: the front of all four trays is identical.
+  it.each(TRAY_DEPTHS)("seats in the %imm tray with no overlapping material, flush with the front and the top", (depth) => {
     const { min, max } = plate.boundingBox();
     expect(min[1]).toBeCloseTo(0, 3); // front faces flush (STL stores 32-bit floats)
     expect(max[2]).toBeCloseTo(TRAY_HEIGHT, 3); // tops flush
-    expect(tray.intersect(plate).volume()).toBeLessThan(1e-6);
+    expect(trays.get(depth)!.intersect(plate).volume()).toBeLessThan(1e-6);
   });
 
-  it("is held by the slots: shifted 0.6mm any way it would collide", () => {
+  it.each(TRAY_DEPTHS)("is held by the %imm tray's slots: shifted 0.6mm any way it would collide", (depth) => {
     // Fits, but not loosely — every direction it could slip is blocked
     // within a fraction of a millimetre.
     for (const shift of [[-0.6, 0, 0], [0.6, 0, 0], [0, -0.6, 0], [0, 0.6, 0]] as [number, number, number][])
-      expect(tray.intersect(plate.translate(shift)).volume()).toBeGreaterThan(0);
+      expect(trays.get(depth)!.intersect(plate.translate(shift)).volume()).toBeGreaterThan(0);
   });
 });

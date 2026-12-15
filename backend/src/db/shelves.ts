@@ -15,6 +15,7 @@ function rowToShelf(row: any): Shelf {
     maxWeightKg: row.max_weight_kg,
     usableWidthMm: row.usable_width_mm,
     isStandard: !!row.is_standard,
+    isRetired: !!row.is_retired,
     source: row.source,
     status: row.status,
   };
@@ -27,7 +28,10 @@ export function getShelf(shelfId: string): Shelf | undefined {
 }
 
 // v0.5: only approved/curated shelves are ever returned — same
-// source/status-exists-but-unused-until-v2 pattern as devices.
+// source/status-exists-but-unused-until-v2 pattern as devices. Retired
+// shelves are included (flagged isRetired): a saved or shared layout that
+// uses one still needs its dimensions. The pages leave them out of what
+// they offer.
 export function getAllApprovedShelves(): Shelf[] {
   const rows = db
     .prepare(`SELECT * FROM shelves WHERE status = 'approved' ORDER BY name`)

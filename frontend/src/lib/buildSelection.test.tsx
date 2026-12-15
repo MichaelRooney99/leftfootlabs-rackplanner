@@ -1,5 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { BUILD_SELECTION_KEY, loadSelection, saveSelection, toggled } from "./buildSelection";
+import {
+  BUILD_SELECTION_KEY,
+  SHELF_SELECTION_KEY,
+  loadSavedSelection,
+  loadSelection,
+  offeredShelfIds,
+  saveSelection,
+  toggled,
+} from "./buildSelection";
+import type { Shelf } from "./api";
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = { ...initial };
@@ -51,5 +60,49 @@ describe("build selection", () => {
     expect(toggled(start, "b")).toEqual(new Set(["a", "b"]));
     expect(toggled(start, "a")).toEqual(new Set());
     expect(start).toEqual(new Set(["a"]));
+  });
+});
+
+describe("shelf selection", () => {
+  const shelf = (id: string, isStandard: boolean, isRetired = false): Shelf => ({
+    id,
+    name: id,
+    manufacturer: null,
+    widthMm: 254,
+    uHeight: 1,
+    maxDepthMm: 100,
+    maxWeightKg: null,
+    usableWidthMm: 208,
+    isStandard,
+    isRetired,
+    source: "curated",
+    status: "approved",
+  });
+  const shelves = [shelf("tray-125", true), shelf("tray-200", true), shelf("old-mount", false, true)];
+
+  it("tells 'never picked' (null) apart from 'picked nothing' (empty)", () => {
+    expect(loadSavedSelection(memoryStorage(), SHELF_SELECTION_KEY)).toBeNull();
+    expect(loadSavedSelection(memoryStorage({ [SHELF_SELECTION_KEY]: "[]" }), SHELF_SELECTION_KEY)).toEqual(new Set());
+    expect(loadSavedSelection(memoryStorage({ [SHELF_SELECTION_KEY]: "{oops" }), SHELF_SELECTION_KEY)).toBeNull();
+  });
+
+  it("keeps shelves and devices under separate keys", () => {
+    const storage = memoryStorage();
+    saveSelection(new Set(["tray-125"]), storage, SHELF_SELECTION_KEY);
+    expect(loadSelection(storage)).toEqual(new Set()); // devices untouched
+    expect(loadSelection(storage, SHELF_SELECTION_KEY)).toEqual(new Set(["tray-125"]));
+  });
+
+  it("offers the standard shelves until something is picked", () => {
+    expect(offeredShelfIds(null, shelves)).toEqual(new Set(["tray-125", "tray-200"]));
+  });
+
+  it("offers exactly what was picked once something is — including nothing", () => {
+    expect(offeredShelfIds(new Set(["tray-200"]), shelves)).toEqual(new Set(["tray-200"]));
+    expect(offeredShelfIds(new Set(), shelves)).toEqual(new Set());
+  });
+
+  it("never offers a retired shelf, even one picked before it was retired", () => {
+    expect(offeredShelfIds(new Set(["old-mount", "tray-125"]), shelves)).toEqual(new Set(["tray-125"]));
   });
 });

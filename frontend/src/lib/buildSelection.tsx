@@ -1,34 +1,52 @@
 import { useCallback, useState } from "react";
+import type { Shelf } from "./api";
 
-// The devices someone has picked in the Catalog as the hardware they
-// actually own. Only these show up in the Build page's Devices list, so
-// placing parts means choosing from your own gear rather than scrolling
-// the whole catalog — which matters once the catalog grows into a
-// manufacturer → product line → product tree.
+// The hardware someone has picked in the Catalog as what they actually
+// use: devices they own, and the shelves (tray depths) they print. Only
+// these show up on the Build page, so placing parts means choosing from
+// your own gear rather than scrolling the whole catalog — which matters
+// once the catalog grows into a manufacturer → product line → product
+// tree.
 //
 // Saved in this browser (localStorage) so the picks are still there next
 // visit. No account, nothing sent to the server.
 
 export const BUILD_SELECTION_KEY = "rackplanner.buildDevices";
+export const SHELF_SELECTION_KEY = "rackplanner.buildShelves";
 
 // Storage can be missing, full, or throw outright (private modes, blocked
 // cookies) — none of that should break the page, so every read falls
-// back to an empty selection and every write failure is ignored.
-export function loadSelection(storage: Pick<Storage, "getItem"> | undefined = safeStorage()): Set<string> {
+// back and every write failure is ignored.
+
+// What was saved under `key`, or null when nothing usable has been saved
+// yet — so a page can tell "never picked" (use the defaults) apart from
+// "picked nothing".
+export function loadSavedSelection(
+  storage: Pick<Storage, "getItem"> | undefined = safeStorage(),
+  key = BUILD_SELECTION_KEY
+): Set<string> | null {
   try {
-    const raw = storage?.getItem(BUILD_SELECTION_KEY);
-    if (!raw) return new Set();
+    const raw = storage?.getItem(key);
+    if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return new Set();
+    if (!Array.isArray(parsed)) return null;
     return new Set(parsed.filter((id): id is string => typeof id === "string"));
   } catch {
-    return new Set();
+    return null;
   }
 }
 
-export function saveSelection(ids: Set<string>, storage: Pick<Storage, "setItem"> | undefined = safeStorage()): void {
+export function loadSelection(storage: Pick<Storage, "getItem"> | undefined = safeStorage(), key = BUILD_SELECTION_KEY): Set<string> {
+  return loadSavedSelection(storage, key) ?? new Set();
+}
+
+export function saveSelection(
+  ids: Set<string>,
+  storage: Pick<Storage, "setItem"> | undefined = safeStorage(),
+  key = BUILD_SELECTION_KEY
+): void {
   try {
-    storage?.setItem(BUILD_SELECTION_KEY, JSON.stringify([...ids].sort()));
+    storage?.setItem(key, JSON.stringify([...ids].sort()));
   } catch {
     // Not saved this time; the selection still works for this visit.
   }
@@ -39,6 +57,14 @@ export function toggled(ids: Set<string>, id: string): Set<string> {
   if (next.has(id)) next.delete(id);
   else next.add(id);
   return next;
+}
+
+// The shelves offered on the Build page: whatever was picked, or — until
+// someone picks — the standard ones (the leftfootLabs trays). Retired
+// shelves are never offered, even if they were picked before retiring.
+export function offeredShelfIds(saved: Set<string> | null, shelves: Shelf[]): Set<string> {
+  const ids = saved ?? new Set(shelves.filter((s) => s.isStandard).map((s) => s.id));
+  return new Set(shelves.filter((s) => !s.isRetired && ids.has(s.id)).map((s) => s.id));
 }
 
 function safeStorage(): Storage | undefined {
@@ -61,4 +87,21 @@ export function useBuildSelection() {
   }, []);
 
   return { selected, toggle };
+}
+
+// Shelves keep "never picked" as null, so the defaults can follow the
+// catalog. The first toggle starts from what's currently offered (the
+// defaults), so unticking one tray leaves the other three ticked.
+export function useShelfSelection() {
+  const [saved, setSaved] = useState<Set<string> | null>(() => loadSavedSelection(undefined, SHELF_SELECTION_KEY));
+
+  const toggle = useCallback((id: string, offered: Set<string>) => {
+    setSaved((current) => {
+      const next = toggled(current ?? offered, id);
+      saveSelection(next, undefined, SHELF_SELECTION_KEY);
+      return next;
+    });
+  }, []);
+
+  return { saved, toggle };
 }

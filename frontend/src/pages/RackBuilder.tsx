@@ -19,7 +19,8 @@ import { validateLayoutClient } from "../lib/validate";
 import { movePlacedItem, removePlacedItem, type PlacedItemRef } from "../lib/shelfEdits";
 import { initialCursor, moveCursor, type CursorKey, type PlacementCursor } from "../lib/placementCursor";
 import { edgeMarginFor } from "../lib/faceGaps";
-import { TRAY_DOWNLOAD_PATH, TRAY_SHELF_ID } from "../lib/trayFit";
+import { trayDepthOf, trayDownloadPath } from "../lib/trayFit";
+import { offeredShelfIds } from "../lib/buildSelection";
 import { lazy, Suspense } from "react";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 
@@ -89,13 +90,17 @@ interface RackBuilderProps {
   // Devices picked in the Catalog. Only these are offered for placement;
   // anything already placed keeps rendering even if it's later unpicked.
   selectedDeviceIds: Set<string>;
+  // Shelves picked in the Catalog, or null if none yet (then the standard
+  // ones — the leftfootLabs trays — are offered). Same rule as devices:
+  // a placed shelf keeps rendering even if it's later unpicked or retired.
+  savedShelfIds: Set<string> | null;
   onOpenCatalog: () => void;
   // False while another page is in view. The page stays mounted (so the
   // build survives), but nothing it holds should keep reacting to keys.
   active: boolean;
 }
 
-export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBuilderProps) {
+export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, active }: RackBuilderProps) {
   const [shelves, setShelves] = useState<Shelf[] | null>(null);
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [keystones, setKeystones] = useState<Keystone[] | null>(null);
@@ -125,6 +130,10 @@ export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBu
   // there afterward — a keyboard user can place three keystones in a row
   // without tabbing back to the parts list each time.
   const pickedUpFromRef = useRef<HTMLElement | null>(null);
+  // After an item is deleted from the keyboard, the shelf (by U) whose
+  // remaining items should get focus — the deleted element is gone, and
+  // focus shouldn't fall back to the top of the page.
+  const [focusAfterDeleteU, setFocusAfterDeleteU] = useState<number | null>(null);
   const faceplatePanelRef = useRef<HTMLDivElement>(null);
 
   // Any change to the layout makes an already-generated faceplate stale —
@@ -155,6 +164,13 @@ export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBu
       })
       .catch((err) => setError(err.message));
   }, []);
+
+  // The shelves the picker offers: picked in the Catalog, never retired.
+  const offeredShelves = useMemo(() => {
+    if (!shelves) return [];
+    const ids = offeredShelfIds(savedShelfIds, shelves);
+    return shelves.filter((s) => ids.has(s.id));
+  }, [shelves, savedShelfIds]);
 
   const shelvesById = useMemo(() => {
     const map = new Map<string, Shelf>();
@@ -230,9 +246,43 @@ export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBu
 
   // One click removes one item — see lib/shelfEdits.ts for why this
   // matches on id + position and only removes the first match.
-  function removeItemFromShelf(startU: number, kind: "device" | "keystone", id: string, xPositionMm: number) {
+  //
+  // Removing anything first puts down whatever is held, without placing
+  // it. If the held item IS the one being removed, it no longer exists;
+  // otherwise its cursor is aiming at a shelf that just changed. Before
+  // this, clicking × on an item that was picked up removed it while the
+  // planner still thought it was holding it, and the next click tried to
+  // place a ghost.
+  function removeItemFromShelf(
+    startU: number,
+    kind: "device" | "keystone",
+    id: string,
+    xPositionMm: number,
+    fromKeyboard = false
+  ) {
+    if (held) {
+      setHeld(null);
+      setCursor(null);
+      pickedUpFromRef.current = null;
+    }
     setPlacedShelves((prev) => removePlacedItem(prev, startU, kind, id, xPositionMm));
+    setAnnouncement(`Removed ${nameOf({ kind, id, grabOffsetMm: 0 })} from the U${startU} shelf.`);
+    if (fromKeyboard) setFocusAfterDeleteU(startU);
   }
+
+  // Delete/Backspace on a placed item (focused or held) removes it.
+  function isDeleteKey(e: { key: string }) {
+    return e.key === "Delete" || e.key === "Backspace";
+  }
+
+  useEffect(() => {
+    if (focusAfterDeleteU === null) return;
+    setFocusAfterDeleteU(null);
+    // The next item left on that shelf, or the shelf's own × if it's empty now.
+    const row = document.querySelector<HTMLElement>(`[data-shelf-u="${focusAfterDeleteU}"]`);
+    const next = row?.querySelector<HTMLElement>(".shelf-face-item") ?? row?.querySelector<HTMLElement>(".rack-row-remove");
+    next?.focus();
+  }, [focusAfterDeleteU]);
 
   function widthOf(payload: DragPayload): number | null {
     return payload.kind === "device"
@@ -524,6 +574,15 @@ export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBu
         dropHeld("Cancelled.");
         return;
       }
+      if (isDeleteKey(e)) {
+        if (e.target instanceof HTMLInputElement) return; // typing in the layout name
+        e.preventDefault(); // Backspace would otherwise navigate back in some browsers
+        // A placed item that's been picked up is deleted; a new part from
+        // the list was never placed, so Delete just puts it back.
+        if (held?.from) removeItemFromShelf(held.from.startU, held.kind, held.id, held.from.xPositionMm, true);
+        else dropHeld("Put back.");
+        return;
+      }
       if (e.key === "Enter" || e.key === " ") {
         if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return;
         e.preventDefault();
@@ -624,6 +683,12 @@ export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBu
     }
   }
 
+  // Which tray depth the generated faceplate's shelf is, to link that tray.
+  const generatedTrayDepth =
+    generationState.status === "ready"
+      ? trayDepthOf(placedShelves.find((p) => p.startU === generationState.startU)?.shelfId ?? "")
+      : null;
+
   async function handleDownloadSTL() {
     if (generationState.status !== "ready") return;
     const { exportFaceplateSTL } = await import("../lib/faceplateGeneration");
@@ -680,7 +745,7 @@ export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBu
       ].sort((a, b) => a.xPositionMm - b.xPositionMm);
 
       rows.push(
-        <div key={`filled-${u}`} className="rack-row rack-row--filled">
+        <div key={`filled-${u}`} className="rack-row rack-row--filled" data-shelf-u={u}>
           <span className="rack-row-label">U{u}</span>
           <div className="rack-row-shelf">
             <div className="rack-row-shelf-header">
@@ -741,7 +806,7 @@ export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBu
                   draggable
                   role="button"
                   tabIndex={0}
-                  aria-label={`${item.name} at ${item.xPositionMm}mm on the U${u} shelf. Press Enter to pick up and move.`}
+                  aria-label={`${item.name} at ${item.xPositionMm}mm on the U${u} shelf. Press Enter to pick up and move, Delete to remove.`}
                   aria-pressed={isHeld(item.kind, item.id, {
                     startU: u,
                     kind: item.kind,
@@ -761,6 +826,14 @@ export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBu
                     pickUp({ kind: item.kind, id: item.id, from, grabOffsetMm: 0 }, e.currentTarget);
                   }}
                   onKeyDown={(e) => {
+                    // Delete on a focused item removes it straight away (while
+                    // something is held, the window listener handles Delete).
+                    if (!held && isDeleteKey(e)) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      removeItemFromShelf(u, item.kind, item.id, item.xPositionMm, true);
+                      return;
+                    }
                     const from = { startU: u, kind: item.kind, id: item.id, xPositionMm: item.xPositionMm };
                     handlePickUpKey(e, { kind: item.kind, id: item.id, from, grabOffsetMm: 0 });
                   }}
@@ -869,18 +942,24 @@ export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBu
           <section className="catalog-section" aria-labelledby="shelf-picker-heading">
             <h2 id="shelf-picker-heading">Shelf</h2>
             <p className="section-note">
-              Every real 10-inch shelf converges on ~254mm width, so building here uses the one standardized shelf —
-              browse the full real catalog on the Catalog tab.
+              leftfootLabs trays in four depths — pick the ones you print in the Catalog. Every depth takes the same
+              faceplate; a device deeper than the tray is flagged.
             </p>
-            {!error && shelves === null && <p className="state-message">Loading shelf…</p>}
-            {shelves !== null && shelves.filter((s) => s.isStandard).length === 0 && (
-              <p className="state-message">No standardized shelf flagged in the catalog yet.</p>
+            {!error && shelves === null && <p className="state-message">Loading shelves…</p>}
+            {shelves !== null && offeredShelves.length === 0 && (
+              <p className="state-message">
+                No shelves picked.{" "}
+                <button type="button" className="link-button" onClick={onOpenCatalog}>
+                  Choose the tray depths you print in the Catalog
+                </button>{" "}
+                and they'll show up here.
+              </p>
             )}
-            {shelves !== null && shelves.filter((s) => s.isStandard).length > 0 && (
+            {offeredShelves.length > 0 && (
               <ul className="shelf-picker">
-                {shelves
-                  .filter((s) => s.isStandard)
-                  .map((s) => (
+                {offeredShelves.map((s) => {
+                  const trayDepth = trayDepthOf(s.id);
+                  return (
                     <li key={s.id}>
                       <button
                         type="button"
@@ -889,16 +968,17 @@ export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBu
                       >
                         <span className="item-name">{s.name}</span>
                         <span className="shelf-picker-spec">
-                          {s.widthMm}mm × {s.uHeight}U
+                          {s.widthMm}mm × {s.uHeight}U · devices up to {s.maxDepthMm}mm deep
                         </span>
                       </button>
-                      {s.id === TRAY_SHELF_ID && (
-                        <a className="tray-download-link" href={TRAY_DOWNLOAD_PATH} download>
-                          Download this tray (STL) — print it once, swap faceplates as your layout changes
+                      {trayDepth !== null && (
+                        <a className="tray-download-link" href={trayDownloadPath(trayDepth)} download>
+                          Download the {trayDepth}mm tray (STL) — print it once, swap faceplates as your layout changes
                         </a>
                       )}
                     </li>
-                  ))}
+                  );
+                })}
               </ul>
             )}
           </section>
@@ -998,8 +1078,8 @@ export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBu
           {held && (
             <div className="holding-banner">
               <span>
-                <strong>Placing {nameOf(held)}.</strong> Click a spot on a shelf, or use ←/→ to move (Shift for
-                10mm), ↑/↓ to change shelf, Enter to place.
+                <strong>{held.from ? "Moving" : "Placing"} {nameOf(held)}.</strong> Click a spot on a shelf, or use ←/→ to
+                move (Shift for 10mm), ↑/↓ to change shelf, Enter to place{held.from ? ", Delete to remove" : ""}.
               </span>
               <button type="button" className="generate-faceplate-button" onClick={() => dropHeld("Cancelled.")}>
                 Cancel
@@ -1052,10 +1132,10 @@ export function RackBuilder({ selectedDeviceIds, onOpenCatalog, active }: RackBu
               </div>
               <p className="faceplate-fit-note">
                 Drops into the slots of the{" "}
-                <a href={TRAY_DOWNLOAD_PATH} download>
-                  leftfootLabs tray (STL)
-                </a>
-                . The STL comes ready to print front face down, so keystone cages print without bridging. Turn
+                <a href={trayDownloadPath(generatedTrayDepth ?? 200)} download>
+                  leftfootLabs {generatedTrayDepth ?? 200}mm tray (STL)
+                </a>{" "}
+                — or any of its depths; the front is the same on all four. The STL comes ready to print front face down, so keystone cages print without bridging. Turn
                 supports on, set to <strong>build plate only</strong> — that supports the two tabs and nothing inside the
                 cages.
               </p>

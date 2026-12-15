@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchDevices, fetchShelves, type Device, type Shelf } from "../lib/api";
+import { offeredShelfIds } from "../lib/buildSelection";
 
 // Replaces DeviceLibrary.tsx's placeholder, which only ever proved the API
 // round-tripped devices. This shows both shelves and devices — the real
@@ -11,9 +12,13 @@ interface LibraryProps {
   // Devices list.
   selectedDeviceIds: Set<string>;
   onToggleDevice: (deviceId: string) => void;
+  // Shelves picked for the Build page, or null if none have been picked
+  // yet (then the standard ones — the leftfootLabs trays — are offered).
+  savedShelfIds: Set<string> | null;
+  onToggleShelf: (shelfId: string, offered: Set<string>) => void;
 }
 
-export function Library({ selectedDeviceIds, onToggleDevice }: LibraryProps) {
+export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onToggleShelf }: LibraryProps) {
   const [shelves, setShelves] = useState<Shelf[] | null>(null);
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -26,6 +31,11 @@ export function Library({ selectedDeviceIds, onToggleDevice }: LibraryProps) {
       })
       .catch((err) => setError(err.message));
   }, []);
+
+  // Retired shelves stay in the data so old layouts still load, but the
+  // catalog only lists what can be picked.
+  const listedShelves = shelves?.filter((s) => !s.isRetired) ?? null;
+  const offered = shelves ? offeredShelfIds(savedShelfIds, shelves) : new Set<string>();
 
   return (
     <>
@@ -46,15 +56,19 @@ export function Library({ selectedDeviceIds, onToggleDevice }: LibraryProps) {
           The part that clips into a 10-inch rack's rails. Width is
           checked against the universal rack standard; max depth and max
           weight are this shelf's real capacity for whatever sits on it.
+          Tick the tray depths you print to make them available on the
+          Build page; until you pick, all of them are. Your picks are saved
+          in this browser.
         </p>
-        {!error && shelves === null && <p className="state-message">Loading shelves…</p>}
-        {shelves !== null && shelves.length === 0 && (
+        {!error && listedShelves === null && <p className="state-message">Loading shelves…</p>}
+        {listedShelves !== null && listedShelves.length === 0 && (
           <p className="state-message">No shelves in the catalog yet.</p>
         )}
-        {shelves !== null && shelves.length > 0 && (
+        {listedShelves !== null && listedShelves.length > 0 && (
           <table className="spec-table">
             <thead>
               <tr>
+                <th className="select-col">In build</th>
                 <th>Name</th>
                 <th className="numeric">Width (mm)</th>
                 <th className="numeric">Max depth (mm)</th>
@@ -63,8 +77,17 @@ export function Library({ selectedDeviceIds, onToggleDevice }: LibraryProps) {
               </tr>
             </thead>
             <tbody>
-              {shelves.map((s) => (
+              {listedShelves.map((s) => (
                 <tr key={s.id}>
+                  <td className="select-col">
+                    <input
+                      type="checkbox"
+                      className="build-select"
+                      checked={offered.has(s.id)}
+                      onChange={() => onToggleShelf(s.id, offered)}
+                      aria-label={`Use ${s.name} in my build`}
+                    />
+                  </td>
                   <td>
                     <span className="item-name">{s.name}</span>
                     {s.manufacturer && <span className="item-manufacturer">{s.manufacturer}</span>}

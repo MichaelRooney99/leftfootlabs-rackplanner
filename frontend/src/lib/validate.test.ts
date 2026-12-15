@@ -12,6 +12,7 @@ function makeShelf(overrides: Partial<Shelf> & { id: string }): Shelf {
     maxWeightKg: null,
     usableWidthMm: null,
     isStandard: false,
+    isRetired: false,
     source: "curated",
     status: "approved",
     ...overrides,

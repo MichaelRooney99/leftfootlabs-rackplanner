@@ -11,13 +11,25 @@
 
 // ── Tray overall ─────────────────────────────────────────────────────
 export const TRAY_WIDTH = 254; // 10-inch rack standard, ear tip to ear tip
-export const TRAY_DEPTH = 200; // set by the deepest device it's for: Lenovo M920q, 182.9mm
 export const TRAY_HEIGHT = 44.2; // a hair under 1U (44.45mm) so neighbouring trays don't bind
 
-// Where the generated tray is served from (public/downloads → site root),
-// and the catalog shelf it corresponds to.
-export const TRAY_DOWNLOAD_PATH = `/downloads/leftfootlabs-tray-10in-1u-${TRAY_DEPTH}mm.stl`;
-export const TRAY_SHELF_ID = "leftfootlabs-tray-10in-1u-200mm";
+// The tray comes in four depths. 200mm is set by the deepest device it was
+// first made for (a Lenovo M920q, 182.9mm); the shorter ones save filament
+// and rack depth for switches and small gear. Front to back is the only
+// thing that changes: the face, slots and ears are the same on all four,
+// so any generated faceplate fits any depth.
+export const TRAY_DEPTHS = [125, 150, 175, 200] as const;
+export type TrayDepth = (typeof TRAY_DEPTHS)[number];
+
+// Each depth's catalog shelf, and where its STL is served from
+// (public/downloads → site root). The backend seeds the same ids.
+export const trayShelfId = (depth: TrayDepth) => `leftfootlabs-tray-10in-1u-${depth}mm`;
+export const trayDownloadPath = (depth: TrayDepth) => `/downloads/leftfootlabs-tray-10in-1u-${depth}mm.stl`;
+
+// The tray depth a catalog shelf is, or null when it isn't a leftfootLabs tray.
+export function trayDepthOf(shelfId: string): TrayDepth | null {
+  return TRAY_DEPTHS.find((d) => trayShelfId(d) === shelfId) ?? null;
+}
 
 // ── The fit ──────────────────────────────────────────────────────────
 export const FIT_CLEARANCE = 0.3;

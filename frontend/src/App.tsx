@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useBuildSelection } from "./lib/buildSelection";
+import { useBuildSelection, useShelfSelection } from "./lib/buildSelection";
 import { Library } from "./pages/Library";
 import { RackBuilder } from "./pages/RackBuilder";
 import { SharedLayoutView } from "./pages/SharedLayoutView";
@@ -19,6 +19,7 @@ export default function App() {
   const [sharedId] = useState<string | null>(sharedLayoutIdFromUrl);
   const [view, setView] = useState<View>(sharedId ? "shared" : "build");
   const buildSelection = useBuildSelection();
+  const shelfSelection = useShelfSelection();
 
   return (
     <>
@@ -41,12 +42,18 @@ export default function App() {
       <div hidden={view !== "build"}>
         <RackBuilder
           selectedDeviceIds={buildSelection.selected}
+          savedShelfIds={shelfSelection.saved}
           onOpenCatalog={() => setView("catalog")}
           active={view === "build"}
         />
       </div>
       <div hidden={view !== "catalog"}>
-        <Library selectedDeviceIds={buildSelection.selected} onToggleDevice={buildSelection.toggle} />
+        <Library
+          selectedDeviceIds={buildSelection.selected}
+          onToggleDevice={buildSelection.toggle}
+          savedShelfIds={shelfSelection.saved}
+          onToggleShelf={shelfSelection.toggle}
+        />
       </div>
       {view === "shared" && sharedId && <SharedLayoutView layoutId={sharedId} />}
     </>

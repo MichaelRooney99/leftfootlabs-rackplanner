@@ -6,16 +6,18 @@ import {
   SLOT_FRONT_Y,
   SLOT_OUTER_X,
   SLOT_WIDTH,
-  TRAY_DEPTH,
   TRAY_HEIGHT,
+  type TrayDepth,
   TRAY_WIDTH,
 } from "../src/lib/trayFit";
 import { footprintPolygons } from "./footprint";
 
 // The leftfootLabs 10-inch tray: a 1U shelf with a honeycomb floor and a
 // slot at the front of each side wall that a faceplate drops into from
-// above. Built offline once (scripts/generate-tray.ts) and shipped as a
-// static STL — the tray never changes, the faceplate in front of it does.
+// above. Built offline once per depth (scripts/generate-tray.ts) and shipped
+// as static STLs — the tray never changes, the faceplate in front of it
+// does. Every function here takes the tray's depth (125/150/175/200mm);
+// only things running front to back change with it.
 // Original geometry; the slot dimensions come from src/lib/trayFit.ts.
 //
 // Built with manifold-3d rather than JSCAD (which the in-browser faceplate
@@ -55,7 +57,10 @@ const HONEYCOMB_MARGIN = 8; // solid border inside the walls, the front lip and 
 // cells it crosses are clipped, the way the frame panel's cells are
 // clipped at the foot's edge. 4mm wide — a 2.5mm outline (the same as the
 // walls between cells) blended into the honeycomb and barely read.
-export const FOOT_LENGTH = 150; // heel to toe, along the tray's depth
+// Heel to toe along the tray's depth: 150mm on the 200mm tray, and the
+// same 50mm shorter than the tray on the others (75/100/125), so it
+// keeps the same proportion on every depth.
+export const footLength = (depth: TrayDepth) => depth - 50;
 const FOOT_OUTLINE_WIDTH = 4;
 // Clipping leaves some slivers too small to print cleanly as holes; any
 // hole piece smaller than this (a full cell is ~31.8mm²) stays solid.
@@ -66,10 +71,10 @@ const MIN_HOLE_AREA = 4;
 // — the walls only need to keep a device from sliding off sideways.
 export const WALL_TAPER_START_Y = LIP_BACK_Y + 10; // full height until just behind the slots
 export const WALL_BACK_HEIGHT = 15;
-export const wallHeightAt = (y: number) =>
+export const wallHeightAt = (y: number, depth: TrayDepth) =>
   y <= WALL_TAPER_START_Y
     ? TRAY_HEIGHT
-    : TRAY_HEIGHT - ((TRAY_HEIGHT - WALL_BACK_HEIGHT) * (y - WALL_TAPER_START_Y)) / (TRAY_DEPTH - WALL_TAPER_START_Y);
+    : TRAY_HEIGHT - ((TRAY_HEIGHT - WALL_BACK_HEIGHT) * (y - WALL_TAPER_START_Y)) / (depth - WALL_TAPER_START_Y);
 
 // Side wall vents — as tall as the sloping wall allows at each spot,
 // leaving solid wall above them; skipped where there isn't room.
@@ -84,17 +89,21 @@ const OVERCUT = 1; // cutters run past the faces they cut through
 
 // The honeycomb area: inside the walls, behind the slot lip, short of the
 // back edge, less a solid margin all round.
-const AREA = {
+const areaFor = (depth: TrayDepth) => ({
   xMax: WALL_INNER_X - HONEYCOMB_MARGIN,
   yMin: LIP_BACK_Y + HONEYCOMB_MARGIN,
-  yMax: TRAY_DEPTH - HONEYCOMB_MARGIN,
-};
-export const FOOT_CENTER: [number, number] = [0, (AREA.yMin + AREA.yMax) / 2];
+  yMax: depth - HONEYCOMB_MARGIN,
+});
+export function footCenter(depth: TrayDepth): [number, number] {
+  const area = areaFor(depth);
+  return [0, (area.yMin + area.yMax) / 2];
+}
 
 // Centres of every whole cell inside the honeycomb area. Cells with a
 // corner pointing along Y tile in rows: row pitch (across-flats + wall)·√3/2,
 // cell pitch across-flats + wall along the row, odd rows shifted half a cell.
-export function honeycombCenters(): [number, number][] {
+export function honeycombCenters(depth: TrayDepth): [number, number][] {
+  const AREA = areaFor(depth);
   const acrossFlats = HEX_RADIUS * Math.sqrt(3);
   const dx = acrossFlats + HEX_WALL;
   const dy = (dx * Math.sqrt(3)) / 2;
@@ -112,12 +121,12 @@ export function honeycombCenters(): [number, number][] {
 }
 
 // Wall vents: centre Y, and how far up the vent reaches there.
-export function ventPositions(): { y: number; top: number }[] {
+export function ventPositions(depth: TrayDepth): { y: number; top: number }[] {
   const vents: { y: number; top: number }[] = [];
-  for (let y = LIP_BACK_Y + 15; y + VENT_WIDTH / 2 <= TRAY_DEPTH - 12; y += VENT_PITCH) {
+  for (let y = LIP_BACK_Y + 15; y + VENT_WIDTH / 2 <= depth - 12; y += VENT_PITCH) {
     // The wall slopes down toward the back, so the lower edge of the vent's
     // back side is what limits it.
-    const top = Math.min(VENT_MAX_TOP_Z, wallHeightAt(y + VENT_WIDTH / 2) - VENT_TOP_MARGIN);
+    const top = Math.min(VENT_MAX_TOP_Z, wallHeightAt(y + VENT_WIDTH / 2, depth) - VENT_TOP_MARGIN);
     if (top - VENT_BOTTOM_Z >= VENT_MIN_HEIGHT) vents.push({ y, top });
   }
   return vents;
@@ -137,15 +146,15 @@ export function loadManifold(): Promise<ManifoldToplevel> {
 
 // Every hole through the floor, in 2D: the honeycomb cells, minus a solid
 // band tracing the footprint mark, minus any piece too small to print.
-export async function floorHoles() {
+export async function floorHoles(depth: TrayDepth) {
   const { CrossSection } = await loadManifold();
   // Circle with 6 segments = a hexagon with a corner on +X; turning it 30°
   // puts the corner front to back, matching the frame panel.
   const cells = CrossSection.union(
-    honeycombCenters().map(([x, y]) => CrossSection.circle(HEX_RADIUS, 6).rotate(30).translate([x, y]))
+    honeycombCenters(depth).map(([x, y]) => CrossSection.circle(HEX_RADIUS, 6).rotate(30).translate([x, y]))
   );
   const foot = CrossSection.union(
-    footprintPolygons(FOOT_LENGTH, ...FOOT_CENTER).map((poly) => new CrossSection([poly]))
+    footprintPolygons(footLength(depth), ...footCenter(depth)).map((poly) => new CrossSection([poly]))
   );
   const half = FOOT_OUTLINE_WIDTH / 2;
   const outline = foot.offset(half, "Round").subtract(foot.offset(-half, "Round"));
@@ -153,7 +162,7 @@ export async function floorHoles() {
   return CrossSection.union(pieces);
 }
 
-export async function generateTray(): Promise<ManifoldT> {
+export async function generateTray(depth: TrayDepth): Promise<ManifoldT> {
   const { Manifold, CrossSection } = await loadManifold();
 
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) =>
@@ -163,8 +172,8 @@ export async function generateTray(): Promise<ManifoldT> {
 
   // Floor: the holes are worked out in 2D (floorHoles), then the floor
   // outline minus the holes is extruded once.
-  const holes = await floorHoles();
-  const floorOutline = CrossSection.square([2 * WALL_INNER_X, TRAY_DEPTH]).translate([-WALL_INNER_X, 0]).subtract(holes);
+  const holes = await floorHoles(depth);
+  const floorOutline = CrossSection.square([2 * WALL_INNER_X, depth]).translate([-WALL_INNER_X, 0]).subtract(holes);
   const floor = Manifold.extrude(floorOutline, FLOOR_THICKNESS);
 
   // Side wall: its profile drawn in the Y–Z plane (full height at the
@@ -174,8 +183,8 @@ export async function generateTray(): Promise<ManifoldT> {
   const wallProfile = new CrossSection([
     [
       [0, 0],
-      [TRAY_DEPTH, 0],
-      [TRAY_DEPTH, WALL_BACK_HEIGHT],
+      [depth, 0],
+      [depth, WALL_BACK_HEIGHT],
       [WALL_TAPER_START_Y, H],
       [0, H],
     ],
@@ -208,7 +217,7 @@ export async function generateTray(): Promise<ManifoldT> {
     return [cut, mirrored(cut)];
   });
 
-  const vents = ventPositions().flatMap(({ y, top }) => {
+  const vents = ventPositions(depth).flatMap(({ y, top }) => {
     const vent = box(WALL_INNER_X - OVERCUT, WALL_OUTER_X + OVERCUT, y - VENT_WIDTH / 2, y + VENT_WIDTH / 2, VENT_BOTTOM_Z, top);
     return [vent, mirrored(vent)];
   });
@@ -221,12 +230,12 @@ export async function generateTray(): Promise<ManifoldT> {
 // Binary STL from a manifold mesh. Vertices are shared by index in the
 // mesh, so every triangle edge lands on exactly the same coordinates as
 // its neighbour's — the file re-imports watertight.
-export function toBinarySTL(tray: ManifoldT): Uint8Array {
+export function toBinarySTL(tray: ManifoldT, depth?: TrayDepth): Uint8Array {
   const mesh = tray.getMesh();
   const { vertProperties: p, triVerts, numProp } = mesh;
   const triangles = triVerts.length / 3;
   const out = new DataView(new ArrayBuffer(84 + triangles * 50));
-  const header = "leftfootLabs 10-inch tray";
+  const header = depth ? `leftfootLabs 10-inch tray, ${depth}mm` : "leftfootLabs 10-inch tray";
   for (let i = 0; i < header.length; i++) out.setUint8(i, header.charCodeAt(i));
   out.setUint32(80, triangles, true);
 

@@ -49,7 +49,8 @@ export interface Shelf {
   maxDepthMm: number;
   maxWeightKg: number | null;   // null: several real seed shelves have this unmeasured, not guessed
   usableWidthMm: number | null;   // null: unmeasured for every real seeded shelf so far — the real space for placing devices, bounded by the shelf's "ears," always less than widthMm but not a fixed fraction of it
-  isStandard: boolean;   // real flag: which shelf the Build page offers, since every real shelf converges on ~254mm anyway
+  isStandard: boolean;   // the leftfootLabs trays: what the Build page offers until someone picks shelves in the Catalog
+  isRetired: boolean;    // kept so saved and shared layouts that use it still load, but no longer offered in the Catalog or the Build page
   source: DeviceSource;
   status: DeviceStatus;
 }

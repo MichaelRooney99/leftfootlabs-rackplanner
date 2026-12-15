@@ -18,8 +18,8 @@ placed or validated.
   a faceplate is generated)
 - **Tray generation:** `manifold-3d`, used only by a build-time script
   (`npm run generate:tray`) — never imported by the app or shipped in
-  its bundle. The tray STL is generated once and served as a static
-  download.
+  its bundle. The tray STLs (one per depth) are generated once and served
+  as static downloads.
 - Same pattern as the capstone status page — deliberate repetition, not a
   second stack to learn in parallel.
 
@@ -31,9 +31,12 @@ rack → shelf → device / keystone.
   ±2mm tolerance, 44.45mm/U, the gaps between items on a face (see
   Validation), and the faceplate constants (41.7mm tall, 5mm thick —
   sized to stand in the leftfootLabs tray)
-- `shelves` — real community shelf designs with capacity numbers
-  (`max_depth_mm`, `max_weight_kg`), an optional `usable_width_mm`, and an
-  `is_standard` flag marking the shelf the Build page offers
+- `shelves` — the leftfootLabs tray in four depths, plus the community
+  shelf designs it was developed against, with capacity numbers
+  (`max_depth_mm`, `max_weight_kg`) and an optional `usable_width_mm`.
+  `is_standard` marks the shelves the Build page offers by default (the
+  trays); `is_retired` hides a shelf from the Catalog and Build page while
+  keeping it, so saved and shared layouts that use it still load
 - `devices` — U height, depth, weight, watts, optional `width_mm` and
   `height_mm` (the front face, from manufacturer spec sheets; both are
   needed for a faceplate cutout)
@@ -60,18 +63,20 @@ until community submissions are supported.
 
 ## Using the builder
 
-Start in the Catalog: tick the devices you own. Only those appear in
-the Build page's parts list (keystones are always there), and your picks
-are saved in this browser. Switching between Build and Catalog keeps the
-rack you're building.
+Start in the Catalog: tick the devices you own, and the tray depths you
+print (all four are offered until you pick). Only those appear on the
+Build page (keystones are always there), and your picks are saved in
+this browser. Switching between Build and Catalog keeps the rack you're
+building.
 
-Pick the standard shelf and click an open rack slot to place it. Drag
+Pick a tray and click an open rack slot to place it. A device deeper than
+its tray is flagged. Drag
 devices and keystones from the parts column onto a shelf's face — a
 dashed outline shows where the item will land before you let go:
 slate if it fits, amber if it will be placed but flagged in the Issues
 panel, red if the drop will be refused. Drag a placed item to move it
-along the shelf or onto another one; the × button removes exactly one
-item. With a valid layout, Generate Faceplate builds a 3D preview and
+along the shelf or onto another one; the × button, or Delete on a
+focused or picked-up item, removes exactly one item. With a valid layout, Generate Faceplate builds a 3D preview and
 an STL download. Each placed device with a measured width and height
 gets an opening in the plate. Keystones get a cage: a 10mm-deep block
 behind the plate, only around them, that holds a jack at two depths so
@@ -81,15 +86,25 @@ front face down; print it with supports set to build plate only (for the
 two tabs).
 
 Generated faceplates slide into the leftfootLabs tray — a one-time
-print (254 × 200 × 44.2mm, honeycomb floor) downloadable from the shelf
-picker and the faceplate panel. Print the tray once and swap faceplates
-as the layout changes.
+print (254mm wide, 44.2mm tall, honeycomb floor) in four depths:
+
+| Tray | Devices up to |
+|---|---|
+| 125mm | 117mm deep |
+| 150mm | 142mm deep |
+| 175mm | 167mm deep |
+| 200mm | 192mm deep |
+
+Each is downloadable from the shelf picker, and the faceplate panel
+links the one the faceplate was built for. The front of every depth is
+identical, so any faceplate fits any of them. Print the tray once and
+swap faceplates as the layout changes.
 
 Dragging is optional. Click a part (or focus it and press Enter) to
 pick it up, then click a spot on a shelf — or use ←/→ to move 2mm
 (Shift for 10mm), ↑/↓ to change shelf, and Enter to place. Esc or
 Cancel puts it back. Placed items can be picked up and moved the same
-way. Each step is announced to screen readers, and this is also how
+way, and Delete removes one (picked up or just focused). Each step is announced to screen readers, and this is also how
 placement works on touch screens, where browser drag-and-drop isn't
 available. It targets WCAG 2.2's Dragging Movements (2.5.7) and
 Keyboard (2.1.1) criteria for this interaction.
@@ -140,13 +155,13 @@ cd frontend && npm run test
 ```
 
 The frontend suite includes an assembly test: a generated faceplate is
-placed in the tray mesh and checked for zero overlap, flush front and
-top, and a collision if shifted 0.6mm.
+placed in each depth of tray mesh and checked for zero overlap, flush
+front and top, and a collision if shifted 0.6mm.
 
 ## Regenerating the tray
 
 ```bash
-cd frontend && npm run generate:tray   # writes public/downloads/leftfootlabs-tray-10in-1u-200mm.stl
+cd frontend && npm run generate:tray   # writes public/downloads/leftfootlabs-tray-10in-1u-{125,150,175,200}mm.stl
 ```
 
 ## Docker

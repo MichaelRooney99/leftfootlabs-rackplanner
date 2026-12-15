@@ -25,6 +25,7 @@ const TRAY_SHELF: Shelf = {
   maxWeightKg: null,
   usableWidthMm: FACE_WIDTH,
   isStandard: true,
+  isRetired: false,
   source: "curated",
   status: "approved",
 };

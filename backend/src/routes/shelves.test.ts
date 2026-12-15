@@ -36,16 +36,17 @@ describe("GET /api/shelves and /api/rack-profile — real requests through the a
 
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.length).toBe(10);
+    expect(res.body.length).toBe(13); // retired shelves included, flagged, so old layouts still resolve
 
     const shelf = res.body[0];
     expect(Object.keys(shelf).sort()).toEqual(
-      ["id", "name", "manufacturer", "widthMm", "uHeight", "maxDepthMm", "maxWeightKg", "usableWidthMm", "isStandard", "source", "status"].sort()
+      ["id", "name", "manufacturer", "widthMm", "uHeight", "maxDepthMm", "maxWeightKg", "usableWidthMm", "isStandard", "isRetired", "source", "status"].sort()
     );
     expect(shelf).not.toHaveProperty("width_mm");
     expect(shelf).not.toHaveProperty("max_depth_mm");
     expect(shelf).not.toHaveProperty("usable_width_mm");
     expect(shelf).not.toHaveProperty("is_standard");
+    expect(shelf).not.toHaveProperty("is_retired");
   });
 
   it("GET /api/shelves/:id returns the same shape for a real seeded shelf", async () => {

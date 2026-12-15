@@ -42,6 +42,7 @@ describe("shelf row -> Shelf shape", () => {
       "maxWeightKg",
       "usableWidthMm",
       "isStandard",
+      "isRetired",
       "source",
       "status",
     ].sort();
@@ -52,15 +53,34 @@ describe("shelf row -> Shelf shape", () => {
       expect(typeof shelf.uHeight).toBe("number");
       expect(typeof shelf.maxDepthMm).toBe("number");
       expect(typeof shelf.isStandard).toBe("boolean"); // real boolean, not a raw 0|1 off the row
+      expect(typeof shelf.isRetired).toBe("boolean");
     }
   });
 
-  it("seeds ten shelves: nine real third-party ones and leftfootLabs' own tray", () => {
+  it("seeds thirteen shelves: nine real third-party ones and leftfootLabs' tray in four depths", () => {
     const shelves = getAllApprovedShelves();
-    expect(shelves.length).toBe(10);
-    expect(shelves.filter((s) => s.manufacturer === "leftfootLabs").map((s) => s.id)).toEqual([
+    expect(shelves.length).toBe(13);
+    expect(shelves.filter((s) => s.manufacturer === "leftfootLabs").map((s) => s.id).sort()).toEqual([
+      "leftfootlabs-tray-10in-1u-125mm",
+      "leftfootlabs-tray-10in-1u-150mm",
+      "leftfootlabs-tray-10in-1u-175mm",
       "leftfootlabs-tray-10in-1u-200mm",
     ]);
+  });
+
+  it("gives each tray depth the floor behind its faceplate slots as its max depth", () => {
+    const depths = [125, 150, 175, 200].map((d) => getShelf(`leftfootlabs-tray-10in-1u-${d}mm`)!.maxDepthMm);
+    expect(depths).toEqual([117, 142, 167, 192]);
+  });
+
+  it("retires every reference shelf, keeping it so layouts that use it still load, and leaves only the trays offered", () => {
+    const shelves = getAllApprovedShelves();
+    const offered = shelves.filter((s) => !s.isRetired);
+    expect(offered.map((s) => s.manufacturer)).toEqual(["leftfootLabs", "leftfootLabs", "leftfootLabs", "leftfootLabs"]);
+    expect(shelves.filter((s) => s.isRetired)).toHaveLength(9);
+    // Still there by id, with its real dimensions.
+    expect(getShelf("community-6x-ssd-mount")!.isRetired).toBe(true);
+    expect(getShelf("community-6x-ssd-mount")!.maxDepthMm).toBe(94.75);
   });
 
   it("seeds the two drive mounts from their measured mesh dimensions, not the rotated slicer readout", () => {
@@ -96,11 +116,11 @@ describe("shelf row -> Shelf shape", () => {
     }
   });
 
-  it("every seeded shelf except the two faceplate trays has usableWidthMm as an unmeasured null, not a guessed value", () => {
+  it("every seeded shelf except the faceplate trays has usableWidthMm as an unmeasured null, not a guessed value", () => {
     // Real fact, not the same for every shelf anymore — the universal tray
     // (see below) has a real measured usableWidthMm, the first one.
     const shelves = getAllApprovedShelves();
-    const measured = ["community-universal-tray-13cm", "leftfootlabs-tray-10in-1u-200mm"];
+    const measured = ["community-universal-tray-13cm", ...[125, 150, 175, 200].map((d) => `leftfootlabs-tray-10in-1u-${d}mm`)];
     const unmeasured = shelves.filter((s) => !measured.includes(s.id));
     expect(unmeasured).toHaveLength(8);
     for (const shelf of unmeasured) {
@@ -142,14 +162,16 @@ describe("shelf row -> Shelf shape", () => {
     expect(profile.faceplateThicknessMm).toBe(5);
   });
 
-  it("exactly one shelf is flagged standard — leftfootLabs' own tray, the one the faceplates are designed for", () => {
+  it("flags the four leftfootLabs trays as standard — the trays the faceplates are designed for", () => {
     const shelves = getAllApprovedShelves();
     const standard = shelves.filter((s) => s.isStandard);
-    expect(standard).toHaveLength(1);
-    expect(standard[0].id).toBe("leftfootlabs-tray-10in-1u-200mm");
-    expect(standard[0].widthMm).toBe(254);
-    expect(standard[0].uHeight).toBe(1);
-    expect(standard[0].maxDepthMm).toBe(192); // deep enough for the 182.9mm M920q
-    expect(standard[0].usableWidthMm).toBe(208);
+    expect(standard.map((s) => s.id).sort()).toEqual([125, 150, 175, 200].map((d) => `leftfootlabs-tray-10in-1u-${d}mm`));
+    for (const tray of standard) {
+      expect(tray.widthMm).toBe(254);
+      expect(tray.uHeight).toBe(1);
+      expect(tray.usableWidthMm).toBe(208);
+      expect(tray.isRetired).toBe(false);
+    }
+    expect(getShelf("leftfootlabs-tray-10in-1u-200mm")!.maxDepthMm).toBe(192); // deep enough for the 182.9mm M920q
   });
 });

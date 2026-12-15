@@ -33,10 +33,17 @@ export function assertFitsTheFace(id: string, widthMm: number | null): void {
 
 // The rest of "fits a 1U tray": no deeper than the deepest tray's floor
 // (the 200mm tray's 192mm behind its faceplate slots), and no taller than
-// the space between this tray's floor and the next tray up (a 44.2mm tray
-// less its 2.5mm floor). Checked when a device is added, like the width.
+// the space a device has above the tray's grid bosses: the 41.7mm from
+// floor to the next tray up, less the 3mm the bosses lift it (the
+// frontend's MAX_DEVICE_HEIGHT in src/lib/trayFit.ts). Checked when a
+// device is added, like the width.
 export const MAX_DEVICE_DEPTH_MM = 192;
-export const MAX_DEVICE_HEIGHT_MM = 41.7;
+export const MAX_DEVICE_HEIGHT_MM = 38.7;
+
+// Devices once in the catalog that no longer fit — removed from databases
+// seeded before they were. The Protectli Vault FW4B is 39mm tall: it fit
+// until the grid bosses lifted everything 3mm.
+const REMOVED_DEVICE_IDS = ["protectli-vault-fw4b"];
 
 export function assertFitsATray(id: string, depthMm: number, heightMm: number | null): void {
   if (depthMm > MAX_DEVICE_DEPTH_MM) {
@@ -63,7 +70,6 @@ export function seed(): void {
     { id: "ubiquiti", name: "Ubiquiti", website: "https://www.ui.com" },
     { id: "mikrotik", name: "MikroTik", website: "https://mikrotik.com" },
     { id: "qnap", name: "QNAP", website: "https://www.qnap.com" },
-    { id: "protectli", name: "Protectli", website: "https://protectli.com" },
     { id: "firewalla", name: "Firewalla", website: "https://firewalla.com" },
     { id: "asus", name: "ASUS", website: "https://www.asus.com" },
   ];
@@ -90,7 +96,6 @@ export function seed(): void {
     { id: "mikrotik-css", manufacturerId: "mikrotik", name: "Cloud Smart Switches" },
     { id: "mikrotik-routerboard", manufacturerId: "mikrotik", name: "RouterBOARD" },
     { id: "qnap-qsw", manufacturerId: "qnap", name: "QSW Switches" },
-    { id: "protectli-vault", manufacturerId: "protectli", name: "Vault" },
     { id: "firewalla-gold", manufacturerId: "firewalla", name: "Gold" },
     { id: "asus-nuc", manufacturerId: "asus", name: "NUC" },
   ];
@@ -608,19 +613,6 @@ export function seed(): void {
     },
     // ── Firewall appliances ──
     {
-      // Protectli datasheet: 115 x 107.5 x 39mm, 0.50kg, 20W max.
-      id: "protectli-vault-fw4b",
-      name: "Protectli Vault FW4B",
-      manufacturerId: "protectli",
-      productLineId: "protectli-vault",
-      depthMm: 107.5,
-      weightKg: 0.5,
-      wattage: 20,
-      widthMm: 115,
-      heightMm: 39,
-      sourceUrl: "https://eu.protectli.com/wp-content/uploads/2025/02/FW4B-Datasheet-20250128.pdf",
-    },
-    {
       // Firewalla: 13 x 11 x 3.4cm, 565g, about 10–15W (the top of the
       // range is used).
       id: "firewalla-gold-plus",
@@ -764,6 +756,14 @@ export function seed(): void {
     assertFitsATray(device.id, device.depthMm, device.heightMm);
     upsertDevice.run({ ...device, uHeight: 1, source: "curated", status: "approved", isKitItem: 0 });
   }
+
+  // Devices taken out of the catalog, and the Protectli maker and line
+  // they leave empty. (Only those: other makers are seeded ahead of their
+  // devices, and shelves name makers too.)
+  const removeDevice = db.prepare(`DELETE FROM devices WHERE id = ?`);
+  for (const id of REMOVED_DEVICE_IDS) removeDevice.run(id);
+  db.prepare(`DELETE FROM product_lines WHERE id = 'protectli-vault' AND id NOT IN (SELECT product_line_id FROM devices WHERE product_line_id IS NOT NULL)`).run();
+  db.prepare(`DELETE FROM manufacturers WHERE id = 'protectli' AND id NOT IN (SELECT manufacturer_id FROM devices)`).run();
 
   // An earlier version of this list seeded the plain unmanaged GS308; the
   // real switch is the GS308T (S350 series). Renaming the id in the list

@@ -2,7 +2,7 @@ import { primitives, booleans, hulls } from "@jscad/modeling";
 import { serialize } from "@jscad/stl-serializer";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
-import { FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_THICKNESS, FIT_CLEARANCE, TAB_REACH, TAB_THICKNESS } from "./trayFit";
+import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_THICKNESS, FIT_CLEARANCE, TAB_REACH, TAB_THICKNESS } from "./trayFit";
 
 // The faceplate: a 5mm plate that drops into the slots at the front of the
 // leftfootLabs tray. Every fit number comes from trayFit.ts, the same
@@ -62,8 +62,8 @@ const LATCH_STEP = KEYSTONE_CAVITY_LATCH; // latch-end rear lip: back to the fro
 export const DEVICE_CUTOUT_CLEARANCE = 0.5;
 // Solid plate kept below and above every device opening, so the faceplate
 // stays one closed frame instead of splitting into an open-bottomed U.
-// The device stands on the tray floor like the plate does, so the bottom
-// strip covers at most the device's lowest 2mm (an M920q's rubber feet).
+// The device rests on the tray's grid bosses, 3mm above the floor the
+// plate stands on, so the bottom strip sits below the device entirely.
 export const DEVICE_CUTOUT_BOTTOM_STRIP = 2;
 export const DEVICE_CUTOUT_TOP_STRIP = 2;
 
@@ -197,10 +197,11 @@ export function generateFaceplateGeometry(
     if (!device || device.widthMm === null || device.heightMm === null) continue; // unmeasured: no cutout rather than a guessed one
     const x0 = (placedDevice.xPositionMm ?? 0) - DEVICE_CUTOUT_CLEARANCE;
     const x1 = (placedDevice.xPositionMm ?? 0) + device.widthMm + DEVICE_CUTOUT_CLEARANCE;
-    // The device stands on the tray floor, the same surface the plate
-    // stands on, so its face runs from the plate's bottom edge up.
-    const top = Math.min(device.heightMm + DEVICE_CUTOUT_CLEARANCE, height - DEVICE_CUTOUT_TOP_STRIP);
-    cutters.push(box(x0, x1, DEVICE_CUTOUT_BOTTOM_STRIP, top, -overcut, KEYSTONE_CAGE_DEPTH + overcut));
+    // The device rests on the grid bosses, DEVICE_LIFT above the floor the
+    // plate stands on, so its face starts that far up the plate.
+    const bottom = Math.max(DEVICE_CUTOUT_BOTTOM_STRIP, DEVICE_LIFT - DEVICE_CUTOUT_CLEARANCE);
+    const top = Math.min(DEVICE_LIFT + device.heightMm + DEVICE_CUTOUT_CLEARANCE, height - DEVICE_CUTOUT_TOP_STRIP);
+    cutters.push(box(x0, x1, bottom, top, -overcut, KEYSTONE_CAGE_DEPTH + overcut));
   }
 
   const body = booleans.union(...solids);

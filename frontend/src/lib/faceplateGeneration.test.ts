@@ -8,7 +8,7 @@ import {
   DEVICE_CUTOUT_CLEARANCE,
   KEYSTONE_CAGE_DEPTH,
 } from "./faceplateGeneration";
-import { FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_THICKNESS, FIT_CLEARANCE, TAB_THICKNESS } from "./trayFit";
+import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_THICKNESS, FIT_CLEARANCE, TAB_THICKNESS } from "./trayFit";
 import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
 
 const { cuboid } = primitives;
@@ -58,9 +58,11 @@ const M920Q: Device = {
   sourceUrl: null,
 };
 const UNMEASURED: Device = { ...M920Q, id: "unmeasured", heightMm: null };
+const SWITCH: Device = { ...M920Q, id: "switch", widthMm: 158, heightMm: 25 };
 const devicesById = new Map([
   [M920Q.id, M920Q],
   [UNMEASURED.id, UNMEASURED],
+  [SWITCH.id, SWITCH],
 ]);
 
 function placement(keystones: [Keystone, number][] = [], devices: [Device, number][] = []): PlacedShelf {
@@ -203,11 +205,26 @@ describe("keystone cages", () => {
 });
 
 describe("device cutouts", () => {
-  it("cuts a device's whole front face plus 0.5mm all round, keeping a solid strip along the bottom", () => {
-    // 180mm wide (179 + 0.5 each side); from the 2mm bottom strip up to 37.5mm (37 + 0.5).
-    const opening = (179 + 2 * DEVICE_CUTOUT_CLEARANCE) * (37 + DEVICE_CUTOUT_CLEARANCE - DEVICE_CUTOUT_BOTTOM_STRIP);
+  it("cuts a device's front face plus 0.5mm all round, lifted 3mm onto the grid bosses", () => {
+    // A 25mm switch rests on the bosses at 3mm: its face runs 3–28mm up the
+    // plate, so the opening is 2.5–28.5mm, 0.5mm wider each side.
+    expect(DEVICE_LIFT).toBe(3);
+    const opening = (158 + 2 * DEVICE_CUTOUT_CLEARANCE) * (28.5 - 2.5);
+    const removed = plainVolume - measurements.measureVolume(generate(placement([], [[SWITCH, 20]])));
+    expect(removed).toBeCloseTo(opening * FACEPLATE_THICKNESS, 3);
+    const plate = generate(placement([], [[SWITCH, 20]]));
+    expect(solidAt(plate, 60, 2.2, 2)).toBe(true); // bottom strip, below the lifted device
+    expect(solidAt(plate, 60, 2.8, 2)).toBe(false); // opening starts 0.5mm under the device
+    expect(solidAt(plate, 60, 28.3, 2)).toBe(false); // ...and ends 0.5mm over it
+    expect(solidAt(plate, 60, 28.7, 2)).toBe(true);
+  });
+
+  it("stops a tall device's opening at the top strip, keeping the frame closed", () => {
+    // The M920q (37mm) lifted 3mm reaches 40mm — past the 39.7mm the 2mm top strip allows.
+    const opening = (179 + 2 * DEVICE_CUTOUT_CLEARANCE) * (FACEPLATE_HEIGHT - 2 - (DEVICE_LIFT - DEVICE_CUTOUT_CLEARANCE));
     const removed = plainVolume - measurements.measureVolume(generate(placement([], [[M920Q, 26.5]])));
     expect(removed).toBeCloseTo(opening * FACEPLATE_THICKNESS, 3);
+    expect(DEVICE_CUTOUT_BOTTOM_STRIP).toBeLessThan(DEVICE_LIFT - DEVICE_CUTOUT_CLEARANCE);
   });
 
   it("skips a device whose height isn't measured, rather than guessing an opening", () => {

@@ -93,14 +93,14 @@ describe("device row -> Device shape", () => {
 
   it("seeds the home-lab gear plus a catalog of commonly racked 1-litre PCs, switches and gateways", () => {
     const placeable = getAllApprovedDevices().filter((d) => !d.isKitItem);
-    expect(placeable).toHaveLength(44);
+    expect(placeable).toHaveLength(43);
     // The original four from a real home lab are still there, same ids.
     for (const id of ["lenovo-thinkcentre-m920q", "netgear-gs308e", "netgear-gs308t", "tp-link-tl-sg1005p"]) {
       expect(placeable.some((d) => d.id === id)).toBe(true);
     }
   });
 
-  it("fits every placeable device in a 1U tray: no deeper than 192mm, no taller than 41.7mm", () => {
+  it("fits every placeable device in a 1U tray: no deeper than 192mm, no taller than 38.7mm above the grid bosses", () => {
     for (const device of getAllApprovedDevices().filter((d) => !d.isKitItem)) {
       expect(device.depthMm).toBeLessThanOrEqual(MAX_DEVICE_DEPTH_MM);
       expect(device.heightMm).not.toBeNull();
@@ -112,8 +112,9 @@ describe("device row -> Device shape", () => {
     // A Ubiquiti Enterprise 8 PoE is 248mm deep and 44mm tall; an ASUS
     // NUC 14 Pro in its tall chassis is 54mm tall.
     expect(() => assertFitsATray("ubiquiti-usw-enterprise-8-poe", 248, 44)).toThrow(/248mm deep.*192mm/);
-    expect(() => assertFitsATray("asus-nuc-14-pro-tall", 112, 54)).toThrow(/54mm tall.*41.7mm/);
-    expect(() => assertFitsATray("exactly-at-the-limits", 192, 41.7)).not.toThrow();
+    expect(() => assertFitsATray("asus-nuc-14-pro-tall", 112, 54)).toThrow(/54mm tall.*38.7mm/);
+    expect(() => assertFitsATray("protectli-vault-fw4b", 107.5, 39)).toThrow(/39mm tall.*38.7mm/);
+    expect(() => assertFitsATray("exactly-at-the-limits", 192, 38.7)).not.toThrow();
     expect(() => assertFitsATray("unmeasured-height", 100, null)).not.toThrow();
   });
 
@@ -153,12 +154,25 @@ describe("device row -> Device shape", () => {
       "Lenovo",
       "MikroTik",
       "NETGEAR",
-      "Protectli",
       "QNAP",
       "TP-Link",
       "Ubiquiti",
       "leftfootLabs",
     ]);
+  });
+
+  it("removes a device that no longer fits from a database seeded before — the 39mm Protectli FW4B", () => {
+    db.prepare(`INSERT INTO manufacturers (id, name, website) VALUES ('protectli', 'Protectli', NULL)`).run();
+    db.prepare(`INSERT INTO product_lines (id, manufacturer_id, name) VALUES ('protectli-vault', 'protectli', 'Vault')`).run();
+    db.prepare(
+      `INSERT INTO devices (id, name, manufacturer_id, product_line_id, u_height, depth_mm, weight_kg, wattage, width_mm, height_mm, source_url, source, status, is_kit_item)
+       VALUES ('protectli-vault-fw4b', 'Protectli Vault FW4B', 'protectli', 'protectli-vault', 1, 107.5, 0.5, 20, 115, 39, NULL, 'curated', 'approved', 0)`
+    ).run();
+    seed();
+    expect(getDevice("protectli-vault-fw4b")).toBeUndefined();
+    expect(db.prepare(`SELECT COUNT(*) AS n FROM manufacturers WHERE id = 'protectli'`).get()).toEqual({ n: 0 });
+    expect(db.prepare(`SELECT COUNT(*) AS n FROM product_lines WHERE id = 'protectli-vault'`).get()).toEqual({ n: 0 });
+    expect(getAllApprovedDevices().filter((d) => !d.isKitItem)).toHaveLength(43);
   });
 
   it("puts the widest device exactly at the face limit — Ubiquiti's 203mm Switch Ultra", () => {

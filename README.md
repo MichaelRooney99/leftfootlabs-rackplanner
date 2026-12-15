@@ -45,7 +45,8 @@ rack → shelf → device / keystone.
   Nothing that doesn't fit a 1U tray is accepted into the catalog: no
   wider than 203mm (the 208mm face less a 2.5mm edge margin each side),
   no deeper than 192mm (the deepest tray's floor) and no taller than
-  41.7mm (a 1U tray's room above its floor).
+  38.7mm (a 1U tray's room above its floor, less the 3mm the grid
+  bosses lift every device).
 - `keystones` — a single jack and a stacked pair turned sideways
   (`stack_count` 2). Their sizes are the footprint of the cage each needs
   in the faceplate, not the bare 14.5 × 16mm jack: single 15.0 × 22.2mm,
@@ -94,7 +95,8 @@ front face down; print it with supports set to build plate only (for the
 two tabs).
 
 Generated faceplates slide into the leftfootLabs tray — a one-time
-print (254mm wide, 44.2mm tall, honeycomb floor) in four depths:
+print (254mm wide, 44.2mm tall, honeycomb floor, mounting grid) in four
+depths:
 
 | Tray | Devices up to |
 |---|---|
@@ -107,6 +109,14 @@ Each is downloadable from the shelf picker, and the faceplate panel
 links the one the faceplate was built for. The front of every depth is
 identical, so any faceplate fits any of them. Print the tray once and
 swap faceplates as the layout changes.
+
+Every tray carries a mounting grid: bosses for M3 × 5mm × 4mm heat-set
+inserts (4.3mm pilot holes) every 25.7mm across and 29.7mm deep, on the
+honeycomb's own lattice. Inserts only need pressing where something
+bolts down — the grid is there so single-board computers and other
+boards can be mounted on carrier plates and moved without reprinting the
+tray. Devices that just sit on the tray rest on the boss tops, 3mm above
+the floor, and the faceplate's openings are raised to match.
 
 Dragging is optional. Click a part (or focus it and press Enter) to
 pick it up, then click a spot on a shelf — or use ←/→ to move 2mm

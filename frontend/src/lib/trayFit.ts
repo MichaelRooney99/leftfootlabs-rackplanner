@@ -45,6 +45,18 @@ export const FLOOR_THICKNESS = 2.5;
 // its tray's floor; standing on the floor keeps the plate a plain
 // rectangle and the floor uncut, for 0.8mm of height.)
 export const FACEPLATE_HEIGHT = TRAY_HEIGHT - FLOOR_THICKNESS; // 41.7
+
+// ── The mounting grid ────────────────────────────────────────────────
+// Every tray carries a grid of bosses for M3 heat-set inserts, so carrier
+// plates (single-board computers and the like) can be bolted down and
+// moved later without reprinting the tray. An insert needs more depth
+// than the 2.5mm floor has, so the bosses rise above it — and anything
+// set on the tray rests on their tops, 3mm up. That lift raises every
+// device's face on the faceplate and lowers the tallest device a tray
+// takes from 41.7mm to 38.7mm.
+export const GRID_BOSS_RISE = 3;
+export const DEVICE_LIFT = GRID_BOSS_RISE;
+export const MAX_DEVICE_HEIGHT = FACEPLATE_HEIGHT - DEVICE_LIFT; // 38.7
 // The faceplate's ends step down to tabs: the rear 2mm of the plate,
 // reaching past the face into the slots. No feet at the bottom corners.
 export const TAB_THICKNESS = 2;

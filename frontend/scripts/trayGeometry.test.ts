@@ -4,17 +4,21 @@ import {
   EAR_HOLE_CENTER_X,
   EAR_HOLE_Z,
   WALL_BACK_HEIGHT,
-  footCenter,
-  footLength,
+  FOOT_DEBOSS,
+  FOOT_HEEL_Y,
+  FOOT_LENGTH,
+  GRID_BOSS_DIAMETER,
+  GRID_PILOT_DEPTH,
+  GRID_PILOT_DIAMETER,
   floorHoles,
   generateTray,
+  gridPoints,
   honeycombCenters,
   loadManifold,
   toBinarySTL,
   ventPositions,
   wallHeightAt,
 } from "./trayGeometry";
-import { footprintPolygons } from "./footprint";
 import { exportFaceplateSTL, generateFaceplateGeometry } from "../src/lib/faceplateGeneration";
 import type { Keystone, PlacedShelf, Shelf } from "../src/lib/api";
 import {
@@ -22,6 +26,8 @@ import {
   FACEPLATE_HEIGHT,
   FACEPLATE_THICKNESS,
   FIT_CLEARANCE,
+  FLOOR_THICKNESS,
+  GRID_BOSS_RISE,
   SLOT_BOTTOM_Z,
   SLOT_FRONT_Y,
   SLOT_OUTER_X,
@@ -104,9 +110,9 @@ describe.each(TRAY_DEPTHS)("tray geometry, %imm deep", (depth) => {
     }
   });
 
-  it("matches the planned floor exactly: open at every hole centre, solid wherever the footprint outline crosses", () => {
+  it("matches the planned floor exactly: open at every hole centre, solid around the grid bosses", () => {
     // Every cell centre is either a hole in the 2D plan — and then the
-    // real floor is open there — or covered by the footprint outline (or
+    // real floor is open there — or under a grid boss's solid margin (or
     // a dropped sliver), and then the floor is solid there.
     // A centre that lands right on a clipped piece's edge is part hole,
     // part solid at probe scale — those are skipped as ambiguous, not
@@ -114,26 +120,55 @@ describe.each(TRAY_DEPTHS)("tray geometry, %imm deep", (depth) => {
     let checked = 0;
     for (const [x, y] of centers) {
       const f = holeFraction(x, y);
-      if (f > 0.999) expect(solidAt(x, y, 1.25)).toBe(false);
-      else if (f < 0.001) expect(solidAt(x, y, 1.25)).toBe(true);
+      // Probed low in the floor: a boss's pilot hole stops 0.7mm above the underside.
+      if (f > 0.999) expect(solidAt(x, y, 0.35)).toBe(false);
+      else if (f < 0.001) expect(solidAt(x, y, 0.35)).toBe(true);
       else continue;
       checked++;
     }
     expect(checked / centers.length).toBeGreaterThan(0.95);
-    // Most cells survive; the outline only takes the ones it crosses.
+    // Most cells survive; the bosses only take the cells they stand on.
     const open = centers.filter(([x, y]) => holeFraction(x, y) > 0.999).length;
     expect(open / centers.length).toBeGreaterThan(0.75);
   });
 
-  it("draws the footprint as a solid outline through the honeycomb, inside the honeycomb area", () => {
-    // The flattened footprint's own outline points sit in the middle of
-    // the band — every one of them must be solid floor.
-    const polys = footprintPolygons(footLength(depth), ...footCenter(depth));
-    for (const poly of polys) for (const [x, y] of poly) expect(solidAt(x, y, 1.25)).toBe(true);
-    // ...and the whole mark sits on the floor, clear of the slot lip and the back edge.
-    const ys = polys.flat().map(([, y]) => y);
-    expect(Math.min(...ys)).toBeGreaterThan(SLOT_FRONT_Y + SLOT_WIDTH + 2.8 + 4);
-    expect(Math.max(...ys)).toBeLessThan(depth - 4);
+  it("puts a grid boss on every 3rd cell across and every 4th row deep: 7 columns, rows to suit the depth", () => {
+    const points = gridPoints(depth);
+    const xs = [...new Set(points.map(([x]) => x.toFixed(3)))].map(Number).sort((a, b) => a - b);
+    const ys = [...new Set(points.map(([, y]) => y.toFixed(3)))].map(Number).sort((a, b) => a - b);
+    expect(xs.length).toBe(7);
+    expect(xs[3]).toBeCloseTo(0, 9); // centred
+    expect(xs[4] - xs[3]).toBeCloseTo(25.687, 2); // 3 cells of 8.562mm
+    expect(ys[1] - ys[0]).toBeCloseTo(29.66, 2); // 4 rows of 7.415mm
+    expect(ys.length).toBe({ 125: 4, 150: 5, 175: 5, 200: 6 }[depth]);
+    expect(points.length).toBe(7 * ys.length);
+    // Every boss stands where a cell would be — on the honeycomb's own lattice.
+    for (const [x, y] of points) expect(centers.some(([cx, cy]) => Math.hypot(cx - x, cy - y) < 1e-6)).toBe(true);
+  });
+
+  it("makes each boss solid around an insert's pilot hole, rising 3mm above the floor", () => {
+    const top = FLOOR_THICKNESS + GRID_BOSS_RISE;
+    const wallMid = (GRID_PILOT_DIAMETER / 2 + GRID_BOSS_DIAMETER / 2) / 2;
+    for (const [x, y] of gridPoints(depth)) {
+      expect(solidAt(x + wallMid, y, top - 0.2)).toBe(true); // boss wall, to its top
+      expect(solidAt(x + wallMid, y, top + 0.2)).toBe(false); // and no higher
+      expect(solidAt(x, y, top - 0.5)).toBe(false); // pilot hole, open at the top
+      expect(solidAt(x, y, top - GRID_PILOT_DEPTH + 0.2)).toBe(false); // ...4.8mm deep
+      expect(solidAt(x, y, top - GRID_PILOT_DEPTH - 0.3)).toBe(true); // blind: solid floor under it
+    }
+  });
+
+  it("debosses a left footprint into each wall's outside, toes forward, with no vent through it", () => {
+    // Probe the middle of the sole (front of the heel), 0.4mm into the wall.
+    const y = FOOT_HEEL_Y - FOOT_LENGTH * 0.3;
+    for (const side of [-1, 1]) {
+      expect(solidAt(side * (111 - FOOT_DEBOSS / 2), y, 20)).toBe(false); // the mark: cut into the face
+      expect(solidAt(side * (111 - FOOT_DEBOSS - 0.3), y, 20)).toBe(true); // ...only 0.8mm deep
+      expect(solidAt(side * (111 - FOOT_DEBOSS / 2), y, 3.5)).toBe(true); // wall below the mark untouched
+    }
+    for (const v of ventPositions(depth)) {
+      expect(v.y - 1.5 > FOOT_HEEL_Y || v.y + 1.5 < FOOT_HEEL_Y - FOOT_LENGTH).toBe(true);
+    }
   });
 
   it("slopes the side walls from full height behind the slots down to the back", () => {

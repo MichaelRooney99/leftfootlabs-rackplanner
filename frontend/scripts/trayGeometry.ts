@@ -2,6 +2,7 @@ import Module, { type Manifold as ManifoldT, type ManifoldToplevel } from "manif
 import {
   FACE_WIDTH,
   FLOOR_THICKNESS,
+  GRID_BOSS_RISE,
   SLOT_BOTTOM_Z,
   SLOT_FRONT_Y,
   SLOT_OUTER_X,
@@ -12,9 +13,9 @@ import {
 } from "../src/lib/trayFit";
 import { footprintPolygons } from "./footprint";
 
-// The leftfootLabs 10-inch tray: a 1U shelf with a honeycomb floor and a
-// slot at the front of each side wall that a faceplate drops into from
-// above. Built offline once per depth (scripts/generate-tray.ts) and shipped
+// The leftfootLabs 10-inch tray: a 1U shelf with a honeycomb floor, a
+// grid of bosses for heat-set inserts, and a slot at the front of each
+// side wall that a faceplate drops into from above. Built offline once per depth (scripts/generate-tray.ts) and shipped
 // as static STLs — the tray never changes, the faceplate in front of it
 // does. Every function here takes the tray's depth (125/150/175/200mm);
 // only things running front to back change with it.
@@ -53,18 +54,35 @@ export const HEX_RADIUS = 3.5; // centre to corner
 const HEX_WALL = 2.5; // solid between neighbouring cells
 const HONEYCOMB_MARGIN = 8; // solid border inside the walls, the front lip and the back edge
 
-// The footprint mark, traced through the honeycomb as a solid outline;
-// cells it crosses are clipped, the way the frame panel's cells are
-// clipped at the foot's edge. 4mm wide — a 2.5mm outline (the same as the
-// walls between cells) blended into the honeycomb and barely read.
-// Heel to toe along the tray's depth: 150mm on the 200mm tray, and the
-// same 50mm shorter than the tray on the others (75/100/125), so it
-// keeps the same proportion on every depth.
-export const footLength = (depth: TrayDepth) => depth - 50;
-const FOOT_OUTLINE_WIDTH = 4;
-// Clipping leaves some slivers too small to print cleanly as holes; any
-// hole piece smaller than this (a full cell is ~31.8mm²) stays solid.
+// Clipping cells around the grid bosses can leave slivers too small to
+// print cleanly as holes; any hole piece smaller than this (a full cell is
+// ~31.8mm²) stays solid.
 const MIN_HOLE_AREA = 4;
+
+// Mounting grid: a boss for an M3 × 5mm OD × 4mm heat-set insert at every
+// 3rd honeycomb cell across (25.7mm) and every 4th row deep (29.7mm),
+// standing where a cell would have been. The pilot hole came from a test
+// coupon of five sizes: 4.2mm pushed plastic up out of the hole, 4.4mm
+// sat well, 4.3mm splits them. The hole runs 0.8mm deeper than the
+// insert so the plastic it displaces has somewhere to go.
+// Bosses are printed on every tray; inserts only go where something
+// bolts down.
+const GRID_EVERY_CELLS = 3;
+const GRID_EVERY_ROWS = 4; // even, so every grid row is an unshifted honeycomb row
+export const GRID_BOSS_DIAMETER = 9;
+export const GRID_PILOT_DIAMETER = 4.3;
+export const GRID_PILOT_DEPTH = 4.8;
+// Solid floor kept around each boss before the honeycomb starts again.
+const GRID_BOSS_MARGIN = 1.5;
+
+// The footprint mark, debossed into the outside of each side wall: heel to
+// toe along the wall with the toes toward the front, walking out of the
+// rack. The same size on every depth — 45mm, a little under the 48.5mm
+// the 125mm tray's quicker wall slope leaves room for.
+export const FOOT_LENGTH = 45;
+export const FOOT_DEBOSS = 0.8;
+export const FOOT_HEEL_Y = 65; // toes at y = 20, heel at 65
+export const FOOT_CENTER_Z = 20;
 
 // Side walls: full height at the front, where the faceplate slots and the
 // ears need the stiffness, then sloping down to the back to save filament
@@ -94,10 +112,6 @@ const areaFor = (depth: TrayDepth) => ({
   yMin: LIP_BACK_Y + HONEYCOMB_MARGIN,
   yMax: depth - HONEYCOMB_MARGIN,
 });
-export function footCenter(depth: TrayDepth): [number, number] {
-  const area = areaFor(depth);
-  return [0, (area.yMin + area.yMax) / 2];
-}
 
 // Centres of every whole cell inside the honeycomb area. Cells with a
 // corner pointing along Y tile in rows: row pitch (across-flats + wall)·√3/2,
@@ -120,10 +134,13 @@ export function honeycombCenters(depth: TrayDepth): [number, number][] {
   return centers;
 }
 
-// Wall vents: centre Y, and how far up the vent reaches there.
+// Wall vents: centre Y, and how far up the vent reaches there. None where
+// the footprint mark is debossed (3mm of solid wall kept around it).
 export function ventPositions(depth: TrayDepth): { y: number; top: number }[] {
   const vents: { y: number; top: number }[] = [];
+  const [footFront, footBack] = [FOOT_HEEL_Y - FOOT_LENGTH - 3, FOOT_HEEL_Y + 3];
   for (let y = LIP_BACK_Y + 15; y + VENT_WIDTH / 2 <= depth - 12; y += VENT_PITCH) {
+    if (y + VENT_WIDTH / 2 > footFront && y - VENT_WIDTH / 2 < footBack) continue;
     // The wall slopes down toward the back, so the lower edge of the vent's
     // back side is what limits it.
     const top = Math.min(VENT_MAX_TOP_Z, wallHeightAt(y + VENT_WIDTH / 2, depth) - VENT_TOP_MARGIN);
@@ -144,8 +161,35 @@ export function loadManifold(): Promise<ManifoldToplevel> {
   return instance;
 }
 
-// Every hole through the floor, in 2D: the honeycomb cells, minus a solid
-// band tracing the footprint mark, minus any piece too small to print.
+// Grid boss centres: honeycomb cell centres on every GRID_EVERY_ROWS-th row
+// and every GRID_EVERY_CELLS-th cell, counted out from the centre cell.
+export function gridPoints(depth: TrayDepth): [number, number][] {
+  const area = areaFor(depth);
+  const dx = HEX_RADIUS * Math.sqrt(3) + HEX_WALL;
+  const dy = (dx * Math.sqrt(3)) / 2;
+  const r = GRID_BOSS_DIAMETER / 2;
+  const points: [number, number][] = [];
+  for (let y = area.yMin + HEX_RADIUS; y + HEX_RADIUS <= area.yMax; y += GRID_EVERY_ROWS * dy) {
+    const reach = Math.floor((area.xMax - r) / (GRID_EVERY_CELLS * dx));
+    for (let k = -reach; k <= reach; k++) points.push([k * GRID_EVERY_CELLS * dx, y]);
+  }
+  return points;
+}
+
+// The footprint as it's cut into a wall, in the wall's own Y–Z plane:
+// toes toward the front. The right wall's mark is drawn so it reads as a
+// left foot from outside; the left wall's is turned upside down, because
+// mirroring it across the tray would otherwise make it a right foot.
+export function wallFootprint(side: 1 | -1): [number, number][][] {
+  const centerY = FOOT_HEEL_Y - FOOT_LENGTH / 2;
+  return footprintPolygons(FOOT_LENGTH, 0, 0).map((poly) => {
+    const placed = poly.map(([x, y]) => [centerY - y, FOOT_CENTER_Z + side * x] as [number, number]);
+    return side === -1 ? placed.reverse() : placed; // the left wall's flip turns the winding; keep it counter-clockwise
+  });
+}
+
+// Every hole through the floor, in 2D: the honeycomb cells, minus solid
+// floor under and around each grid boss, minus any piece too small to print.
 export async function floorHoles(depth: TrayDepth) {
   const { CrossSection } = await loadManifold();
   // Circle with 6 segments = a hexagon with a corner on +X; turning it 30°
@@ -153,12 +197,10 @@ export async function floorHoles(depth: TrayDepth) {
   const cells = CrossSection.union(
     honeycombCenters(depth).map(([x, y]) => CrossSection.circle(HEX_RADIUS, 6).rotate(30).translate([x, y]))
   );
-  const foot = CrossSection.union(
-    footprintPolygons(footLength(depth), ...footCenter(depth)).map((poly) => new CrossSection([poly]))
+  const bosses = CrossSection.union(
+    gridPoints(depth).map(([x, y]) => CrossSection.circle(GRID_BOSS_DIAMETER / 2 + GRID_BOSS_MARGIN, 48).translate([x, y]))
   );
-  const half = FOOT_OUTLINE_WIDTH / 2;
-  const outline = foot.offset(half, "Round").subtract(foot.offset(-half, "Round"));
-  const pieces = cells.subtract(outline).decompose().filter((piece) => piece.area() >= MIN_HOLE_AREA);
+  const pieces = cells.subtract(bosses).decompose().filter((piece) => piece.area() >= MIN_HOLE_AREA);
   return CrossSection.union(pieces);
 }
 
@@ -195,7 +237,20 @@ export async function generateTray(depth: TrayDepth): Promise<ManifoldT> {
   const cornerBlock = box(FACE_WIDTH / 2, WALL_INNER_X, 0, LIP_BACK_Y, 0, H);
   const ear = box(WALL_OUTER_X, TRAY_WIDTH / 2, 0, EAR_THICKNESS, 0, H);
 
-  const body = Manifold.union([floor, wall, mirrored(wall), cornerBlock, mirrored(cornerBlock), ear, mirrored(ear)]);
+  // Grid bosses, standing on the floor, each with an insert's pilot hole.
+  const bossHeight = FLOOR_THICKNESS + GRID_BOSS_RISE;
+  const bosses = gridPoints(depth).map(([x, y]) =>
+    Manifold.cylinder(bossHeight, GRID_BOSS_DIAMETER / 2, GRID_BOSS_DIAMETER / 2, 64).translate([x, y, 0])
+  );
+  const pilots = gridPoints(depth).map(([x, y]) =>
+    Manifold.cylinder(GRID_PILOT_DEPTH + OVERCUT, GRID_PILOT_DIAMETER / 2, GRID_PILOT_DIAMETER / 2, 48).translate([
+      x,
+      y,
+      bossHeight - GRID_PILOT_DEPTH,
+    ])
+  );
+
+  const body = Manifold.union([floor, wall, mirrored(wall), cornerBlock, mirrored(cornerBlock), ear, mirrored(ear), ...bosses]);
 
   // Faceplate slots: open at the top and toward the face, so the plate's
   // tabs drop straight down into them.
@@ -222,7 +277,15 @@ export async function generateTray(depth: TrayDepth): Promise<ManifoldT> {
     return [vent, mirrored(vent)];
   });
 
-  const tray = body.subtract(Manifold.union([slot, mirrored(slot), ...earSlots, ...vents]));
+  // Footprint mark: drawn in the wall's Y–Z plane and extruded into the
+  // wall from its outside face, the same rotation the wall profile uses.
+  const deboss = (side: 1 | -1) =>
+    Manifold.extrude(new CrossSection(wallFootprint(side)), FOOT_DEBOSS + OVERCUT)
+      .rotate([90, 0, 90])
+      .translate([WALL_OUTER_X - FOOT_DEBOSS, 0, 0]);
+  const marks = [deboss(1), mirrored(deboss(-1))];
+
+  const tray = body.subtract(Manifold.union([slot, mirrored(slot), ...earSlots, ...vents, ...pilots, ...marks]));
   if (tray.status() !== "NoError") throw new Error(`Tray geometry is invalid: ${tray.status()}`);
   return tray;
 }

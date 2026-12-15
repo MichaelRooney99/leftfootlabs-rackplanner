@@ -1,5 +1,51 @@
 # Changelog
 
+## 2026-12-15 — Tray Mounting Grid
+
+### Summary
+Every tray now has a grid of bosses for M3 heat-set inserts, the first
+step toward a reusable tray: boards like Raspberry Pis will mount on
+carrier plates bolted to the grid and move without reprinting the tray.
+The footprint mark moved off the floor to make room, debossed into the
+outside of each side wall, walking out of the rack. Devices now rest on
+the boss tops, 3mm up, so faceplate openings rise to match and the
+tallest device a tray takes drops to 38.7mm.
+
+### Added
+- Grid bosses on all four tray depths: 9mm across, rising 3mm above the
+  floor, every 3rd honeycomb cell across (25.7mm, 7 columns) and every
+  4th row deep (29.7mm; 4 rows on the 125mm tray up to 6 on the 200mm).
+  Each has a blind 4.3mm pilot hole, 4.8mm deep, for an M3 × 5mm OD ×
+  4mm insert. The pilot size came from a printed coupon of five sizes.
+- The footprint mark debossed 0.8mm into the outside of each side wall:
+  45mm heel to toe, toes toward the front, the same on every depth. Each
+  wall's mark reads as a left foot from outside.
+- `DEVICE_LIFT` and `MAX_DEVICE_HEIGHT` in `trayFit.ts`, shared by the
+  tray and the faceplate generator.
+- Tests: the grid's layout and lattice, each boss's wall, pilot hole and
+  solid floor beneath it, the wall marks and the vents kept clear of
+  them, lifted faceplate openings, and an older database losing the
+  Protectli.
+
+### Changed
+- Faceplate device openings start 2.5mm up the plate and run to 0.5mm
+  above the lifted device, still capped by the 2mm top strip.
+- The seed's height limit is 38.7mm (was 41.7mm).
+- The first four wall vents give way to the footprint mark.
+- Regenerated all four tray STLs.
+
+### Removed
+- The footprint outline in the tray floor.
+- The Protectli Vault FW4B (39mm tall) from the catalog. Databases that
+  already have it lose the row, along with Protectli's now-empty
+  manufacturer and product line.
+
+### Investigated
+- Shorter bosses (1.5mm rise, holes through the floor) would have kept
+  the 41.7mm limit, but plastic pushed out by an insert would bulge the
+  tray's underside toward the gear below. The 3mm rise was chosen; a
+  later option is a 2U mode for devices too tall for one tray.
+
 ## 2026-12-15 — Catalog: Commonly Racked 10-inch Gear
 
 ### Summary

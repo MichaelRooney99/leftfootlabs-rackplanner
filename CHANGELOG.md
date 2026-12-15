@@ -39,6 +39,9 @@ until the catalog is big enough to need it.
   reach existing databases.
 - Wattage for the PCs is their 35W processor class, the same convention
   the M920q already used.
+- The Catalog no longer lists the leftfootLabs rack kit: it's a product
+  record, not something placed on a shelf. It stays in the data and the
+  API.
 
 ### Investigated
 - Raspberry Pi 4 and 5: the official product briefs give the board

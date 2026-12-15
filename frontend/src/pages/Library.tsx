@@ -39,7 +39,10 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
   const listedShelves = shelves?.filter((s) => !s.isRetired) ?? null;
   const offered = shelves ? offeredShelfIds(savedShelfIds, shelves) : new Set<string>();
 
-  const matching = useMemo(() => devices?.filter((d) => matchesQuery(d, query)) ?? null, [devices, query]);
+  // The rack kit is a product record, not something you place on a shelf,
+  // so the Catalog doesn't list it. It stays in the data (and the API).
+  const listedDevices = useMemo(() => devices?.filter((d) => !d.isKitItem) ?? null, [devices]);
+  const matching = useMemo(() => listedDevices?.filter((d) => matchesQuery(d, query)) ?? null, [listedDevices, query]);
   const groups = useMemo(() => (matching ? groupByManufacturer(matching) : []), [matching]);
   // Said out loud as the results change; empty when there's no query, so
   // the full list loading isn't announced as a "match".
@@ -142,10 +145,10 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
         </p>
 
         {!error && devices === null && <p className="state-message">Loading devices…</p>}
-        {devices !== null && devices.length === 0 && (
+        {listedDevices !== null && listedDevices.length === 0 && (
           <p className="state-message">No devices in the catalog yet.</p>
         )}
-        {devices !== null && devices.length > 0 && matching !== null && matching.length === 0 && (
+        {listedDevices !== null && listedDevices.length > 0 && matching !== null && matching.length === 0 && (
           <p className="state-message">
             No devices match “{query.trim()}”.{" "}
             <button type="button" className="link-button" onClick={() => setQuery("")}>
@@ -179,23 +182,16 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
                   {group.devices.map((d) => (
                     <tr key={d.id}>
                       <td className="select-col">
-                        {/* Kit items ship with a shelf rather than being
-                            placed on one, so there's nothing to pick. */}
-                        {!d.isKitItem && (
-                          <input
-                            type="checkbox"
-                            className="build-select"
-                            checked={selectedDeviceIds.has(d.id)}
-                            onChange={() => onToggleDevice(d.id)}
-                            aria-label={`Use ${d.name} in my build`}
-                          />
-                        )}
+                        <input
+                          type="checkbox"
+                          className="build-select"
+                          checked={selectedDeviceIds.has(d.id)}
+                          onChange={() => onToggleDevice(d.id)}
+                          aria-label={`Use ${d.name} in my build`}
+                        />
                       </td>
                       <td>
-                        <span className="item-name">
-                          {d.name}
-                          {d.isKitItem && <span className="kit-badge">kit</span>}
-                        </span>
+                        <span className="item-name">{d.name}</span>
                         <span className="item-manufacturer">
                           {d.productLine}
                           {d.productLine && d.sourceUrl && " · "}
@@ -209,8 +205,6 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
                       <td className="numeric">
                         {d.widthMm !== null ? (
                           d.widthMm
-                        ) : d.isKitItem ? (
-                          <span className="unmeasured">—</span>
                         ) : (
                           <span className="unmeasured" title="No published width, so the faceplate can't cut an opening for it">
                             no cutout

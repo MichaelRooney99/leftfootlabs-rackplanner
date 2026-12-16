@@ -10,8 +10,14 @@ import {
   RASPBERRY_PI_B,
   STANDOFF_DIAMETER,
   STANDOFF_HEIGHT,
+  PLATE_FRAME,
+  WINDOW_MARGIN,
   boardBottomZ,
+  fitFootprint,
   footholdUnder,
+  keepOuts,
+  plateFootprint,
+  plateHoneycomb,
   generateCarrierPlate,
   generateStandInBoard,
   plateScrewRows,
@@ -57,8 +63,10 @@ describe("Raspberry Pi Model B layout", () => {
 });
 
 describe("carrier plate", () => {
-  it("is one closed solid with the board's outline: two slots are its only through-holes", () => {
-    expect(plate.genus()).toBe(2);
+  it("is one closed solid with the board's outline: through it, two slots, the footprint's sole and toes, and the honeycomb", async () => {
+    const cells = (await plateHoneycomb(pi)).decompose().length;
+    expect(cells).toBeGreaterThan(40);
+    expect(plate.genus()).toBe(2 + 5 + cells);
     const box = plate.boundingBox();
     expect(box.min[0]).toBeCloseTo(-28, 6);
     expect(box.max[0]).toBeCloseTo(28, 6);
@@ -96,7 +104,37 @@ describe("carrier plate", () => {
       expect(solidAt(plate, GRID_PITCH_X / 2 + PLATE_SLOT_WIDTH / 2 + 0.3, y, 1.5)).toBe(true);
       expect(solidAt(plate, 0, y + PLATE_SLOT_WIDTH / 2 + 0.3, 1.5)).toBe(true);
     }
-    expect(solidAt(plate, 0, 43.6, 1.5)).toBe(true); // the middle row isn't slotted
+  });
+
+  it("cuts the largest footprint that fits, toes toward the ports, reading as a left foot from above", async () => {
+    const { length, centerY } = await fitFootprint(pi);
+    expect(length).toBe(50.5);
+    const polys = plateFootprint(length, centerY);
+    const centroid = (poly: [number, number][]) => [poly.reduce((a, p) => a + p[0], 0) / poly.length, poly.reduce((a, p) => a + p[1], 0) / poly.length];
+    const [sole, ...toes] = polys;
+    const area = (poly: [number, number][]) => Math.abs(poly.reduce((a, p, i) => a + p[0] * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * p[1], 0) / 2);
+    for (const toe of toes) expect(centroid(toe)[1]).toBeLessThan(centroid(sole)[1]); // toes forward
+    const bigToe = toes.reduce((a, b) => (area(a) > area(b) ? a : b));
+    expect(centroid(bigToe)[0]).toBeLessThan(0); // toes forward, seen from above: a left foot's big toe is on the left
+    expect(solidAt(plate, ...(centroid(sole) as [number, number]), 1.5)).toBe(false);
+  });
+
+  it("keeps 2.5mm of plate round every standoff, slot and the footprint, and a 3mm frame, clear of every window", async () => {
+    const { CrossSection } = await loadManifold();
+    const { length, centerY } = await fitFootprint(pi);
+    const foot = new CrossSection(plateFootprint(length, centerY));
+    const honeycomb = await plateHoneycomb(pi);
+    const windows = CrossSection.union([foot, honeycomb]);
+    expect(windows.intersect(await keepOuts(pi)).area()).toBeLessThan(1e-6);
+    // ...and a 2.5mm rib between the footprint and the honeycomb round it.
+    expect(honeycomb.intersect(foot.offset(WINDOW_MARGIN - 0.01, "Round", 2, 48)).area()).toBeLessThan(1e-6);
+    const inner = CrossSection.square([pi.widthMm - 2 * PLATE_FRAME, pi.depthMm - 2 * PLATE_FRAME]).translate([-pi.widthMm / 2 + PLATE_FRAME, PLATE_FRAME]);
+    expect(windows.subtract(inner).area()).toBeLessThan(1e-6);
+    expect(WINDOW_MARGIN).toBe(2.5);
+  });
+
+  it("weighs about 11g — under two thirds of the solid plate's 18g", () => {
+    expect((plate.volume() / 1000) * 1.27).toBeLessThan(11.5);
   });
 
   it("lands a foothold in its slots wherever the board sits across the tray", () => {

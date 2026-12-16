@@ -22,6 +22,15 @@ planner yet.
     lands in each slot wherever the board sits across a tray.
   - The board's port edge sits 0.5mm behind the faceplate, so its ports
     reach into the faceplate's opening.
+  - Windows through the plate, to save filament and let air rise past
+    the tray's honeycomb under the board:
+    - the leftfootLabs footprint in the middle, toes toward the ports,
+      sized to the largest that fits (50.5mm on the Pi plate);
+    - the tray's honeycomb (3.5mm cells, 2.5mm walls) everywhere else
+      there's room.
+
+    Every window keeps 2.5mm of plate round each standoff, slot and the
+    footprint, and a 3mm frame round the edge.
   - A stand-in board: the board's outline at 1.6mm, its holes, and a
     ridge marking the port edge.
 - Raspberry Pi Model B layout from the Pi 5 mechanical drawing: 85 × 56mm,
@@ -31,12 +40,15 @@ planner yet.
   `trayFit.ts`. A test checks the tray's bosses land on them at every
   depth.
 - Tests:
-  - the plate is one closed solid with only its two slots through it;
+  - the plate is one closed solid;
   - its standoffs and pilots are where the board's holes are;
   - its slots sit on grid rows and are cut through, one column long;
+  - the footprint window is a left foot with its toes forward, and every
+    window stays clear of the standoffs, slots, footprint and frame;
   - a boss lands in the slots at every position across the tray;
   - the stand-in board has the right outline and holes.
-- STLs: `leftfootlabs-carrier-plate-raspberry-pi-model-b.stl` (≈ 18g)
+- STLs: `leftfootlabs-carrier-plate-raspberry-pi-model-b.stl` (≈ 11.1g,
+  down from 18g solid; a published hex-pattern Pi plate is about 12.6g)
   and `leftfootlabs-stand-in-raspberry-pi-model-b.stl` (≈ 10g).
 
 ### Changed
@@ -49,6 +61,8 @@ planner yet.
   corners and standoffs met the cuts. Since a plate never changes per
   layout, it moved to a build-time `manifold-3d` script, whose output
   is always a closed solid.
+- A first print used two long side windows instead of the honeycomb:
+  lighter, but neither useful nor good-looking, so they were replaced.
 - Placed in the 125mm tray at four positions across it, the plate never
   overlaps the tray, and both slots land on bosses each time.
 

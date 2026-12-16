@@ -1,5 +1,6 @@
 import type { Manifold as ManifoldT } from "manifold-3d";
 import { loadManifold } from "./trayGeometry";
+import { footprintPolygons } from "./footprint";
 import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID_TOP_Z } from "../src/lib/trayFit";
 
 // Carrier plates: how a bare board (a Raspberry Pi, a dev kit, a small
@@ -82,6 +83,19 @@ export const BOARD_FRONT_Y = FACEPLATE_THICKNESS + BOARD_FACEPLATE_GAP; // 5.5, 
 const SEGMENTS = 48;
 const OVERCUT = 1;
 
+// Windows through the plate, to save filament and let air rise past the
+// tray's honeycomb under the board: the leftfootLabs footprint in the
+// middle, toes toward the ports, and the tray's own honeycomb (3.5mm
+// cells, 2.5mm walls) everywhere else there's room. At least
+// WINDOW_MARGIN of plate is kept round every standoff, slot and the
+// footprint, and PLATE_FRAME along the plate's edges.
+export const PLATE_FRAME = 3;
+export const WINDOW_MARGIN = 2.5;
+const HEX_RADIUS = 3.5;
+const HEX_WALL = 2.5;
+// Cells clipped smaller than this (a whole one is ~31.8mm²) stay solid.
+const MIN_CELL_AREA = 4;
+
 // The grid rows under a board, in plate y: every row the plate covers
 // with room for a slot (half its width and 1mm of plate past it).
 export function plateSlotRows(board: BoardMount): number[] {
@@ -126,6 +140,76 @@ async function outline(board: BoardMount, thickness: number): Promise<ManifoldT>
   return Manifold.extrude(CrossSection.hull(corners), thickness);
 }
 
+type Pt = [number, number];
+
+// The footprint as it's cut through a plate: centred across it, toes
+// forward (toward the port edge) — turned 180° from how footprint.ts
+// draws it, a rotation, so it still reads as a left foot from above.
+export function plateFootprint(length: number, centerY: number): Pt[][] {
+  return footprintPolygons(length, 0, 0).map((poly) => poly.map(([x, y]) => [-x, centerY - y] as Pt));
+}
+
+// Everything the windows have to stay clear of, as circles and
+// rectangles grown by WINDOW_MARGIN: standoffs and slots.
+export async function keepOuts(board: BoardMount) {
+  const { CrossSection } = await loadManifold();
+  const half = GRID_PITCH_X / 2;
+  const standoffs = holeCentres(board).map(([x, y]) => CrossSection.circle(STANDOFF_DIAMETER / 2, SEGMENTS).translate([x, y]));
+  const slots = plateScrewRows(board).map((y) =>
+    CrossSection.hull([
+      CrossSection.circle(PLATE_SLOT_WIDTH / 2, SEGMENTS).translate([-half, y]),
+      CrossSection.circle(PLATE_SLOT_WIDTH / 2, SEGMENTS).translate([half, y]),
+    ])
+  );
+  return CrossSection.union([...standoffs, ...slots]).offset(WINDOW_MARGIN, "Round", 2, SEGMENTS);
+}
+
+// The largest footprint (to 0.5mm) that fits inside the plate's frame and
+// clear of every keep-out, and where its centre sits.
+export async function fitFootprint(board: BoardMount): Promise<{ length: number; centerY: number }> {
+  const { CrossSection } = await loadManifold();
+  const inner = CrossSection.square([board.widthMm - 2 * PLATE_FRAME, board.depthMm - 2 * PLATE_FRAME]).translate([
+    -board.widthMm / 2 + PLATE_FRAME,
+    PLATE_FRAME,
+  ]);
+  const blocked = await keepOuts(board);
+  let best = { length: 0, centerY: 0 };
+  for (let length = 20; length <= board.depthMm; length += 0.5) {
+    for (let centerY = PLATE_FRAME + length / 2; centerY <= board.depthMm - PLATE_FRAME - length / 2; centerY += 0.5) {
+      const foot = new CrossSection(plateFootprint(length, centerY));
+      const outside = foot.subtract(inner).area();
+      if (outside < 1e-6 && foot.intersect(blocked).area() < 1e-6) best = { length, centerY };
+    }
+  }
+  if (best.length === 0) throw new Error(`No room for a footprint on ${board.id}'s plate.`);
+  return best;
+}
+
+// The honeycomb: cells on a lattice centred on the plate, clipped to the
+// frame and kept WINDOW_MARGIN clear of the standoffs, slots and footprint.
+export async function plateHoneycomb(board: BoardMount) {
+  const { CrossSection } = await loadManifold();
+  const { length, centerY } = await fitFootprint(board);
+  const inner = CrossSection.square([board.widthMm - 2 * PLATE_FRAME, board.depthMm - 2 * PLATE_FRAME]).translate([
+    -board.widthMm / 2 + PLATE_FRAME,
+    PLATE_FRAME,
+  ]);
+  const foot = new CrossSection(plateFootprint(length, centerY)).offset(WINDOW_MARGIN, "Round", 2, 48);
+  const allowed = inner.subtract(await keepOuts(board)).subtract(foot);
+  const dx = HEX_RADIUS * Math.sqrt(3) + HEX_WALL;
+  const dy = (dx * Math.sqrt(3)) / 2;
+  const cells = [];
+  for (let row = -10; row <= 10; row++) {
+    const y = board.depthMm / 2 + row * dy;
+    for (let col = -6; col <= 6; col++) {
+      const x = col * dx + (row % 2 ? dx / 2 : 0);
+      cells.push(CrossSection.circle(HEX_RADIUS, 6).rotate(30).translate([x, y]));
+    }
+  }
+  const pieces = CrossSection.union(cells).intersect(allowed).decompose().filter((piece) => piece.area() >= MIN_CELL_AREA);
+  return CrossSection.union(pieces);
+}
+
 export async function generateCarrierPlate(board: BoardMount): Promise<ManifoldT> {
   const { Manifold } = await loadManifold();
   const top = PLATE_THICKNESS + STANDOFF_HEIGHT;
@@ -141,7 +225,16 @@ export async function generateCarrierPlate(board: BoardMount): Promise<ManifoldT
   const slotEnd = (x: number, y: number) =>
     Manifold.cylinder(PLATE_THICKNESS + 2 * OVERCUT, PLATE_SLOT_WIDTH / 2, PLATE_SLOT_WIDTH / 2, SEGMENTS).translate([x, y, -OVERCUT]);
   const slots = plateScrewRows(board).map((y) => Manifold.hull([slotEnd(-half, y), slotEnd(half, y)]));
-  return body.subtract(Manifold.union([...pilots, ...slots]));
+
+  const { CrossSection } = await loadManifold();
+  const { length, centerY } = await fitFootprint(board);
+  const foot = new CrossSection(plateFootprint(length, centerY));
+  const windows = Manifold.extrude(CrossSection.union([foot, await plateHoneycomb(board)]), PLATE_THICKNESS + 2 * OVERCUT).translate([
+    0,
+    0,
+    -OVERCUT,
+  ]);
+  return body.subtract(Manifold.union([...pilots, ...slots, windows]));
 }
 
 // A printed stand-in for a board that isn't on hand: its outline, its

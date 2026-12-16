@@ -5,6 +5,7 @@ import {
   generateFaceplateGeometry,
   exportFaceplateSTL,
   DEVICE_CUTOUT_BOTTOM_STRIP,
+  DEVICE_CUTOUT_TOP_STRIP,
   DEVICE_CUTOUT_CLEARANCE,
   KEYSTONE_CAGE_DEPTH,
 } from "./faceplateGeneration";
@@ -220,8 +221,9 @@ describe("device cutouts", () => {
   });
 
   it("stops a tall device's opening at the top strip, keeping the frame closed", () => {
-    // The M920q (37mm) lifted 3mm reaches 40mm — past the 39.7mm the 2mm top strip allows.
-    const opening = (179 + 2 * DEVICE_CUTOUT_CLEARANCE) * (FACEPLATE_HEIGHT - 2 - (DEVICE_LIFT - DEVICE_CUTOUT_CLEARANCE));
+    // The M920q (37mm) lifted 3mm reaches 40mm — past the 38.7mm the 3mm top strip allows.
+    expect(DEVICE_CUTOUT_TOP_STRIP).toBe(3);
+    const opening = (179 + 2 * DEVICE_CUTOUT_CLEARANCE) * (FACEPLATE_HEIGHT - 3 - (DEVICE_LIFT - DEVICE_CUTOUT_CLEARANCE));
     const removed = plainVolume - measurements.measureVolume(generate(placement([], [[M920Q, 26.5]])));
     expect(removed).toBeCloseTo(opening * FACEPLATE_THICKNESS, 3);
     expect(DEVICE_CUTOUT_BOTTOM_STRIP).toBeLessThan(DEVICE_LIFT - DEVICE_CUTOUT_CLEARANCE);

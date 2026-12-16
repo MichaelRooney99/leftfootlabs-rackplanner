@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-16 — Faceplate: Thicker Top Strip
+
+### Summary
+First print of the grid tray with an M920q faceplate: the bottom of the
+opening lines up with the boss tops and the side clearance is right, but
+a visible gap was left above the PC. A 1-litre PC lifted 3mm reaches the
+top strip, so the strip sets that gap; it is now 3mm instead of 2.
+
+### Changed
+- `DEVICE_CUTOUT_TOP_STRIP` 2 → 3mm: device openings end at most 38.7mm
+  up the plate (was 39.7mm). Shorter devices, whose openings stop 0.5mm
+  above them, are unchanged.
+
+### Investigated
+- Load test on the grid tray, rack-mounted: 10 lb at the centre easily,
+  12.5 lb shifted side to side — stronger than the tray before the grid.
+- The wall footprint deboss printed cleanly.
+
 ## 2026-12-15 — Tray Mounting Grid
 
 ### Summary

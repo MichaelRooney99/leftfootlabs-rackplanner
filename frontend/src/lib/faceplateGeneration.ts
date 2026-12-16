@@ -65,7 +65,11 @@ export const DEVICE_CUTOUT_CLEARANCE = 0.5;
 // The device rests on the tray's grid bosses, 3mm above the floor the
 // plate stands on, so the bottom strip sits below the device entirely.
 export const DEVICE_CUTOUT_BOTTOM_STRIP = 2;
-export const DEVICE_CUTOUT_TOP_STRIP = 2;
+// 3mm at the top: with devices lifted onto the bosses, a 1-litre PC's
+// opening reaches this strip, and the 2mm strip left a visible gap above
+// a real M920q's face (its front sits a little lower than Lenovo's 37mm
+// overall height). An opening now ends at most 38.7mm up the plate.
+export const DEVICE_CUTOUT_TOP_STRIP = 3;
 
 // Boxes are given in "design" coordinates — x along the face from its left
 // edge (as seen from the front), y up from the plate's bottom edge, d the

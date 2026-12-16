@@ -57,6 +57,7 @@ export const FACEPLATE_HEIGHT = TRAY_HEIGHT - FLOOR_THICKNESS; // 41.7
 export const GRID_BOSS_RISE = 3;
 export const DEVICE_LIFT = GRID_BOSS_RISE;
 export const MAX_DEVICE_HEIGHT = FACEPLATE_HEIGHT - DEVICE_LIFT; // 38.7
+
 // The faceplate's ends step down to tabs: the rear 2mm of the plate,
 // reaching past the face into the slots. No feet at the bottom corners.
 export const TAB_THICKNESS = 2;
@@ -69,3 +70,13 @@ export const SLOT_FRONT_Y = FACEPLATE_THICKNESS - TAB_THICKNESS - FIT_CLEARANCE 
 // The slots stop at the floor surface — the same surface the plate
 // stands on — so nothing is cut into the floor.
 export const SLOT_BOTTOM_Z = FLOOR_THICKNESS; // 2.5
+
+// Where the grid's bosses (footholds) stand, for parts that bolt to them.
+// The tray generator lays the bosses on its honeycomb — every 3rd cell
+// across and every 4th row deep, the first row 19.45mm behind the tray's
+// front — and its test checks they land exactly here.
+const HONEYCOMB_PITCH_X = 3.5 * Math.sqrt(3) + 2.5; // 8.562: a cell across its flats, plus one wall
+export const GRID_PITCH_X = 3 * HONEYCOMB_PITCH_X; // 25.687
+export const GRID_PITCH_Y = 4 * ((HONEYCOMB_PITCH_X * Math.sqrt(3)) / 2); // 29.661
+export const GRID_FIRST_ROW_Y = SLOT_FRONT_Y + SLOT_WIDTH + 2.8 + 8 + 3.5; // 19.45: slot lip, solid margin, half a cell
+export const GRID_TOP_Z = FLOOR_THICKNESS + GRID_BOSS_RISE; // 5.5: boss tops, where devices and plates rest

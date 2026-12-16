@@ -293,12 +293,12 @@ export async function generateTray(depth: TrayDepth): Promise<ManifoldT> {
 // Binary STL from a manifold mesh. Vertices are shared by index in the
 // mesh, so every triangle edge lands on exactly the same coordinates as
 // its neighbour's — the file re-imports watertight.
-export function toBinarySTL(tray: ManifoldT, depth?: TrayDepth): Uint8Array {
+export function toBinarySTL(tray: ManifoldT, depth?: TrayDepth, title?: string): Uint8Array {
   const mesh = tray.getMesh();
   const { vertProperties: p, triVerts, numProp } = mesh;
   const triangles = triVerts.length / 3;
   const out = new DataView(new ArrayBuffer(84 + triangles * 50));
-  const header = depth ? `leftfootLabs 10-inch tray, ${depth}mm` : "leftfootLabs 10-inch tray";
+  const header = title ?? (depth ? `leftfootLabs 10-inch tray, ${depth}mm` : "leftfootLabs 10-inch tray");
   for (let i = 0; i < header.length; i++) out.setUint8(i, header.charCodeAt(i));
   out.setUint32(80, triangles, true);
 

@@ -1,5 +1,57 @@
 # Changelog
 
+## 2026-12-16 — Carrier Plates: Raspberry Pi Model B
+
+### Summary
+The first carrier plate: the part a bare board screws to, which in turn
+bolts to a tray's grid. It's for the Raspberry Pi Model B layout (3B,
+3B+, 4B and 5 share it). A plate is the same wherever its board sits and
+on every tray depth, so plates are generated once per board model and
+served as files, like the trays. A printable stand-in board comes with
+it for test-fitting without a Pi on hand. Boards aren't placeable in the
+planner yet.
+
+### Added
+- `scripts/carrierPlate.ts` and `npm run generate:plates`:
+  - The plate: the board's outline, 3mm thick, with a 6.4mm standoff
+    rising 5mm under each board hole. Each standoff has a blind pilot
+    for an M2.5 heat-set insert: 3.2mm, provisional until an M2.5
+    coupon is printed.
+  - Two M3 slots, each one grid column (25.7mm) long. They sit on the
+    first and third grid rows under the board (59.3mm apart), so a boss
+    lands in each slot wherever the board sits across a tray.
+  - The board's port edge sits 0.5mm behind the faceplate, so its ports
+    reach into the faceplate's opening.
+  - A stand-in board: the board's outline at 1.6mm, its holes, and a
+    ridge marking the port edge.
+- Raspberry Pi Model B layout from the Pi 5 mechanical drawing: 85 × 56mm,
+  Ø2.7mm holes 58 × 49mm apart, 3.5mm in from the end away from the
+  ports. PCB thickness isn't on the drawing; 1.6mm stands in.
+- `GRID_PITCH_X`, `GRID_PITCH_Y`, `GRID_FIRST_ROW_Y` and `GRID_TOP_Z` in
+  `trayFit.ts`. A test checks the tray's bosses land on them at every
+  depth.
+- Tests:
+  - the plate is one closed solid with only its two slots through it;
+  - its standoffs and pilots are where the board's holes are;
+  - its slots sit on grid rows and are cut through, one column long;
+  - a boss lands in the slots at every position across the tray;
+  - the stand-in board has the right outline and holes.
+- STLs: `leftfootlabs-carrier-plate-raspberry-pi-model-b.stl` (≈ 18g)
+  and `leftfootlabs-stand-in-raspberry-pi-model-b.stl` (≈ 10g).
+
+### Changed
+- `toBinarySTL` takes an optional header title, so plates aren't
+  labelled as trays.
+
+### Investigated
+- Building plates in the browser with `@jscad/modeling`, alongside the
+  faceplate. Its booleans left 362 open edges where the plate's rounded
+  corners and standoffs met the cuts. Since a plate never changes per
+  layout, it moved to a build-time `manifold-3d` script, whose output
+  is always a closed solid.
+- Placed in the 125mm tray at four positions across it, the plate never
+  overlaps the tray, and both slots land on bosses each time.
+
 ## 2026-12-16 — Faceplate: Thicker Top Strip
 
 ### Summary

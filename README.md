@@ -16,10 +16,11 @@ placed or validated.
 - **Faceplate generation:** `@jscad/modeling` + `@jscad/stl-serializer`,
   previewed with three.js (both lazy-loaded, so they only download when
   a faceplate is generated)
-- **Tray generation:** `manifold-3d`, used only by a build-time script
-  (`npm run generate:tray`) — never imported by the app or shipped in
-  its bundle. The tray STLs (one per depth) are generated once and served
-  as static downloads.
+- **Tray and carrier plate generation:** `manifold-3d`, used only by
+  build-time scripts (`npm run generate:tray`, `npm run generate:plates`)
+  — never imported by the app or shipped in its bundle. The tray STLs
+  (one per depth) and carrier plates (one per board model) are generated
+  once and served as static downloads.
 - Same pattern as the capstone status page — deliberate repetition, not a
   second stack to learn in parallel.
 
@@ -118,6 +119,14 @@ boards can be mounted on carrier plates and moved without reprinting the
 tray. Devices that just sit on the tray rest on the boss tops, 3mm above
 the floor, and the faceplate's openings are raised to match.
 
+A carrier plate is one per board model, and the same wherever the board
+sits: its M3 holes are slots one grid column long, so a boss always
+lands in them, and the board's port edge always sits 0.5mm behind the
+faceplate. The board screws to standoffs on the plate (M2.5 heat-set
+inserts). The first is for the Raspberry Pi Model B layout (3B, 3B+, 4B
+and 5), with a printable stand-in board for test-fitting without a Pi.
+Boards aren't in the planner yet.
+
 Dragging is optional. Click a part (or focus it and press Enter) to
 pick it up, then click a spot on a shelf — or use ←/→ to move 2mm
 (Shift for 10mm), ↑/↓ to change shelf, and Enter to place. Esc or
@@ -177,10 +186,11 @@ The frontend suite includes an assembly test: a generated faceplate is
 placed in each depth of tray mesh and checked for zero overlap, flush
 front and top, and a collision if shifted 0.6mm.
 
-## Regenerating the tray
+## Regenerating the tray and carrier plates
 
 ```bash
-cd frontend && npm run generate:tray   # writes public/downloads/leftfootlabs-tray-10in-1u-{125,150,175,200}mm.stl
+cd frontend && npm run generate:tray     # writes public/downloads/leftfootlabs-tray-10in-1u-{125,150,175,200}mm.stl
+cd frontend && npm run generate:plates   # writes public/downloads/leftfootlabs-carrier-plate-<board>.stl and -stand-in-<board>.stl
 ```
 
 ## Docker

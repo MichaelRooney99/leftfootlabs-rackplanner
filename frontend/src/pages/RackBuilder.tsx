@@ -16,6 +16,7 @@ import {
 import { canPlaceAt } from "../lib/placement";
 import { clearanceAnchors, previewDrop, type DropPreview } from "../lib/dropPreview";
 import { validateLayoutClient } from "../lib/validate";
+import { CABLE_ALLOWANCE_MM, faceWidthOf, shelfHasMountingGrid } from "../lib/boardFootprint";
 import { movePlacedItem, removePlacedItem, type PlacedItemRef } from "../lib/shelfEdits";
 import { initialCursor, moveCursor, type CursorKey, type PlacementCursor } from "../lib/placementCursor";
 import { edgeMarginFor } from "../lib/faceGaps";
@@ -284,10 +285,20 @@ export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, a
     next?.focus();
   }, [focusAfterDeleteU]);
 
+  // A device's width along the face — for a bare board, the board plus
+  // its cable allowance, which nothing else may sit in.
+  function deviceFaceWidth(deviceId: string): number | null {
+    const device = devicesById.get(deviceId);
+    return device ? faceWidthOf(device) : null;
+  }
+
   function widthOf(payload: DragPayload): number | null {
-    return payload.kind === "device"
-      ? (devicesById.get(payload.id)?.widthMm ?? null)
-      : (keystonesById.get(payload.id)?.widthMm ?? null);
+    return payload.kind === "device" ? deviceFaceWidth(payload.id) : (keystonesById.get(payload.id)?.widthMm ?? null);
+  }
+
+  // Said with a board's name wherever it's listed or placed.
+  function cableNote(cableSide: "left" | "right" | "none"): string {
+    return cableSide === "none" ? "" : `, cable room on its ${cableSide}`;
   }
 
   function nameOf(payload: DragPayload): string {
@@ -310,7 +321,7 @@ export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, a
         kind: "device" as const,
         id: pd.deviceId,
         xPositionMm: pd.xPositionMm ?? 0,
-        widthMm: devicesById.get(pd.deviceId)?.widthMm ?? null,
+        widthMm: deviceFaceWidth(pd.deviceId),
       })),
       ...(placement.placedKeystones ?? []).map((pk) => ({
         kind: "keystone" as const,
@@ -340,6 +351,7 @@ export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, a
       kind: payload.kind,
       widthMm: widthOf(payload),
       existingItems,
+      needsMountingGrid: payload.kind === "device" && !!devicesById.get(payload.id)?.board && !shelfHasMountingGrid(shelf.id),
     });
   }
 
@@ -489,7 +501,7 @@ export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, a
         kind: payload.kind,
         widthMm: widthOf(payload),
         existingItems: [
-          ...placement.placedDevices.map((pd) => ({ kind: "device" as const, xPositionMm: pd.xPositionMm ?? 0, widthMm: devicesById.get(pd.deviceId)?.widthMm ?? null })),
+          ...placement.placedDevices.map((pd) => ({ kind: "device" as const, xPositionMm: pd.xPositionMm ?? 0, widthMm: deviceFaceWidth(pd.deviceId) })),
           ...(placement.placedKeystones ?? []).map((pk) => ({ kind: "keystone" as const, xPositionMm: pk.xPositionMm, widthMm: keystonesById.get(pk.keystoneId)?.widthMm ?? null })),
         ],
       });
@@ -730,7 +742,8 @@ export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, a
           id: pd.deviceId,
           xPositionMm: pd.xPositionMm ?? 0,
           name: devicesById.get(pd.deviceId)?.name ?? pd.deviceId,
-          widthMm: devicesById.get(pd.deviceId)?.widthMm ?? null,
+          widthMm: deviceFaceWidth(pd.deviceId),
+          cableSide: devicesById.get(pd.deviceId)?.board?.cableSide ?? ("none" as const),
         })),
         ...(placement.placedKeystones ?? []).map((pk) => ({
           kind: "keystone" as const,
@@ -738,6 +751,7 @@ export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, a
           xPositionMm: pk.xPositionMm,
           name: keystonesById.get(pk.keystoneId)?.name ?? pk.keystoneId,
           widthMm: keystonesById.get(pk.keystoneId)?.widthMm ?? null,
+          cableSide: "none" as const,
         })),
         // Left-to-right, matching the physical face — otherwise a moved
         // item jumps to the bottom of the list below, since a move is
@@ -802,11 +816,11 @@ export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, a
                     left: `${item.xPositionMm * PX_PER_MM}px`,
                     width: item.widthMm ? `${item.widthMm * PX_PER_MM}px` : "12px",
                   }}
-                  title={`${item.name} @ ${item.xPositionMm}mm — drag, or click to pick up`}
+                  title={`${item.name} @ ${item.xPositionMm}mm${cableNote(item.cableSide)} — drag, or click to pick up`}
                   draggable
                   role="button"
                   tabIndex={0}
-                  aria-label={`${item.name} at ${item.xPositionMm}mm on the U${u} shelf. Press Enter to pick up and move, Delete to remove.`}
+                  aria-label={`${item.name} at ${item.xPositionMm}mm on the U${u} shelf${cableNote(item.cableSide)}. Press Enter to pick up and move, Delete to remove.`}
                   aria-pressed={isHeld(item.kind, item.id, {
                     startU: u,
                     kind: item.kind,
@@ -837,7 +851,16 @@ export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, a
                     const from = { startU: u, kind: item.kind, id: item.id, xPositionMm: item.xPositionMm };
                     handlePickUpKey(e, { kind: item.kind, id: item.id, from, grabOffsetMm: 0 });
                   }}
-                />
+                >
+                  {item.cableSide !== "none" && (
+                    // The board's cable room, shown inside its footprint.
+                    <span
+                      className="shelf-face-item-cable-room"
+                      style={{ [item.cableSide]: 0, width: `${CABLE_ALLOWANCE_MM * PX_PER_MM}px` }}
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
               ))}
               {activeTarget?.startU === u && (
                 <div
@@ -1015,8 +1038,10 @@ export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, a
                       >
                         <span className="item-name">{d.name}</span>
                         <span className="shelf-picker-spec">
-                          {d.widthMm ? `${d.widthMm}mm wide` : "width unmeasured"} · {d.depthMm}mm deep · {d.weightKg === null ? "weight unpublished" : `${d.weightKg}kg`} ·{" "}
-                          {d.wattage}W
+                          {d.board
+                            ? `board ${d.widthMm} × ${d.depthMm}mm on a carrier plate${d.board.cableSide === "none" ? "" : ` · cables ${d.board.cableSide}, +${CABLE_ALLOWANCE_MM}mm`}`
+                            : `${d.widthMm ? `${d.widthMm}mm wide` : "width unmeasured"} · ${d.depthMm}mm deep`}{" "}
+                          · {d.weightKg === null ? "weight unpublished" : `${d.weightKg}kg`} · {d.wattage}W
                         </span>
                       </div>
                     </li>

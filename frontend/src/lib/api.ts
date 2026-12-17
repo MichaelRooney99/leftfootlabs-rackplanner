@@ -151,7 +151,7 @@ export interface PlacedShelf {
 // comparable, not two different error shapes reconciled ad hoc.
 export interface ValidationError {
   deviceId: string;
-  kind: "collision" | "exceeds_rack_height" | "exceeds_rack_width" | "depth_exceeds_shelf" | "weight_exceeds_shelf" | "exceeds_shelf_face_width" | "insufficient_ear_clearance" | "insufficient_spacing";
+  kind: "collision" | "exceeds_rack_height" | "exceeds_rack_width" | "depth_exceeds_shelf" | "weight_exceeds_shelf" | "exceeds_shelf_face_width" | "insufficient_ear_clearance" | "insufficient_spacing" | "needs_mounting_grid";
   message: string;
 }
 

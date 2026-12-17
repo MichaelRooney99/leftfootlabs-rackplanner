@@ -1,5 +1,7 @@
 import { getShelf, getRackProfile } from "./shelves.js";
-import { getDevice } from "./devices.js";
+import { getPlaceableDevice } from "./devices.js";
+import { shelfHasMountingGrid } from "./seed.js";
+import { depthOnTrayOf, faceWidthOf } from "../lib/boardFootprint.js";
 import { getKeystone } from "./keystones.js";
 import type { PlacedShelf, RackProfile, ValidationError, ValidationResult } from "../types/index.js";
 
@@ -98,7 +100,7 @@ export function validateLayout(rackSizeU: number, placedShelves: PlacedShelf[]):
     let shelfWeightTotal = 0;
     let unweighed = 0;
     for (const devicePlacement of placement.placedDevices) {
-      const device = getDevice(devicePlacement.deviceId);
+      const device = getPlaceableDevice(devicePlacement.deviceId);
       if (!device) {
         errors.push({
           deviceId: devicePlacement.deviceId,
@@ -108,11 +110,25 @@ export function validateLayout(rackSizeU: number, placedShelves: PlacedShelf[]):
         continue;
       }
 
-      if (device.depthMm > shelf.maxDepthMm) {
+      // A bare board screws to a carrier plate, and the plate bolts to the
+      // grid of footholds only the leftfootLabs trays have.
+      if (device.board && !shelfHasMountingGrid(shelf.id)) {
+        errors.push({
+          deviceId: devicePlacement.deviceId,
+          kind: "needs_mounting_grid",
+          message: `${device.name} mounts on a carrier plate, which bolts to a leftfootLabs tray's grid — ${shelf.name} has none.`,
+        });
+      }
+
+      // A board's depth counts its gap behind the faceplate and the room
+      // its cables need behind it.
+      const depthOnTray = depthOnTrayOf(device);
+      if (depthOnTray > shelf.maxDepthMm) {
+        const what = device.board ? `${depthOnTray}mm deep with its cable room` : `${device.depthMm}mm deep`;
         errors.push({
           deviceId: devicePlacement.deviceId,
           kind: "depth_exceeds_shelf",
-          message: `${device.name} (${device.depthMm}mm deep) exceeds ${shelf.name}'s ${shelf.maxDepthMm}mm depth limit.`,
+          message: `${device.name} (${what}) exceeds ${shelf.name}'s ${shelf.maxDepthMm}mm depth limit.`,
         });
       }
 
@@ -143,9 +159,11 @@ export function validateLayout(rackSizeU: number, placedShelves: PlacedShelf[]):
     const faceItems: FaceItem[] = [];
 
     for (const devicePlacement of placement.placedDevices) {
-      const device = getDevice(devicePlacement.deviceId);
+      const device = getPlaceableDevice(devicePlacement.deviceId);
       if (!device || devicePlacement.xPositionMm === undefined) continue; // already reported above, or not yet positioned
-      faceItems.push({ id: device.id, name: device.name, kind: "device", xPositionMm: devicePlacement.xPositionMm, widthMm: device.widthMm });
+      // A board's width on the face includes its cable allowance: nothing
+      // else may sit there.
+      faceItems.push({ id: device.id, name: device.name, kind: "device", xPositionMm: devicePlacement.xPositionMm, widthMm: faceWidthOf(device) });
     }
     for (const keystonePlacement of placement.placedKeystones ?? []) {
       const keystone = getKeystone(keystonePlacement.keystoneId);

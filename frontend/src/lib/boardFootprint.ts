@@ -1,0 +1,56 @@
+import type { Device } from "./api";
+import { trayDepthOf } from "./trayFit";
+
+// How much of a tray a bare board takes. A board sits on a carrier plate,
+// its port edge just behind the faceplate, and its cables need room
+// beside and behind it inside the tray:
+// - CABLE_ALLOWANCE_MM on its cable side (power and HDMI plugs and the
+//   bend in their cables), the side it names; none when it has no
+//   side-facing ports.
+// - REAR_ALLOWANCE_MM behind it, checked only against the tray's depth.
+//   What someone does with the rest of the tray behind a board is theirs
+//   to decide; the planner doesn't guess.
+// The allowance is part of the board's footprint: nothing else goes in
+// it, another board's allowance included.
+//
+// The same numbers as backend/src/lib/boardFootprint.ts, which the
+// server's own layout check uses. Keep the two in step (each side's test
+// pins them).
+export const CABLE_ALLOWANCE_MM = 25;
+export const REAR_ALLOWANCE_MM = 10;
+// The board's port edge sits this far behind the faceplate's back face
+// (the carrier plate's BOARD_FACEPLATE_GAP).
+export const BOARD_FACEPLATE_GAP_MM = 0.5;
+
+export function isBoard(device: Device): boolean {
+  return device.board !== null;
+}
+
+// The width a device takes along the shelf's face: the device itself,
+// or a board plus its cable allowance. Null when unmeasured.
+export function faceWidthOf(device: Device): number | null {
+  if (device.widthMm === null) return null;
+  if (!device.board || device.board.cableSide === "none") return device.widthMm;
+  return device.widthMm + CABLE_ALLOWANCE_MM;
+}
+
+// How far into the tray a device reaches behind the faceplate: a board's
+// gap, board and rear allowance; anything else, its own depth.
+export function depthOnTrayOf(device: Device): number {
+  if (!device.board) return device.depthMm;
+  return BOARD_FACEPLATE_GAP_MM + device.depthMm + REAR_ALLOWANCE_MM;
+}
+
+// Where the board itself starts along the face, given where its
+// footprint starts: past the allowance when the cables go left.
+export function boardOffsetInFootprint(device: Device): number {
+  return device.board?.cableSide === "left" ? CABLE_ALLOWANCE_MM : 0;
+}
+
+// A board's plate bolts to the grid of footholds that only the
+// leftfootLabs trays have.
+export function shelfHasMountingGrid(shelfId: string): boolean {
+  return trayDepthOf(shelfId) !== null;
+}
+
+export const NEEDS_GRID_REASON = "Boards mount on a leftfootLabs tray's grid";

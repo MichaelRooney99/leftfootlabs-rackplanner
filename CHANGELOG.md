@@ -1,5 +1,49 @@
 # Changelog
 
+## 2026-12-17 (evening) — Placing Boards
+
+### Summary
+Phase 2 of doc 19: the planner can place single-board computers. A board
+takes its own width plus 25mm of cable room on its cable side, drawn
+hatched on the shelf face; nothing else may sit there. It reaches
+0.5 + its depth + 10mm into the tray, and mounts only on a leftfootLabs
+tray, whose grid its carrier plate bolts to. Boards stay hidden on the
+live site; a local copy shows them with
+`RACKPLANNER_SHOW_PENDING_BOARDS=1`.
+
+Checked in a browser on a local copy: the Pi 5 and Le Potato placed on a
+125mm tray, cable room hatched, a board held over another's cable room
+refused, 4mm clear of it accepted. The generated faceplate has no board
+openings yet (phase 3).
+
+### Added
+- `boardFootprint` helpers on both sides (frontend `src/lib`, backend
+  `src/lib`): face width with cable room, depth on the tray, the board's
+  offset inside its footprint, and the grid check. Same numbers both
+  sides, pinned by tests.
+- A new validation error, `needs_mounting_grid`, from both the planner
+  and the server. Dropping a board on a shelf without the grid is
+  blocked outright.
+- Catalog and Build page: a board's line reads "board 56 × 85mm on a
+  carrier plate · cables left, +25mm"; a placed board's label says where
+  its cable room is.
+- `RACKPLANNER_SHOW_PENDING_BOARDS=1` (local only): the Catalog lists
+  the pending boards and a layout may use them. Without it, a pending
+  board is "not in the library" to the Catalog, the device route and the
+  layout check alike.
+- Board heights: BPI-M5 from Banana Pi's model (15.6 / 2.3); ODROID-C4
+  from a community model (16.4 / 4.1, the heatsink's push pins below).
+- Tests: footprint numbers, cable room on either side, the depth sum,
+  the grid check, spacing against the cable room, the blocked drop, and
+  the local-only setting through the real route.
+
+### Changed
+- Face width everywhere the planner and server measure a device on the
+  face (placement, drop preview, clearance spots, validation) now comes
+  from the footprint helper, so boards and devices share one path.
+- The depth check counts a board's gap and rear room; the message says
+  "with its cable room".
+
 ## 2026-12-17 (afternoon) — Boards in the Catalog Data
 
 ### Summary
@@ -20,7 +64,9 @@ plates and cut their faceplate windows.
   Radxa, Raspberry Pi) and 13 boards on the Raspberry Pi Model B layout:
   Banana Pi BPI-M5; ODROID-C4; Libre Alta, Le Potato, Renegade and Sweet
   Potato; Orange Pi 3B; Radxa ROCK 4C+, 5A and 5C; Raspberry Pi 3B+, 4
-  and 5.
+  and 5. Heights measured from each maker's model; the Pi 3B+'s and
+  ODROID-C4's from community models whose USB stacks agree with the
+  makers' own boards. Unmeasured for the Orange Pi 3B.
 - A check when a board is added: its layout has a plate, its parts clear
   the next tray (29.1mm above a 1.6mm board) and its standoffs (5mm), and
   the board fits the face and a tray.

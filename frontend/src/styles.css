@@ -507,6 +507,16 @@ a {
   border-color: var(--accent-amber);
 }
 
+/* A bare board's cable room: part of its footprint (nothing else may sit
+   there), drawn hatched so it reads as space, not as the board. */
+.shelf-face-item-cable-room {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(135deg, transparent 0 3px, var(--bg) 3px 5px);
+  pointer-events: none;
+}
+
 .shelf-face-item {
   cursor: grab;
 }

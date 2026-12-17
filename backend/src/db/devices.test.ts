@@ -288,7 +288,7 @@ describe("device row -> Device shape", () => {
       // Le Potato's board is 84mm: 1mm short at the port edge.
       expect(getDevice("libre-computer-le-potato")!.depthMm).toBe(84);
       // Unmeasured heights stay null, not 0.
-      expect(getDevice("raspberry-pi-3-model-b-plus")!.board).toMatchObject({ partsAboveMm: null, partsBelowMm: null });
+      expect(getDevice("orange-pi-3b")!.board).toMatchObject({ partsAboveMm: null, partsBelowMm: null });
     });
 
     it("leaves 29.1mm above a 1.6mm board: 38.7 above the bosses, less the plate, standoffs and board", () => {

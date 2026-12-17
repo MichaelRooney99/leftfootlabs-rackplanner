@@ -385,4 +385,53 @@ describe("validateLayout — collision, height, and rack-width checks against sh
       expect(result.errors).toEqual([]);
     });
   });
+
+  describe("validateLayout — bare boards on carrier plates", () => {
+    const PI5 = "raspberry-pi-5"; // 56mm board + 25mm cable room on its left; 85mm deep
+    const TRAY_125 = "leftfootlabs-tray-10in-1u-125mm"; // 117mm floor behind the faceplate
+    const showBoards = (on: boolean) => {
+      if (on) process.env.RACKPLANNER_SHOW_PENDING_BOARDS = "1";
+      else delete process.env.RACKPLANNER_SHOW_PENDING_BOARDS;
+    };
+    afterAll(() => showBoards(false));
+    const kinds = (r: ReturnType<typeof validateLayout>) => r.errors.map((e) => e.kind);
+
+    it("a pending board isn't in the library on the live site, even by its id", () => {
+      showBoards(false);
+      const result = validateLayout(5, [{ shelfId: LEFTFOOTLABS_TRAY, startU: 1, placedDevices: [{ deviceId: PI5, xPositionMm: 10 }] }]);
+      expect(result.errors).toEqual([expect.objectContaining({ kind: "collision", message: `Device ${PI5} not found in library.` })]);
+    });
+
+    it("a board on the shortest leftfootLabs tray passes: 0.5 + 85 + 10 = 95.5mm of its 117", () => {
+      showBoards(true);
+      const result = validateLayout(5, [{ shelfId: TRAY_125, startU: 1, placedDevices: [{ deviceId: PI5, xPositionMm: 10 }] }]);
+      expect(result.errors).toEqual([]);
+    });
+
+    it("a board on a shelf without the grid fails with needs_mounting_grid", () => {
+      showBoards(true);
+      const result = validateLayout(5, [{ shelfId: MEASURED_WIDTH_SHELF, startU: 1, placedDevices: [{ deviceId: PI5, xPositionMm: 10 }] }]);
+      expect(kinds(result)).toEqual(["needs_mounting_grid"]);
+      expect(result.errors[0].message).toMatch(/carrier plate.*leftfootLabs tray's grid/);
+    });
+
+    it("counts the cable room as part of the board: a neighbour can't sit in it", () => {
+      showBoards(true);
+      // Board's footprint 10–91 (25mm of cable room, then the 56mm board).
+      const at = (x: number) =>
+        validateLayout(5, [
+          {
+            shelfId: LEFTFOOTLABS_TRAY,
+            startU: 1,
+            placedDevices: [
+              { deviceId: PI5, xPositionMm: 10 },
+              { deviceId: PI5, xPositionMm: x },
+            ],
+          },
+        ]);
+      expect(kinds(at(95))).toEqual([]); // 4mm after the first footprint
+      expect(kinds(at(94))).toEqual(["insufficient_spacing"]);
+      expect(kinds(at(70))).toEqual(["insufficient_spacing"]); // 70 would put its cables against the first board
+    });
+  });
 });

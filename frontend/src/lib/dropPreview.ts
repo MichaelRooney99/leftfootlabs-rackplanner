@@ -1,5 +1,6 @@
 import { canPlaceHorizontally, snapToGrid } from "./horizontalPlacement";
 import { edgeMarginFor, gapBetween, type FaceGaps, type ItemKind } from "./faceGaps";
+import { NEEDS_GRID_REASON } from "./boardFootprint";
 
 // One function answers "if I let go right here, what happens?" — used by
 // BOTH the live drag highlight (onDragOver) and the real drop handler, so
@@ -35,8 +36,11 @@ export interface DropPreviewInput {
   usableWidthMm: number | null; // the real measured figure, null when unknown
   gaps: FaceGaps; // between items, and from either end — depends on what's on each side
   kind: ItemKind; // the item being dragged
-  widthMm: number | null; // the item being dragged
+  widthMm: number | null; // the item being dragged — a board's includes its cable allowance
   existingItems: DropPreviewItem[];
+  // A bare board over a shelf without the leftfootLabs grid: its plate
+  // has nothing to bolt to, so it can't go there at all.
+  needsMountingGrid?: boolean;
 }
 
 // Exact positions where the item just clears something: the left edge,
@@ -73,6 +77,9 @@ export function previewDrop(input: DropPreviewInput): DropPreview {
   const { rawMm, gridMm, faceWidthMm, usableWidthMm, gaps, kind, widthMm, existingItems } = input;
   const x = snapWithAnchors(rawMm, gridMm, clearanceAnchors(input));
 
+  if (input.needsMountingGrid) {
+    return { xPositionMm: x, status: "blocked", reason: NEEDS_GRID_REASON };
+  }
   if (x > faceWidthMm) {
     return { xPositionMm: x, status: "blocked", reason: "Past the end of the shelf" };
   }

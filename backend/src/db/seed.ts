@@ -20,6 +20,12 @@ const KIT_SKU = "lfl-5u-10in";
 const LEFTFOOTLABS_TRAY_DEPTHS = [125, 150, 175, 200];
 const leftfootlabsTrayId = (depth: number) => `leftfootlabs-tray-10in-1u-${depth}mm`;
 
+// Only the leftfootLabs trays have the grid of footholds a carrier plate
+// bolts to.
+export function shelfHasMountingGrid(shelfId: string): boolean {
+  return LEFTFOOTLABS_TRAY_DEPTHS.some((depth) => leftfootlabsTrayId(depth) === shelfId);
+}
+
 // The widest device a faceplate can take: the tray's 208mm face less the
 // 2.5mm device edge margin at each side. Anything wider never enters the
 // catalog — checked here, at the point it's added, not just when drawn.
@@ -139,6 +145,7 @@ const BOARDS: SeedBoard[] = [
   {
     // Banana Pi: 5V/3A over USB-C, 48g. (Its "92 × 60mm" includes the
     // connectors; Banana Pi's PCB drawing is 85 × 56.) Wattage: the supply.
+    // Banana Pi's model: parts 15.6mm above, 2.3 below.
     id: "banana-pi-bpi-m5",
     name: "Banana Pi BPI-M5",
     manufacturerId: "banana-pi",
@@ -149,12 +156,16 @@ const BOARDS: SeedBoard[] = [
     sourceUrl: "https://wiki.banana-pi.org/Banana_Pi_BPI-M5",
     boardLayoutId: "raspberry-pi-model-b",
     cableSide: "left",
-    partsAboveMm: null,
-    partsBelowMm: null,
+    partsAboveMm: 15.6,
+    partsBelowMm: 2.3,
   },
   // ── Hardkernel ──
   {
     // Hardkernel: 85 x 56mm board, CPU stress ≃ 3.64W, 59g including heatsink.
+    // Heights from a community model (none from Hardkernel): USB 3 stacks
+    // 16.4mm above, in line with the same stacks on the other boards; the
+    // heatsink's push pins reach 4.1mm below, the deepest of any board
+    // here, still clear of the 5mm standoffs.
     id: "hardkernel-odroid-c4",
     name: "Hardkernel ODROID-C4",
     manufacturerId: "hardkernel",
@@ -165,8 +176,8 @@ const BOARDS: SeedBoard[] = [
     sourceUrl: "https://www.hardkernel.com/shop/odroid-c4/",
     boardLayoutId: "raspberry-pi-model-b",
     cableSide: "left",
-    partsAboveMm: null,
-    partsBelowMm: null,
+    partsAboveMm: 16.4,
+    partsBelowMm: 4.1,
   },
   // ── Libre Computer ── (each page: 85 x 56mm, holes 58 x 49mm; full-load power)
   {
@@ -236,7 +247,8 @@ const BOARDS: SeedBoard[] = [
   {
     // Orange Pi: 85 x 56mm, 49g, 5V/3A over USB-C (its user manual; CNX
     // Software reports the same). Hole layout from two community cases,
-    // as there's no Orange Pi drawing. Wattage: the supply. The later
+    // as there's no Orange Pi drawing; power and HDMI on the left, as on
+    // a Pi (Orange Pi's product photos). Wattage: the supply. The later
     // V2.1 board is 89mm long and isn't this one.
     id: "orange-pi-3b",
     name: "Orange Pi 3B",
@@ -305,7 +317,10 @@ const BOARDS: SeedBoard[] = [
   // ── Raspberry Pi ──
   {
     // Raspberry Pi docs: 2.5A recommended supply; no full-load figure.
-    // Wattage: the supply (5V × 2.5A).
+    // Wattage: the supply (5V × 2.5A). Heights from a community model of
+    // the board (no Raspberry Pi model of the 3B+): its USB stacks stand
+    // 16.0mm above, matching the same stacks on Raspberry Pi's own Pi 4
+    // model (16.2); the microSD card reaches 1.4 below.
     id: "raspberry-pi-3-model-b-plus",
     name: "Raspberry Pi 3 Model B+",
     manufacturerId: "raspberry-pi",
@@ -316,8 +331,8 @@ const BOARDS: SeedBoard[] = [
     sourceUrl: "https://www.raspberrypi.com/documentation/computers/raspberry-pi.html",
     boardLayoutId: "raspberry-pi-model-b",
     cableSide: "left",
-    partsAboveMm: null,
-    partsBelowMm: null,
+    partsAboveMm: 16,
+    partsBelowMm: 1.4,
   },
   {
     // Raspberry Pi: 6.2W at its heaviest CPU load, uncooled (it throttles,

@@ -100,4 +100,21 @@ describe("GET /api/devices — real request through the actual Express app", () 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: "ok" });
   });
+
+  it("leaves pending boards out unless a local copy asks for them (RACKPLANNER_SHOW_PENDING_BOARDS=1)", async () => {
+    const boards = (body: { board: unknown }[]) => body.filter((d) => d.board !== null);
+    delete process.env.RACKPLANNER_SHOW_PENDING_BOARDS;
+    expect(boards((await request(app).get("/api/devices")).body)).toEqual([]);
+    expect((await request(app).get("/api/devices/raspberry-pi-5")).status).toBe(404);
+
+    process.env.RACKPLANNER_SHOW_PENDING_BOARDS = "1";
+    try {
+      const shown = boards((await request(app).get("/api/devices")).body);
+      expect(shown).toHaveLength(13);
+      expect(shown.every((d: any) => d.category === "sbc" && d.status === "pending")).toBe(true);
+      expect((await request(app).get("/api/devices/raspberry-pi-5")).body.board.layoutId).toBe("raspberry-pi-model-b");
+    } finally {
+      delete process.env.RACKPLANNER_SHOW_PENDING_BOARDS;
+    }
+  });
 });

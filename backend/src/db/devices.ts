@@ -60,3 +60,32 @@ export function getAllApprovedDevices(): Device[] {
     .all() as any[];
   return rows.map(rowToDevice);
 }
+
+// Bare boards are seeded as pending until the planner can place them and
+// cut their faceplate openings. A local copy can show them anyway, to
+// build and try that work, by starting the server with
+// RACKPLANNER_SHOW_PENDING_BOARDS=1. Never set on the live site.
+export function showPendingBoards(): boolean {
+  return process.env.RACKPLANNER_SHOW_PENDING_BOARDS === "1";
+}
+
+// What the Catalog offers: approved devices, plus the pending boards when
+// a local copy has asked for them.
+export function getCatalogDevices(): Device[] {
+  if (!showPendingBoards()) return getAllApprovedDevices();
+  const rows = db
+    .prepare(
+      `${SELECT_DEVICES} WHERE d.status = 'approved' OR (d.status = 'pending' AND d.board_layout_id IS NOT NULL) ORDER BY d.name`
+    )
+    .all() as any[];
+  return rows.map(rowToDevice);
+}
+
+// A device a layout may use: anything the Catalog would offer. A pending
+// board is "not in the library" on the live site, even by its id.
+export function getPlaceableDevice(deviceId: string): Device | undefined {
+  const device = getDevice(deviceId);
+  if (!device) return undefined;
+  if (device.status === "approved") return device;
+  return device.board && showPendingBoards() ? device : undefined;
+}

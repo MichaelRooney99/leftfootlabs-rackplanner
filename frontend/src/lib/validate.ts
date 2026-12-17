@@ -1,5 +1,6 @@
 import type { Device, Keystone, PlacedShelf, RackProfile, Shelf, ValidationError, ValidationResult } from "./api";
 import { edgeMarginFor, gapBetween, type ItemKind } from "./faceGaps";
+import { depthOnTrayOf, faceWidthOf, shelfHasMountingGrid } from "./boardFootprint";
 
 // Positions are rounded to 0.01mm; an exact fit (an item ending right on
 // the edge margin) must not fail by a float hair.
@@ -81,11 +82,21 @@ export function validateLayoutClient(
         continue;
       }
 
-      if (device.depthMm > shelf.maxDepthMm) {
+      if (device.board && !shelfHasMountingGrid(shelf.id)) {
+        errors.push({
+          deviceId: devicePlacement.deviceId,
+          kind: "needs_mounting_grid",
+          message: `${device.name} mounts on a carrier plate, which bolts to a leftfootLabs tray's grid — ${shelf.name} has none.`,
+        });
+      }
+
+      const depthOnTray = depthOnTrayOf(device);
+      if (depthOnTray > shelf.maxDepthMm) {
+        const what = device.board ? `${depthOnTray}mm deep with its cable room` : `${device.depthMm}mm deep`;
         errors.push({
           deviceId: devicePlacement.deviceId,
           kind: "depth_exceeds_shelf",
-          message: `${device.name} (${device.depthMm}mm deep) exceeds ${shelf.name}'s ${shelf.maxDepthMm}mm depth limit.`,
+          message: `${device.name} (${what}) exceeds ${shelf.name}'s ${shelf.maxDepthMm}mm depth limit.`,
         });
       }
 
@@ -120,7 +131,8 @@ export function validateLayoutClient(
     for (const devicePlacement of placement.placedDevices) {
       const device = devicesById.get(devicePlacement.deviceId);
       if (!device || devicePlacement.xPositionMm === undefined) continue;
-      faceItems.push({ id: device.id, name: device.name, kind: "device", xPositionMm: devicePlacement.xPositionMm, widthMm: device.widthMm });
+      // A board's width here includes its cable allowance.
+      faceItems.push({ id: device.id, name: device.name, kind: "device", xPositionMm: devicePlacement.xPositionMm, widthMm: faceWidthOf(device) });
     }
     for (const keystonePlacement of placement.placedKeystones ?? []) {
       const keystone = keystonesById.get(keystonePlacement.keystoneId);

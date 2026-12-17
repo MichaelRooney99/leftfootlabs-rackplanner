@@ -23,6 +23,7 @@ function rowToDevice(row: any): Device {
     status: row.status,
     isKitItem: !!row.is_kit_item,
     sourceUrl: row.source_url ?? null,
+    category: row.category,
   };
 }
 

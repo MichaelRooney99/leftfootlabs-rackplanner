@@ -13,6 +13,9 @@
 export type DeviceSource = "curated" | "community";
 export type DeviceStatus = "approved" | "pending";
 
+// What the Catalog groups devices by, ahead of manufacturer.
+export type DeviceCategory = "pc" | "network" | "sbc" | "misc";
+
 export interface Device {
   id: string;
   name: string;
@@ -28,6 +31,7 @@ export interface Device {
   status: DeviceStatus;   // unused for filtering until v2
   isKitItem: boolean;     // true for leftfootLabs kit parts/accessories
   sourceUrl: string | null; // the spec sheet every number came from; null only for the kit item
+  category: DeviceCategory;
 }
 
 // A shelf sits between the rack and its devices — the thing that

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchDevices, fetchShelves, type Device, type Shelf } from "../lib/api";
 import { offeredShelfIds } from "../lib/buildSelection";
-import { groupByManufacturer, matchesQuery } from "../lib/catalogSearch";
+import { groupByCategory, matchesQuery } from "../lib/catalogSearch";
 
 // Replaces DeviceLibrary.tsx's placeholder, which only ever proved the API
 // round-tripped devices. This shows both shelves and devices — the real
@@ -43,7 +43,7 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
   // so the Catalog doesn't list it. It stays in the data (and the API).
   const listedDevices = useMemo(() => devices?.filter((d) => !d.isKitItem) ?? null, [devices]);
   const matching = useMemo(() => listedDevices?.filter((d) => matchesQuery(d, query)) ?? null, [listedDevices, query]);
-  const groups = useMemo(() => (matching ? groupByManufacturer(matching) : []), [matching]);
+  const categories = useMemo(() => (matching ? groupByCategory(matching) : []), [matching]);
   // Said out loud as the results change; empty when there's no query, so
   // the full list loading isn't announced as a "match".
   const resultsAnnouncement =
@@ -136,13 +136,27 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Name, maker or product line — e.g. tiny, netgear, M920q"
+            placeholder="Name, maker, product line or category — e.g. tiny, netgear, network"
             autoComplete="off"
           />
         </div>
         <p className="sr-only" aria-live="polite">
           {resultsAnnouncement}
         </p>
+
+        {categories.length > 1 && (
+          <nav className="catalog-jump" aria-label="Device categories">
+            <ul>
+              {categories.map((c) => (
+                <li key={c.category}>
+                  <a href={`#devices-${c.category}`}>
+                    {c.label} <span className="catalog-group-count">{c.count}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
 
         {!error && devices === null && <p className="state-message">Loading devices…</p>}
         {listedDevices !== null && listedDevices.length === 0 && (
@@ -156,80 +170,90 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
             </button>
           </p>
         )}
-        {groups.map((group) => {
-          const headingId = `devices-${group.manufacturer.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-          return (
-            <div key={group.manufacturer} className="catalog-group">
-              <h3 id={headingId} className="catalog-group-heading">
-                {group.manufacturer}{" "}
-                <span className="catalog-group-count">
-                  {group.devices.length} device{group.devices.length === 1 ? "" : "s"}
-                </span>
-              </h3>
-              <table className="spec-table" aria-labelledby={headingId}>
-                <thead>
-                  <tr>
-                    <th className="select-col">In build</th>
-                    <th>Name</th>
-                    <th className="numeric">Width (mm)</th>
-                    <th className="numeric">Depth (mm)</th>
-                    <th className="numeric">U</th>
-                    <th className="numeric">Weight (kg)</th>
-                    <th className="numeric">Wattage (W)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {group.devices.map((d) => (
-                    <tr key={d.id}>
-                      <td className="select-col">
-                        <input
-                          type="checkbox"
-                          className="build-select"
-                          checked={selectedDeviceIds.has(d.id)}
-                          onChange={() => onToggleDevice(d.id)}
-                          aria-label={`Use ${d.name} in my build`}
-                        />
-                      </td>
-                      <td>
-                        <span className="item-name">{d.name}</span>
-                        <span className="item-manufacturer">
-                          {d.productLine}
-                          {d.productLine && d.sourceUrl && " · "}
-                          {d.sourceUrl && (
-                            <a href={d.sourceUrl} target="_blank" rel="noopener noreferrer">
-                              spec sheet<span className="sr-only"> for {d.name} (opens in a new tab)</span>
-                            </a>
-                          )}
-                        </span>
-                      </td>
-                      <td className="numeric">
-                        {d.widthMm !== null ? (
-                          d.widthMm
-                        ) : (
-                          <span className="unmeasured" title="No published width, so the faceplate can't cut an opening for it">
-                            no cutout
-                          </span>
-                        )}
-                      </td>
-                      <td className="numeric">{d.depthMm}</td>
-                      <td className="numeric">{d.uHeight}</td>
-                      <td className="numeric">
-                        {d.weightKg === null ? (
-                          <span className="unmeasured" title="The manufacturer doesn't publish a weight">
-                            —
-                          </span>
-                        ) : (
-                          d.weightKg
-                        )}
-                      </td>
-                      <td className="numeric">{d.wattage}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          );
-        })}
+        {categories.map((category) => (
+          <section key={category.category} className="catalog-category" aria-labelledby={`devices-${category.category}`}>
+            <h3 id={`devices-${category.category}`} className="catalog-category-heading">
+              {category.label}{" "}
+              <span className="catalog-group-count">
+                {category.count} device{category.count === 1 ? "" : "s"}
+              </span>
+            </h3>
+            {category.manufacturers.map((group) => {
+              const headingId = `devices-${category.category}-${group.manufacturer.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+              return (
+                <div key={group.manufacturer} className="catalog-group">
+                  <h4 id={headingId} className="catalog-group-heading">
+                    {group.manufacturer}{" "}
+                    <span className="catalog-group-count">
+                      {group.devices.length} device{group.devices.length === 1 ? "" : "s"}
+                    </span>
+                  </h4>
+                  <table className="spec-table" aria-labelledby={headingId}>
+                    <thead>
+                      <tr>
+                        <th className="select-col">In build</th>
+                        <th>Name</th>
+                        <th className="numeric">Width (mm)</th>
+                        <th className="numeric">Depth (mm)</th>
+                        <th className="numeric">U</th>
+                        <th className="numeric">Weight (kg)</th>
+                        <th className="numeric">Wattage (W)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {group.devices.map((d) => (
+                        <tr key={d.id}>
+                          <td className="select-col">
+                            <input
+                              type="checkbox"
+                              className="build-select"
+                              checked={selectedDeviceIds.has(d.id)}
+                              onChange={() => onToggleDevice(d.id)}
+                              aria-label={`Use ${d.name} in my build`}
+                            />
+                          </td>
+                          <td>
+                            <span className="item-name">{d.name}</span>
+                            <span className="item-manufacturer">
+                              {d.productLine}
+                              {d.productLine && d.sourceUrl && " · "}
+                              {d.sourceUrl && (
+                                <a href={d.sourceUrl} target="_blank" rel="noopener noreferrer">
+                                  spec sheet<span className="sr-only"> for {d.name} (opens in a new tab)</span>
+                                </a>
+                              )}
+                            </span>
+                          </td>
+                          <td className="numeric">
+                            {d.widthMm !== null ? (
+                              d.widthMm
+                            ) : (
+                              <span className="unmeasured" title="No published width, so the faceplate can't cut an opening for it">
+                                no cutout
+                              </span>
+                            )}
+                          </td>
+                          <td className="numeric">{d.depthMm}</td>
+                          <td className="numeric">{d.uHeight}</td>
+                          <td className="numeric">
+                            {d.weightKg === null ? (
+                              <span className="unmeasured" title="The manufacturer doesn't publish a weight">
+                                —
+                              </span>
+                            ) : (
+                              d.weightKg
+                            )}
+                          </td>
+                          <td className="numeric">{d.wattage}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })}
+          </section>
+        ))}
       </section>
     </>
   );

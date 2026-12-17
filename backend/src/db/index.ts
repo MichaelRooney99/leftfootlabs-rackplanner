@@ -96,7 +96,8 @@ export function migrate(): void {
       source_url       TEXT,          -- the spec sheet every number came from (only the kit item has none)
       source           TEXT NOT NULL DEFAULT 'curated' CHECK (source IN ('curated', 'community')),
       status           TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('approved', 'pending')),
-      is_kit_item      INTEGER NOT NULL DEFAULT 0
+      is_kit_item      INTEGER NOT NULL DEFAULT 0,
+      category         TEXT NOT NULL DEFAULT 'misc' CHECK (category IN ('pc', 'network', 'sbc', 'misc'))  -- what the Catalog groups by first
     );
 
     -- Replaces kit_compatibility (dropped below): capacity now lives
@@ -229,6 +230,15 @@ export function migrate(): void {
   // match. Runs once — the rebuilt table has no manufacturer column.
   if (devicesColumns.some((c) => c.name === "manufacturer")) {
     rebuildDevicesWithManufacturers();
+  }
+
+  // Device categories (2026-12-16): PCs, network devices, SBCs and
+  // miscellaneous. Added after any rebuild above, which copies only the
+  // older columns. Existing rows start as 'misc'; the seed sets each
+  // curated device's real category on its next upsert.
+  const devicesColumnsNow = db.prepare(`PRAGMA table_info(devices)`).all() as { name: string }[];
+  if (!devicesColumnsNow.some((c) => c.name === "category")) {
+    db.exec(`ALTER TABLE devices ADD COLUMN category TEXT NOT NULL DEFAULT 'misc' CHECK (category IN ('pc', 'network', 'sbc', 'misc'))`);
   }
 
   const shelvesColumns = db.prepare(`PRAGMA table_info(shelves)`).all() as { name: string }[];

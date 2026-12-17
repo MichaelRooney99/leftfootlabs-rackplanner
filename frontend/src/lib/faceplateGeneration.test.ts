@@ -57,6 +57,7 @@ const M920Q: Device = {
   status: "approved",
   isKitItem: false,
   sourceUrl: null,
+  category: "pc",
 };
 const UNMEASURED: Device = { ...M920Q, id: "unmeasured", heightMm: null };
 const SWITCH: Device = { ...M920Q, id: "switch", widthMm: 158, heightMm: 25 };

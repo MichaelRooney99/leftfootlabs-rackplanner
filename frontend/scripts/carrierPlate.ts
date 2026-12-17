@@ -1,5 +1,5 @@
 import type { Manifold as ManifoldT } from "manifold-3d";
-import { loadManifold } from "./trayGeometry";
+import { GRID_BOSS_DIAMETER, loadManifold } from "./trayGeometry";
 import { footprintPolygons } from "./footprint";
 import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID_TOP_Z } from "../src/lib/trayFit";
 
@@ -11,8 +11,8 @@ import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID
 // One plate per board model, the same wherever the board sits — so,
 // like the trays, plates are generated once and served as files rather
 // than built per layout:
-// - Side to side, each M3 hole is a slot exactly one grid column long,
-//   so whatever the board's position, a foothold lands in it.
+// - Side to side, each M3 hole is a slot longer than a grid column, so
+//   whatever the board's position, a foothold lands in it.
 // - Front to back, the board's port edge sits just behind the
 //   faceplate (its ports have to meet the opening), and the grid rows
 //   start at the same place on every tray depth.
@@ -76,6 +76,13 @@ export const BOARD_PILOT_DIAMETER = 3.2;
 export const BOARD_PILOT_DEPTH = 4.8;
 // M3 clearance through the plate.
 export const PLATE_SLOT_WIDTH = 3.4;
+// Each slot spans two neighbouring footholds edge to edge: from the left
+// side of one boss to the right side of the next (25.7 + 9 = 34.7mm). A
+// slot exactly one column long, end to end, fitted the bosses on paper
+// but was too tight in print once inserts were pressed in, when a board
+// sat with a foothold at each end of its slots.
+export const PLATE_SLOT_LENGTH = GRID_PITCH_X + GRID_BOSS_DIAMETER;
+const SLOT_HALF_TRAVEL = (PLATE_SLOT_LENGTH - PLATE_SLOT_WIDTH) / 2; // slot end-circle centres
 // The board's port edge sits this far behind the faceplate's back face,
 // so its ports reach forward into the faceplate opening.
 export const BOARD_FACEPLATE_GAP = 0.5;
@@ -153,7 +160,7 @@ export function plateFootprint(length: number, centerY: number): Pt[][] {
 // rectangles grown by WINDOW_MARGIN: standoffs and slots.
 export async function keepOuts(board: BoardMount) {
   const { CrossSection } = await loadManifold();
-  const half = GRID_PITCH_X / 2;
+  const half = SLOT_HALF_TRAVEL;
   const standoffs = holeCentres(board).map(([x, y]) => CrossSection.circle(STANDOFF_DIAMETER / 2, SEGMENTS).translate([x, y]));
   const slots = plateScrewRows(board).map((y) =>
     CrossSection.hull([
@@ -221,7 +228,7 @@ export async function generateCarrierPlate(board: BoardMount): Promise<ManifoldT
   const pilots = holeCentres(board).map(([x, y]) =>
     Manifold.cylinder(BOARD_PILOT_DEPTH + OVERCUT, BOARD_PILOT_DIAMETER / 2, BOARD_PILOT_DIAMETER / 2, SEGMENTS).translate([x, y, top - BOARD_PILOT_DEPTH])
   );
-  const half = GRID_PITCH_X / 2;
+  const half = SLOT_HALF_TRAVEL;
   const slotEnd = (x: number, y: number) =>
     Manifold.cylinder(PLATE_THICKNESS + 2 * OVERCUT, PLATE_SLOT_WIDTH / 2, PLATE_SLOT_WIDTH / 2, SEGMENTS).translate([x, y, -OVERCUT]);
   const slots = plateScrewRows(board).map((y) => Manifold.hull([slotEnd(-half, y), slotEnd(half, y)]));

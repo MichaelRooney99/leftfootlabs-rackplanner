@@ -50,6 +50,15 @@ describe("upgrading an older devices table to the catalog hierarchy", () => {
     expect(cols.find((c) => c.name === "weight_kg")!.notnull).toBe(0);
   });
 
+  it("adds the category column: seeded devices get theirs, a hand-added one starts as miscellaneous", () => {
+    const cols = db.prepare(`PRAGMA table_info(devices)`).all() as { name: string }[];
+    expect(cols.some((c) => c.name === "category")).toBe(true);
+    expect(getDevice("lenovo-thinkcentre-m920q")!.category).toBe("pc");
+    expect(getDevice("tp-link-tl-sg1005p")!.category).toBe("network");
+    expect(getDevice("someones-own-device")!.category).toBe("misc");
+    expect(() => db.prepare(`UPDATE devices SET category = 'toaster' WHERE id = 'someones-own-device'`).run()).toThrow(/CHECK/);
+  });
+
   it("keeps every device id, including ones the seed doesn't know about, with their manufacturer", () => {
     const own = getDevice("someones-own-device")!;
     expect(own.manufacturer).toBe("Acme Rack Co"); // became a manufacturers row of its own

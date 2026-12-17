@@ -65,6 +65,7 @@ describe("GET /api/devices — real request through the actual Express app", () 
         "isKitItem",
         "productLine",
         "sourceUrl",
+        "category",
       ].sort()
     );
 

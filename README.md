@@ -71,8 +71,9 @@ until community submissions are supported.
 
 ## Using the builder
 
-Start in the Catalog: search devices by name, maker or product line
-(results are grouped by manufacturer, each row linking its spec sheet),
+Start in the Catalog: search devices by name, maker, product line or
+category (results are grouped by category — PCs, network devices, SBCs,
+miscellaneous — then by manufacturer, each row linking its spec sheet),
 tick the ones you own, and tick the tray depths you print (all four are
 offered until you pick). Only those appear on the
 Build page (keystones are always there), and your picks are saved in
@@ -120,9 +121,9 @@ tray. Devices that just sit on the tray rest on the boss tops, 3mm above
 the floor, and the faceplate's openings are raised to match.
 
 A carrier plate is one per board model, and the same wherever the board
-sits: its M3 holes are slots one grid column long, so a boss always
-lands in them, and the board's port edge always sits 0.5mm behind the
-faceplate. The board screws to standoffs on the plate (M2.5 heat-set
+sits: its M3 holes are slots spanning two neighbouring bosses edge to
+edge (34.7mm), so a boss always lands in them, and the board's port
+edge always sits 0.5mm behind the faceplate. The board screws to standoffs on the plate (M2.5 heat-set
 inserts). The first is for the Raspberry Pi Model B layout (3B, 3B+, 4B
 and 5), with a printable stand-in board for test-fitting without a Pi.
 Boards aren't in the planner yet.

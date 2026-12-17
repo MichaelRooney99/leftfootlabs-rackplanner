@@ -19,6 +19,8 @@ const { MAX_DEVICE_WIDTH_MM, MAX_DEVICE_DEPTH_MM, MAX_DEVICE_HEIGHT_MM, assertFi
   "./seed.js"
 );
 
+const byIdNow = (id: string) => getAllApprovedDevices().find((d) => d.id === id)!;
+
 describe("device row -> Device shape", () => {
   beforeAll(() => {
     migrate();
@@ -61,6 +63,7 @@ describe("device row -> Device shape", () => {
       "isKitItem",
       "productLine",
       "sourceUrl",
+      "category",
     ].sort();
 
     for (const device of devices) {
@@ -93,7 +96,7 @@ describe("device row -> Device shape", () => {
 
   it("seeds the home-lab gear plus a catalog of commonly racked 1-litre PCs, switches and gateways", () => {
     const placeable = getAllApprovedDevices().filter((d) => !d.isKitItem);
-    expect(placeable).toHaveLength(43);
+    expect(placeable).toHaveLength(45);
     // The original four from a real home lab are still there, same ids.
     for (const id of ["lenovo-thinkcentre-m920q", "netgear-gs308e", "netgear-gs308t", "tp-link-tl-sg1005p"]) {
       expect(placeable.some((d) => d.id === id)).toBe(true);
@@ -151,6 +154,7 @@ describe("device row -> Device shape", () => {
       "Dell",
       "Firewalla",
       "HP",
+      "IceWhale (Zima)",
       "Lenovo",
       "MikroTik",
       "NETGEAR",
@@ -159,6 +163,20 @@ describe("device row -> Device shape", () => {
       "Ubiquiti",
       "leftfootLabs",
     ]);
+  });
+
+  it("puts every device in a category: PCs, network devices, SBCs or miscellaneous", () => {
+    const devices = getAllApprovedDevices();
+    const ofCategory = (c: string) => devices.filter((d) => d.category === c).map((d) => d.manufacturer);
+    expect(new Set(ofCategory("pc"))).toEqual(new Set(["ASUS", "Dell", "HP", "IceWhale (Zima)", "Lenovo"]));
+    expect(new Set(ofCategory("network"))).toEqual(new Set(["Firewalla", "MikroTik", "NETGEAR", "QNAP", "TP-Link", "Ubiquiti"]));
+    expect(ofCategory("sbc")).toEqual([]); // boards come with carrier plates in the planner
+    expect(byIdNow("lfl-5u-10in").category).toBe("misc");
+  });
+
+  it("seeds both ZimaBoards as PCs, ports on their short face", () => {
+    expect(byIdNow("icewhale-zimaboard-832")).toMatchObject({ category: "pc", widthMm: 81.4, depthMm: 138.7, heightMm: 34.9, weightKg: 0.278, wattage: 6 });
+    expect(byIdNow("icewhale-zimaboard-2")).toMatchObject({ category: "pc", widthMm: 83, depthMm: 140, heightMm: 31, weightKg: null, wattage: 6 });
   });
 
   it("removes a device that no longer fits from a database seeded before — the 39mm Protectli FW4B", () => {
@@ -172,7 +190,7 @@ describe("device row -> Device shape", () => {
     expect(getDevice("protectli-vault-fw4b")).toBeUndefined();
     expect(db.prepare(`SELECT COUNT(*) AS n FROM manufacturers WHERE id = 'protectli'`).get()).toEqual({ n: 0 });
     expect(db.prepare(`SELECT COUNT(*) AS n FROM product_lines WHERE id = 'protectli-vault'`).get()).toEqual({ n: 0 });
-    expect(getAllApprovedDevices().filter((d) => !d.isKitItem)).toHaveLength(43);
+    expect(getAllApprovedDevices().filter((d) => !d.isKitItem)).toHaveLength(45);
   });
 
   it("puts the widest device exactly at the face limit — Ubiquiti's 203mm Switch Ultra", () => {

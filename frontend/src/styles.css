@@ -768,6 +768,50 @@ a {
   margin-top: 1.5rem;
 }
 
+/* Categories (PCs, network devices, SBCs, miscellaneous), each holding
+   its manufacturers' tables. */
+.catalog-category + .catalog-category {
+  margin-top: 2.25rem;
+}
+
+.catalog-category-heading {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0 0 0.75rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.catalog-jump ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+}
+
+.catalog-jump a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2rem; /* over WCAG 2.5.8's 24px target */
+  padding: 0.25rem 0.75rem;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+
+.catalog-jump a:hover {
+  border-color: var(--accent-amber);
+}
+
+.catalog-jump a:focus-visible {
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 1px;
+}
+
 .catalog-group-heading {
   font-size: 0.95rem;
   font-weight: 500;

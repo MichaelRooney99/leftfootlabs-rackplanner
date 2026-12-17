@@ -5,6 +5,7 @@ import {
   BOARD_FRONT_Y,
   BOARD_PILOT_DEPTH,
   BOARD_PILOT_DIAMETER,
+  PLATE_SLOT_LENGTH,
   PLATE_SLOT_WIDTH,
   PLATE_THICKNESS,
   RASPBERRY_PI_B,
@@ -98,10 +99,13 @@ describe("carrier plate", () => {
     expect(back - front).toBeCloseTo(2 * GRID_PITCH_Y, 9); // and the third, 59.3mm on
   });
 
-  it("cuts each slot clean through, one grid column long, and nowhere else", () => {
+  it("cuts each slot clean through, from one foothold's outer edge to the next one's (34.7mm), and nowhere else", () => {
+    expect(PLATE_SLOT_LENGTH).toBeCloseTo(GRID_PITCH_X + 9, 9);
+    const end = PLATE_SLOT_LENGTH / 2;
     for (const y of plateScrewRows(pi)) {
-      for (const x of [-GRID_PITCH_X / 2, -6, 0, 6, GRID_PITCH_X / 2]) expect(solidAt(plate, x, y, 1.5)).toBe(false);
-      expect(solidAt(plate, GRID_PITCH_X / 2 + PLATE_SLOT_WIDTH / 2 + 0.3, y, 1.5)).toBe(true);
+      for (const x of [-end + 0.3, -GRID_PITCH_X / 2 - 4.5 + 0.3, -6, 0, 6, end - 0.3]) expect(solidAt(plate, x, y, 1.5)).toBe(false);
+      expect(solidAt(plate, end + 0.3, y, 1.5)).toBe(true);
+      expect(solidAt(plate, -end - 0.3, y, 1.5)).toBe(true);
       expect(solidAt(plate, 0, y + PLATE_SLOT_WIDTH / 2 + 0.3, 1.5)).toBe(true);
     }
   });

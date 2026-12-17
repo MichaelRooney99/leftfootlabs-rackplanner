@@ -29,7 +29,10 @@ export interface Device {
   status: "approved" | "pending";
   isKitItem: boolean;
   sourceUrl: string | null; // the spec sheet every number came from; null only for the kit item
+  category: DeviceCategory; // what the Catalog groups by, ahead of manufacturer
 }
+
+export type DeviceCategory = "pc" | "network" | "sbc" | "misc";
 
 export async function fetchDevices(): Promise<Device[]> {
   const res = await fetch(`${API_BASE}/devices`);

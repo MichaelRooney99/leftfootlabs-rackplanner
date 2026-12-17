@@ -1,5 +1,44 @@
 # Changelog
 
+## 2026-12-16 (evening) — Catalog Categories, ZimaBoards, Longer Plate Slots
+
+### Summary
+The Catalog groups devices by category first (PCs, network devices,
+SBCs, miscellaneous), then by manufacturer A to Z, with jump links to
+each category. Both ZimaBoards join as PCs. The carrier plate's slots
+are longer, after the first print was too tight with inserts in.
+
+### Added
+- A `category` on every device (`pc`, `network`, `sbc`, `misc`), in the
+  database, the API and the seed. An existing database gains the column
+  on start: seeded devices get their real category on the next seed, and
+  any hand-added device starts as miscellaneous.
+- Catalog: a section per category, each holding its manufacturers'
+  tables, and a row of links to jump to a category. Categories with no
+  devices, like SBCs for now, don't show. Search matches the category
+  name too ("network netgear").
+- IceWhale (Zima), ZimaBoard line:
+  - ZimaBoard 832: 81.4 × 138.7 × 34.9mm, 278g, 6W.
+  - ZimaBoard 2: 83 × 140 × 31mm, weight unpublished, 6W.
+
+  Zima lists the long side first, but the ports are on the short face:
+  three published ZimaBoard rack mounts cut their openings there.
+  Wattage is the processor's TDP from Intel (N3450 6W, N150 6W).
+- Tests: categories for every device, the ZimaBoards, the migration
+  adding the column (and refusing an unknown category), category
+  grouping and search.
+
+### Changed
+- Carrier plate slots run from one foothold's outer edge to the next
+  one's: 34.7mm (25.7mm pitch + 9mm boss), up from 29.1mm. On the first
+  print, a board placed with a foothold at each end of its slots was too
+  tight once the inserts were pressed in.
+- Catalog search hint mentions categories.
+
+### Investigated
+- First carrier plate print: the slots on grid rows 1 and 3 lined up
+  exactly with the footholds.
+
 ## 2026-12-16 — Carrier Plates: Raspberry Pi Model B
 
 ### Summary

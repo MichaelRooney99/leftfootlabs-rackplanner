@@ -113,7 +113,7 @@ identical, so any faceplate fits any of them. Print the tray once and
 swap faceplates as the layout changes.
 
 Every tray carries a mounting grid: bosses for M3 × 5mm × 4mm heat-set
-inserts (4.3mm pilot holes) every 25.7mm across and 29.7mm deep, on the
+inserts (4.5mm pilot holes) every 25.7mm across and 29.7mm deep, on the
 honeycomb's own lattice. Inserts only need pressing where something
 bolts down — the grid is there so single-board computers and other
 boards can be mounted on carrier plates and moved without reprinting the

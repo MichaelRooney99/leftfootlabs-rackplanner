@@ -775,11 +775,62 @@ a {
 }
 
 .catalog-category-heading {
+  display: inline;
   font-size: 1.1rem;
   font-weight: 600;
-  margin: 0 0 0.75rem;
+  margin: 0;
+}
+
+/* The category's heading is its fold-open control: the whole bar is the
+   target, with a chevron that turns as it opens. */
+.catalog-category-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem; /* over WCAG 2.5.8's 24px target */
+  margin-bottom: 0.75rem;
   padding-bottom: 0.35rem;
   border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  list-style: none;
+}
+
+.catalog-category-summary::-webkit-details-marker {
+  display: none;
+}
+
+.catalog-category-summary::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid var(--text-dim);
+  border-bottom: 2px solid var(--text-dim);
+  transform: rotate(-45deg);
+  transition: transform 120ms ease;
+  flex: none;
+}
+
+.catalog-category[open] > .catalog-category-summary::before {
+  transform: rotate(45deg);
+}
+
+.catalog-category-summary:hover::before {
+  border-color: var(--accent-amber);
+}
+
+.catalog-category-summary:focus-visible {
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 2px;
+}
+
+.catalog-category:not([open]) > .catalog-category-summary {
+  margin-bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalog-category-summary::before {
+    transition: none;
+  }
 }
 
 .catalog-jump ul {

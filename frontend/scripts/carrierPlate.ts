@@ -248,12 +248,18 @@ export async function generateCarrierPlate(board: BoardMount): Promise<ManifoldT
 // holes, and a 1mm ridge along the port edge so the front is obvious.
 // Enough to check the holes land on the standoffs and the port edge sits
 // where the faceplate expects it.
+// Its holes print 0.3mm over the board's real size: small printed holes
+// come out undersized, and the first stand-in's Ø2.7mm holes took an M2
+// screw only just and an M2.5 not at all, where a real (drilled) Pi takes
+// M2.5. The board's own data keeps the true 2.7mm.
+export const STAND_IN_HOLE_ALLOWANCE = 0.3;
 export async function generateStandInBoard(board: BoardMount): Promise<ManifoldT> {
   const { Manifold } = await loadManifold();
   const t = board.pcbThicknessMm;
+  const holeRadius = (board.holeDiameterMm + STAND_IN_HOLE_ALLOWANCE) / 2;
   const ridge = Manifold.cube([board.widthMm - 2 * board.cornerRadiusMm, 3, 1]).translate([-(board.widthMm / 2 - board.cornerRadiusMm), 0, t]);
   const holes = holeCentres(board).map(([x, y]) =>
-    Manifold.cylinder(t + 1 + 2 * OVERCUT, board.holeDiameterMm / 2, board.holeDiameterMm / 2, SEGMENTS).translate([x, y, -OVERCUT])
+    Manifold.cylinder(t + 1 + 2 * OVERCUT, holeRadius, holeRadius, SEGMENTS).translate([x, y, -OVERCUT])
   );
   return Manifold.union([await outline(board, t), ridge]).subtract(Manifold.union(holes));
 }

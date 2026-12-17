@@ -1,5 +1,39 @@
 # Changelog
 
+## 2026-12-16 (night) — Folding Categories, Keystones in the Catalog, Right Foot Inside, Wider Insert Holes
+
+### Summary
+Catalog categories fold shut and open again, and the keystones, which
+only appeared on the Build page, now have a section in the Catalog too.
+Each tray wall gets a second footprint on its inside face: a left foot
+outside, a right foot inside.
+
+### Added
+- The footprint debossed 0.8mm into the inside face of each side wall,
+  the same outline as the outside mark. Seen from inside the tray it
+  reads as a right foot, toes forward. 2.4mm of solid wall stays between
+  the two marks.
+- Catalog:
+  - Each category folds: click its heading, or focus it and press Enter.
+    A category's jump link opens it, and a search opens every category
+    it matches.
+  - A Keystones section listing every keystone with its face size. They
+    stay always available on the Build page, so there's nothing to tick.
+- Tests: the inside mark, its depth and the wall left between the marks.
+
+### Changed
+- The stand-in board's holes print 0.3mm over the Pi's Ø2.7mm. The first
+  stand-in's printed holes came out undersized, as small printed holes
+  do: they took an M2 screw only just and an M2.5 not at all, where a
+  real Pi takes M2.5. Its hole positions lined up with the plate's
+  standoffs. The board's data keeps the true 2.7mm.
+- Footholds' insert pilot holes widened from 4.3 to 4.5mm, with the
+  bosses still 9mm across (a 2.25mm wall). Pressing inserts into a full
+  grid tray at 4.3mm, the melted plastic gathered unevenly round some of
+  them.
+- Regenerated all four tray STLs.
+- Shorter search hint, so it isn't cut off.
+
 ## 2026-12-16 (evening) — Catalog Categories, ZimaBoards, Longer Plate Slots
 
 ### Summary

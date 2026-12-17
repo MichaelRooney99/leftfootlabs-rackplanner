@@ -158,7 +158,13 @@ describe("carrier plate", () => {
 describe("stand-in board", () => {
   it("has the board's outline and holes, and a ridge along the port edge", () => {
     expect(board.genus()).toBe(4);
-    for (const [hx, hy] of pi.holes) expect(solidAt(board, hx - 28, hy, 0.8)).toBe(false);
+    for (const [hx, hy] of pi.holes) {
+      expect(solidAt(board, hx - 28, hy, 0.8)).toBe(false);
+      // printed 0.3mm over the Pi's 2.7mm, so an M2.5 passes as through a real board
+      expect(solidAt(board, hx - 28 + 1.38, hy, 0.8)).toBe(false);
+      expect(solidAt(board, hx - 28 + 1.62, hy, 0.8)).toBe(true);
+    }
+    expect(pi.holeDiameterMm).toBe(2.7); // the board's own data stays true
     expect(solidAt(board, 0, 40, 0.8)).toBe(true);
     expect(solidAt(board, 0, 1.5, pi.pcbThicknessMm + 0.5)).toBe(true);
     expect(solidAt(board, 0, 40, pi.pcbThicknessMm + 0.5)).toBe(false);

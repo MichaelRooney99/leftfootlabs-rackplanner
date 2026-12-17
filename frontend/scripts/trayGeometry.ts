@@ -61,23 +61,27 @@ const MIN_HOLE_AREA = 4;
 
 // Mounting grid: a boss for an M3 × 5mm OD × 4mm heat-set insert at every
 // 3rd honeycomb cell across (25.7mm) and every 4th row deep (29.7mm),
-// standing where a cell would have been. The pilot hole came from a test
-// coupon of five sizes: 4.2mm pushed plastic up out of the hole, 4.4mm
-// sat well, 4.3mm splits them. The hole runs 0.8mm deeper than the
-// insert so the plastic it displaces has somewhere to go.
+// standing where a cell would have been. The pilot hole started from a
+// test coupon of five sizes (4.2mm pushed plastic up out of the hole,
+// 4.4mm sat well, 4.3mm split them), then went to 4.5mm after pressing
+// inserts into a full grid tray: at 4.3mm the melted plastic gathered
+// unevenly round some inserts. The boss stays 9mm across, leaving a
+// 2.25mm wall. The hole runs 0.8mm deeper than the insert so the plastic
+// it displaces has somewhere to go.
 // Bosses are printed on every tray; inserts only go where something
 // bolts down.
 const GRID_EVERY_CELLS = 3;
 const GRID_EVERY_ROWS = 4; // even, so every grid row is an unshifted honeycomb row
 export const GRID_BOSS_DIAMETER = 9;
-export const GRID_PILOT_DIAMETER = 4.3;
+export const GRID_PILOT_DIAMETER = 4.5;
 export const GRID_PILOT_DEPTH = 4.8;
 // Solid floor kept around each boss before the honeycomb starts again.
 const GRID_BOSS_MARGIN = 1.5;
 
-// The footprint mark, debossed into the outside of each side wall: heel to
-// toe along the wall with the toes toward the front, walking out of the
-// rack. The same size on every depth — 45mm, a little under the 48.5mm
+// The footprint mark, debossed 0.8mm into both faces of each side wall
+// (2.4mm of wall left between them): heel to toe along the wall with the
+// toes toward the front, walking out of the rack — a left foot outside, a
+// right foot inside. The same size on every depth — 45mm, a little under the 48.5mm
 // the 125mm tray's quicker wall slope leaves room for.
 export const FOOT_LENGTH = 45;
 export const FOOT_DEBOSS = 0.8;
@@ -277,13 +281,15 @@ export async function generateTray(depth: TrayDepth): Promise<ManifoldT> {
     return [vent, mirrored(vent)];
   });
 
-  // Footprint mark: drawn in the wall's Y–Z plane and extruded into the
-  // wall from its outside face, the same rotation the wall profile uses.
-  const deboss = (side: 1 | -1) =>
-    Manifold.extrude(new CrossSection(wallFootprint(side)), FOOT_DEBOSS + OVERCUT)
-      .rotate([90, 0, 90])
-      .translate([WALL_OUTER_X - FOOT_DEBOSS, 0, 0]);
-  const marks = [deboss(1), mirrored(deboss(-1))];
+  // Footprint marks: drawn in the wall's Y–Z plane and extruded into the
+  // wall, the same rotation the wall profile uses. A left foot on each
+  // wall's outside face, and the same outline on its inside face — seen
+  // from inside the tray it's mirrored, so it reads as a right foot, toes
+  // still forward: a pair of footprints, one on each face.
+  const markShape = (side: 1 | -1) => Manifold.extrude(new CrossSection(wallFootprint(side)), FOOT_DEBOSS + OVERCUT).rotate([90, 0, 90]);
+  const outside = (side: 1 | -1) => markShape(side).translate([WALL_OUTER_X - FOOT_DEBOSS, 0, 0]);
+  const inside = (side: 1 | -1) => markShape(side).translate([WALL_INNER_X - OVERCUT, 0, 0]);
+  const marks = [outside(1), mirrored(outside(-1)), inside(1), mirrored(inside(-1))];
 
   const tray = body.subtract(Manifold.union([slot, mirrored(slot), ...earSlots, ...vents, ...pilots, ...marks]));
   if (tray.status() !== "NoError") throw new Error(`Tray geometry is invalid: ${tray.status()}`);

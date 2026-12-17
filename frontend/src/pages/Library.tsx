@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { fetchDevices, fetchShelves, type Device, type Shelf } from "../lib/api";
+import { fetchDevices, fetchKeystones, fetchShelves, type Device, type DeviceCategory, type Keystone, type Shelf } from "../lib/api";
 import { offeredShelfIds } from "../lib/buildSelection";
 import { groupByCategory, matchesQuery } from "../lib/catalogSearch";
 
@@ -22,14 +22,19 @@ interface LibraryProps {
 export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onToggleShelf }: LibraryProps) {
   const [shelves, setShelves] = useState<Shelf[] | null>(null);
   const [devices, setDevices] = useState<Device[] | null>(null);
+  const [keystones, setKeystones] = useState<Keystone[] | null>(null);
+  // Categories the visitor has folded shut. Not saved: every visit starts
+  // with everything open.
+  const [collapsed, setCollapsed] = useState<Set<DeviceCategory>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
-    Promise.all([fetchShelves(), fetchDevices()])
-      .then(([shelfData, deviceData]) => {
+    Promise.all([fetchShelves(), fetchDevices(), fetchKeystones()])
+      .then(([shelfData, deviceData, keystoneData]) => {
         setShelves(shelfData);
         setDevices(deviceData);
+        setKeystones(keystoneData);
       })
       .catch((err) => setError(err.message));
   }, []);
@@ -44,6 +49,16 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
   const listedDevices = useMemo(() => devices?.filter((d) => !d.isKitItem) ?? null, [devices]);
   const matching = useMemo(() => listedDevices?.filter((d) => matchesQuery(d, query)) ?? null, [listedDevices, query]);
   const categories = useMemo(() => (matching ? groupByCategory(matching) : []), [matching]);
+  // A search opens every category it matches, whatever was folded.
+  const searching = query.trim() !== "";
+  const isOpen = (category: DeviceCategory) => searching || !collapsed.has(category);
+  const setOpen = (category: DeviceCategory, open: boolean) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (open) next.delete(category);
+      else next.add(category);
+      return next;
+    });
   // Said out loud as the results change; empty when there's no query, so
   // the full list loading isn't announced as a "match".
   const resultsAnnouncement =
@@ -136,7 +151,7 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Name, maker, product line or category — e.g. tiny, netgear, network"
+            placeholder="Name, maker, line or category — e.g. tiny, network"
             autoComplete="off"
           />
         </div>
@@ -149,7 +164,7 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
             <ul>
               {categories.map((c) => (
                 <li key={c.category}>
-                  <a href={`#devices-${c.category}`}>
+                  <a href={`#devices-${c.category}`} onClick={() => setOpen(c.category, true)}>
                     {c.label} <span className="catalog-group-count">{c.count}</span>
                   </a>
                 </li>
@@ -171,13 +186,22 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
           </p>
         )}
         {categories.map((category) => (
-          <section key={category.category} className="catalog-category" aria-labelledby={`devices-${category.category}`}>
-            <h3 id={`devices-${category.category}`} className="catalog-category-heading">
-              {category.label}{" "}
-              <span className="catalog-group-count">
-                {category.count} device{category.count === 1 ? "" : "s"}
-              </span>
-            </h3>
+          <details
+            key={category.category}
+            className="catalog-category"
+            open={isOpen(category.category)}
+            onToggle={(e) => {
+              if (!searching) setOpen(category.category, e.currentTarget.open);
+            }}
+          >
+            <summary className="catalog-category-summary">
+              <h3 id={`devices-${category.category}`} className="catalog-category-heading">
+                {category.label}{" "}
+                <span className="catalog-group-count">
+                  {category.count} device{category.count === 1 ? "" : "s"}
+                </span>
+              </h3>
+            </summary>
             {category.manufacturers.map((group) => {
               const headingId = `devices-${category.category}-${group.manufacturer.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
               return (
@@ -252,8 +276,42 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
                 </div>
               );
             })}
-          </section>
+          </details>
         ))}
+      </section>
+
+      <section className="catalog-section" aria-labelledby="keystones-heading">
+        <h2 id="keystones-heading">Keystones</h2>
+        <p className="section-note">
+          Snap-in jacks that sit in a faceplate beside your devices — always available on the Build page, so there's
+          nothing to pick here. Every keystone shares one standard face; the faceplate prints a cage for each.
+        </p>
+        {!error && keystones === null && <p className="state-message">Loading keystones…</p>}
+        {keystones !== null && keystones.length === 0 && <p className="state-message">No keystones in the catalog yet.</p>}
+        {keystones !== null && keystones.length > 0 && (
+          <table className="spec-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th className="numeric">Width (mm)</th>
+                <th className="numeric">Height (mm)</th>
+                <th className="numeric">Jacks</th>
+              </tr>
+            </thead>
+            <tbody>
+              {keystones.map((k) => (
+                <tr key={k.id}>
+                  <td>
+                    <span className="item-name">{k.name}</span>
+                  </td>
+                  <td className="numeric">{k.widthMm}</td>
+                  <td className="numeric">{k.heightMm}</td>
+                  <td className="numeric">{k.stackCount}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </section>
     </>
   );

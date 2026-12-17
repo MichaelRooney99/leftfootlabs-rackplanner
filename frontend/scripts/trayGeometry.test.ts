@@ -148,6 +148,7 @@ describe.each(TRAY_DEPTHS)("tray geometry, %imm deep", (depth) => {
 
   it("makes each boss solid around an insert's pilot hole, rising 3mm above the floor", () => {
     const top = FLOOR_THICKNESS + GRID_BOSS_RISE;
+    expect([GRID_PILOT_DIAMETER, GRID_BOSS_DIAMETER]).toEqual([4.5, 9]); // widened hole, same boss
     const wallMid = (GRID_PILOT_DIAMETER / 2 + GRID_BOSS_DIAMETER / 2) / 2;
     for (const [x, y] of gridPoints(depth)) {
       expect(solidAt(x + wallMid, y, top - 0.2)).toBe(true); // boss wall, to its top
@@ -158,13 +159,16 @@ describe.each(TRAY_DEPTHS)("tray geometry, %imm deep", (depth) => {
     }
   });
 
-  it("debosses a left footprint into each wall's outside, toes forward, with no vent through it", () => {
+  it("debosses a left footprint into each wall's outside and a right one inside, toes forward, with no vent through them", () => {
     // Probe the middle of the sole (front of the heel), 0.4mm into the wall.
     const y = FOOT_HEEL_Y - FOOT_LENGTH * 0.3;
     for (const side of [-1, 1]) {
       expect(solidAt(side * (111 - FOOT_DEBOSS / 2), y, 20)).toBe(false); // the mark: cut into the face
       expect(solidAt(side * (111 - FOOT_DEBOSS - 0.3), y, 20)).toBe(true); // ...only 0.8mm deep
       expect(solidAt(side * (111 - FOOT_DEBOSS / 2), y, 3.5)).toBe(true); // wall below the mark untouched
+      expect(solidAt(side * (107 + FOOT_DEBOSS / 2), y, 20)).toBe(false); // the right foot, on the inside face
+      expect(solidAt(side * (107 + FOOT_DEBOSS + 0.3), y, 20)).toBe(true); // ...0.8mm deep
+      expect(solidAt(side * 109, y, 20)).toBe(true); // 2.4mm of solid wall between the two marks
     }
     for (const v of ventPositions(depth)) {
       expect(v.y - 1.5 > FOOT_HEEL_Y || v.y + 1.5 < FOOT_HEEL_Y - FOOT_LENGTH).toBe(true);

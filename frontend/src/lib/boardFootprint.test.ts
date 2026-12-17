@@ -12,6 +12,11 @@ import {
 import { BOARD_FACEPLATE_GAP } from "../../scripts/carrierPlate";
 import { previewDrop } from "./dropPreview";
 import { validateLayoutClient } from "./validate";
+import { boardOpening, generateFaceplateGeometry } from "./faceplateGeneration";
+import { printListFor, PLATE_SCREWS } from "./printList";
+import { BOARD_UNDERSIDE_ON_FACEPLATE, PLATE_THICKNESS, STANDOFF_HEIGHT } from "./boardFootprint";
+import { FACEPLATE_HEIGHT, GRID_TOP_Z, FLOOR_THICKNESS } from "./trayFit";
+import { measurements } from "@jscad/modeling";
 import type { Device, RackProfile, Shelf } from "./api";
 
 const BOX: Device = {
@@ -42,7 +47,13 @@ const PI5: Device = {
   heightMm: null,
   category: "sbc",
   status: "pending",
-  board: { layoutId: "raspberry-pi-model-b", cableSide: "left", partsAboveMm: 17.1, partsBelowMm: 2.9 },
+  board: {
+    layoutId: "raspberry-pi-model-b",
+    cableSide: "left",
+    partsAboveMm: 17.1,
+    partsBelowMm: 2.9,
+    ports: { fromMm: -25.75, toMm: 26.45, bottomMm: 1.6, topMm: 18.74 },
+  },
 };
 const withCables = (cableSide: "left" | "right" | "none"): Device => ({ ...PI5, board: { ...PI5.board!, cableSide } });
 
@@ -153,5 +164,86 @@ describe("boards in the planner's checks (the same as the server's)", () => {
       existingItems: [{ kind: "device", xPositionMm: 10, widthMm: 81 }],
     });
     expect(drop.status).toBe("blocked");
+  });
+});
+
+describe("a board's faceplate opening", () => {
+  it("starts 11mm up the plate: the bosses' 3mm lift, the 3mm plate and the 5mm standoffs", () => {
+    expect(BOARD_UNDERSIDE_ON_FACEPLATE).toBe(11);
+    // The same height measured from the tray's underside: boss tops 5.5, plate, standoffs = 13.5.
+    expect(GRID_TOP_Z + PLATE_THICKNESS + STANDOFF_HEIGHT - FLOOR_THICKNESS).toBe(BOARD_UNDERSIDE_ON_FACEPLATE);
+  });
+
+  it("is the Pi 5's ports plus 0.5mm all round, past its cable room: 36.75–89.95 across, 12.1–30.24 up", () => {
+    const o = boardOpening(PI5, 10, FACEPLATE_HEIGHT)!;
+    // footprint at 10; the board starts after 25mm of cable room, its centre 28mm in
+    expect(o.x0).toBeCloseTo(10 + 25 + 28 - 25.75 - 0.5, 9);
+    expect(o.x1).toBeCloseTo(10 + 25 + 28 + 26.45 + 0.5, 9);
+    expect(o.bottom).toBeCloseTo(12.1, 9); // 0.5mm below a 1.6mm board's top
+    expect(o.top).toBeCloseTo(30.24, 9);
+  });
+
+  it("sits at the left of the footprint when the cables go right", () => {
+    const right = withCables("right");
+    expect(boardOpening(right, 10, FACEPLATE_HEIGHT)!.x0).toBeCloseTo(10 + 28 - 25.75 - 0.5, 9);
+  });
+
+  it("is left out when the ports aren't measured", () => {
+    expect(boardOpening({ ...PI5, board: { ...PI5.board!, ports: null } }, 10, FACEPLATE_HEIGHT)).toBeNull();
+  });
+
+  it("is cut through the generated faceplate", () => {
+    const placement = { shelfId: TRAY_125.id, startU: 1, placedDevices: [{ deviceId: PI5.id, xPositionMm: 10 }] };
+    const blank = generateFaceplateGeometry(TRAY_125, { ...placement, placedDevices: [] }, new Map(), new Map([[PI5.id, PI5]]));
+    const cut = generateFaceplateGeometry(TRAY_125, placement, new Map(), new Map([[PI5.id, PI5]]));
+    const removed = measurements.measureVolume(blank) - measurements.measureVolume(cut);
+    // 53.2 × 18.14mm through the 5mm plate
+    expect(removed).toBeCloseTo((26.45 + 25.75 + 1) * (30.24 - 12.1) * 5, 0);
+  });
+});
+
+describe("the print list", () => {
+  const PLAIN: Device = { ...BOX, widthMm: 100 };
+  const devices = new Map<string, Device>([
+    [PI5.id, PI5],
+    ["sweet-potato", { ...PI5, id: "sweet-potato", name: "Libre Computer Sweet Potato" }],
+    [PLAIN.id, PLAIN],
+  ]);
+
+  it("lists the tray, one carrier plate per board, and the inserts and screws for both", () => {
+    const list = printListFor(
+      {
+        shelfId: TRAY_125.id,
+        startU: 1,
+        placedDevices: [
+          { deviceId: PI5.id, xPositionMm: 2.5 },
+          { deviceId: "sweet-potato", xPositionMm: 90 },
+          { deviceId: PLAIN.id, xPositionMm: 180 },
+        ],
+      },
+      devices,
+      125
+    );
+    expect(list.print).toEqual([
+      { label: "leftfootLabs tray, 125mm", count: 1, href: "/downloads/leftfootlabs-tray-10in-1u-125mm.stl", note: "print once; faceplates swap" },
+      {
+        label: "Carrier plate, Raspberry Pi Model B layout",
+        count: 2,
+        href: "/downloads/leftfootlabs-carrier-plate-raspberry-pi-model-b.stl",
+        note: "Raspberry Pi 5, Libre Computer Sweet Potato",
+      },
+    ]);
+    expect(list.hardware.map((l) => [l.label, l.count])).toEqual([
+      ["M3 heat-set inserts (M3 × 5 × 4mm)", 2 * PLATE_SCREWS],
+      ["M3 × 6mm screws", 2 * PLATE_SCREWS],
+      ["M2.5 heat-set inserts", 8],
+      ["M2.5 × 6mm screws", 8],
+    ]);
+  });
+
+  it("has no plates or hardware for a shelf without boards", () => {
+    const list = printListFor({ shelfId: TRAY_125.id, startU: 1, placedDevices: [{ deviceId: PLAIN.id, xPositionMm: 10 }] }, devices, 125);
+    expect(list.print).toHaveLength(1);
+    expect(list.hardware).toEqual([]);
   });
 });

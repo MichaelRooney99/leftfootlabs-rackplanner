@@ -1,7 +1,8 @@
 import type { Manifold as ManifoldT } from "manifold-3d";
 import { GRID_BOSS_DIAMETER, loadManifold } from "./trayGeometry";
 import { footprintPolygons } from "./footprint";
-import { BOARD_LAYOUTS, RASPBERRY_PI_B, type BoardLayout } from "../src/lib/boardLayouts";
+import { BOARD_LAYOUTS, RASPBERRY_PI_B, carrierPlateDownloadPath, standInDownloadPath, type BoardLayout } from "../src/lib/boardLayouts";
+import { BOARD_FACEPLATE_GAP_MM, PLATE_THICKNESS, STANDOFF_HEIGHT } from "../src/lib/boardFootprint";
 import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID_TOP_Z } from "../src/lib/trayFit";
 
 // Carrier plates: how a bare board (a Raspberry Pi, a dev kit, a small
@@ -27,16 +28,15 @@ import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID
 // never disagree.
 export const BOARDS = BOARD_LAYOUTS;
 export { RASPBERRY_PI_B };
-export const carrierPlateDownloadPath = (board: BoardLayout) => `/downloads/leftfootlabs-carrier-plate-${board.id}.stl`;
-export const standInDownloadPath = (board: BoardLayout) => `/downloads/leftfootlabs-stand-in-${board.id}.stl`;
+// Download paths, plate and standoff heights and the faceplate gap live
+// with the planner (src/lib/boardLayouts.ts, src/lib/boardFootprint.ts),
+// which needs them too without this file's geometry library.
+export { carrierPlateDownloadPath, standInDownloadPath };
+export { PLATE_THICKNESS, STANDOFF_HEIGHT };
 
-export const PLATE_THICKNESS = 3;
-// Standoffs: tall enough to clear the solder joints under a board and
-// the M3 screw heads in the plate's slots. 6.4mm across: a Pi's holes
-// are 3.5mm from its edges, so a 7mm standoff would run exactly to the
-// plate's edge; 6.4 stays 0.3mm inside it and leaves a 1.45mm wall round
-// a 3.5mm insert.
-export const STANDOFF_HEIGHT = 5;
+// Standoffs are 6.4mm across: a Pi's holes are 3.5mm from its edges, so
+// a 7mm standoff would run exactly to the plate's edge; 6.4 stays 0.3mm
+// inside it and leaves a 1.45mm wall round a 3.5mm insert.
 export const STANDOFF_DIAMETER = 6.4;
 // For an M2.5 heat-set insert. Provisional: no M2.5 inserts are in hand
 // yet — this is the M3 coupon's result scaled to a typical M2.5 insert
@@ -54,7 +54,7 @@ export const PLATE_SLOT_LENGTH = GRID_PITCH_X + GRID_BOSS_DIAMETER;
 const SLOT_HALF_TRAVEL = (PLATE_SLOT_LENGTH - PLATE_SLOT_WIDTH) / 2; // slot end-circle centres
 // The board's port edge sits this far behind the faceplate's back face,
 // so its ports reach forward into the faceplate opening.
-export const BOARD_FACEPLATE_GAP = 0.5;
+export const BOARD_FACEPLATE_GAP = BOARD_FACEPLATE_GAP_MM;
 export const BOARD_FRONT_Y = FACEPLATE_THICKNESS + BOARD_FACEPLATE_GAP; // 5.5, in tray coordinates
 const SEGMENTS = 48;
 const OVERCUT = 1;

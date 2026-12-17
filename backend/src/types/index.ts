@@ -48,6 +48,18 @@ export interface BoardMount {
   cableSide: CableSide;
   partsAboveMm: number | null;   // tallest part above the board's top surface; null when unmeasured
   partsBelowMm: number | null;   // deepest part below its underside; null when unmeasured
+  ports: BoardPorts | null;      // its port cluster, for the faceplate opening; null when unmeasured (no opening)
+}
+
+// The connectors on a board's front edge, where they meet the faceplate:
+// across the face from the board's centre (right of centre positive, as
+// seen from the front), and up from the board's underside. The bare
+// extent: the faceplate adds its own clearance.
+export interface BoardPorts {
+  fromMm: number;
+  toMm: number;
+  bottomMm: number;
+  topMm: number;
 }
 
 // A shelf sits between the rack and its devices — the thing that

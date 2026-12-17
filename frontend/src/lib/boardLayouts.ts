@@ -55,6 +55,11 @@ export const RASPBERRY_PI_B: BoardLayout = {
 
 export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B];
 
+// Where each layout's printed parts are served from (public/downloads →
+// site root); scripts/generate-carrier-plates.ts writes them there.
+export const carrierPlateDownloadPath = (layout: BoardLayout) => `/downloads/leftfootlabs-carrier-plate-${layout.id}.stl`;
+export const standInDownloadPath = (layout: BoardLayout) => `/downloads/leftfootlabs-stand-in-${layout.id}.stl`;
+
 export function boardLayoutById(id: string): BoardLayout | undefined {
   return BOARD_LAYOUTS.find((layout) => layout.id === id);
 }

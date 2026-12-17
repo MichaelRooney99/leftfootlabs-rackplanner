@@ -104,7 +104,16 @@ export function migrate(): void {
       board_layout_id  TEXT,
       cable_side       TEXT CHECK (cable_side IN ('left', 'right', 'none')),
       parts_above_mm   REAL,
-      parts_below_mm   REAL
+      parts_below_mm   REAL,
+      -- A board's port cluster on its front edge, for its faceplate
+      -- opening: from/to across the face, measured from the board's
+      -- centre (right of centre positive, seen from the front), and
+      -- bottom/top measured up from the board's underside. Null when
+      -- unmeasured: no opening rather than a guessed one.
+      ports_from_mm    REAL,
+      ports_to_mm      REAL,
+      ports_bottom_mm  REAL,
+      ports_top_mm     REAL
     );
 
     -- Replaces kit_compatibility (dropped below): capacity now lives
@@ -256,6 +265,16 @@ export function migrate(): void {
       ALTER TABLE devices ADD COLUMN cable_side TEXT CHECK (cable_side IN ('left', 'right', 'none'));
       ALTER TABLE devices ADD COLUMN parts_above_mm REAL;
       ALTER TABLE devices ADD COLUMN parts_below_mm REAL;
+    `);
+  }
+  // Their port clusters (2026-12-17 evening), for the faceplate opening.
+  const devicesColumnsLater = db.prepare(`PRAGMA table_info(devices)`).all() as { name: string }[];
+  if (!devicesColumnsLater.some((c) => c.name === "ports_from_mm")) {
+    db.exec(`
+      ALTER TABLE devices ADD COLUMN ports_from_mm REAL;
+      ALTER TABLE devices ADD COLUMN ports_to_mm REAL;
+      ALTER TABLE devices ADD COLUMN ports_bottom_mm REAL;
+      ALTER TABLE devices ADD COLUMN ports_top_mm REAL;
     `);
   }
 

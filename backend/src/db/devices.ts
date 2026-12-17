@@ -30,6 +30,10 @@ function rowToDevice(row: any): Device {
           cableSide: row.cable_side,
           partsAboveMm: row.parts_above_mm,
           partsBelowMm: row.parts_below_mm,
+          ports:
+            row.ports_from_mm === null
+              ? null
+              : { fromMm: row.ports_from_mm, toMm: row.ports_to_mm, bottomMm: row.ports_bottom_mm, topMm: row.ports_top_mm },
         }
       : null,
   };

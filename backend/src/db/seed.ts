@@ -100,6 +100,10 @@ interface SeedBoard {
   cableSide: "left" | "right" | "none";
   partsAboveMm: number | null;
   partsBelowMm: number | null;
+  // Its port cluster: [from, to] across the face from the board's centre
+  // (right positive, seen from the front), then [bottom, top] up from the
+  // board's underside. Measured from the same models as the heights.
+  ports: [number, number, number, number] | null;
 }
 
 // Checked when a board is added, like a device's width and height: a
@@ -158,6 +162,7 @@ const BOARDS: SeedBoard[] = [
     cableSide: "left",
     partsAboveMm: 15.6,
     partsBelowMm: 2.3,
+    ports: [-25.58, 26.41, 1.6, 17.24],
   },
   // ── Hardkernel ──
   {
@@ -178,6 +183,7 @@ const BOARDS: SeedBoard[] = [
     cableSide: "left",
     partsAboveMm: 16.4,
     partsBelowMm: 4.1,
+    ports: [-25.66, 26.12, 1.2, 17.59],
   },
   // ── Libre Computer ── (each page: 85 x 56mm, holes 58 x 49mm; full-load power)
   {
@@ -194,6 +200,7 @@ const BOARDS: SeedBoard[] = [
     cableSide: "left",
     partsAboveMm: 16.5,
     partsBelowMm: 2.6,
+    ports: [-25.76, 26.15, 1.2, 17.64],
   },
   {
     // AML-S905X-CC: 4W full load. Libre's model: an 84mm board, 1mm short
@@ -211,6 +218,7 @@ const BOARDS: SeedBoard[] = [
     cableSide: "left",
     partsAboveMm: 16.1,
     partsBelowMm: 2.9,
+    ports: [-25.75, 26.2, 1.15, 17.29],
   },
   {
     // ROC-RK3328-CC: 5W full load. Libre's model (one merged solid, so
@@ -227,6 +235,7 @@ const BOARDS: SeedBoard[] = [
     cableSide: "left",
     partsAboveMm: 16.1,
     partsBelowMm: 2.3,
+    ports: [-25.93, 25.16, 1.5, 17.7],
   },
   {
     // AML-S905X-CC-V2: 5W full load. Libre's model: parts 16.2mm above, 2.6 below.
@@ -242,6 +251,7 @@ const BOARDS: SeedBoard[] = [
     cableSide: "left",
     partsAboveMm: 16.2,
     partsBelowMm: 2.6,
+    ports: [-27.56, 26.21, 1.2, 17.34],
   },
   // ── Orange Pi ──
   {
@@ -262,6 +272,9 @@ const BOARDS: SeedBoard[] = [
     cableSide: "left",
     partsAboveMm: null,
     partsBelowMm: null,
+    // No model: the envelope of every port cluster measured on this
+    // layout, which takes in the community case's front openings.
+    ports: [-27.56, 26.45, 1.15, 18.74],
   },
   // ── Radxa ──
   {
@@ -279,6 +292,7 @@ const BOARDS: SeedBoard[] = [
     cableSide: "left",
     partsAboveMm: 15.6,
     partsBelowMm: 2.2,
+    ports: [-26.4, 25.7, 1.6, 17.2],
   },
   {
     // Radxa recommends its PD 30W adapter. Wattage: the supply, which
@@ -296,6 +310,7 @@ const BOARDS: SeedBoard[] = [
     cableSide: "left",
     partsAboveMm: 16.2,
     partsBelowMm: 2.0,
+    ports: [-26.4, 25.82, 1.6, 17.8],
   },
   {
     // Radxa product brief: the supply should give at least 10W without
@@ -313,6 +328,7 @@ const BOARDS: SeedBoard[] = [
     cableSide: "left",
     partsAboveMm: 15.6,
     partsBelowMm: 2.4,
+    ports: [-25.75, 25.73, 1.2, 16.75],
   },
   // ── Raspberry Pi ──
   {
@@ -333,6 +349,7 @@ const BOARDS: SeedBoard[] = [
     cableSide: "left",
     partsAboveMm: 16,
     partsBelowMm: 1.4,
+    ports: [-25.65, 25.55, 1.5, 17.5],
   },
   {
     // Raspberry Pi: 6.2W at its heaviest CPU load, uncooled (it throttles,
@@ -350,6 +367,7 @@ const BOARDS: SeedBoard[] = [
     cableSide: "left",
     partsAboveMm: 16.2,
     partsBelowMm: 1.8,
+    ports: [-26.45, 25.7, 1.45, 17.8],
   },
   {
     // Raspberry Pi: 10.1W at its heaviest CPU load with the Active Cooler.
@@ -368,6 +386,7 @@ const BOARDS: SeedBoard[] = [
     cableSide: "left",
     partsAboveMm: 17.1,
     partsBelowMm: 2.9,
+    ports: [-25.75, 26.45, 1.6, 18.74],
   },
 ];
 
@@ -436,18 +455,29 @@ export function seed(): void {
   const upsertDevice = db.prepare(`
     INSERT INTO devices
       (id, name, manufacturer_id, product_line_id, u_height, depth_mm, weight_kg, wattage, width_mm, height_mm, source_url, source, status, is_kit_item, category,
-       board_layout_id, cable_side, parts_above_mm, parts_below_mm)
+       board_layout_id, cable_side, parts_above_mm, parts_below_mm, ports_from_mm, ports_to_mm, ports_bottom_mm, ports_top_mm)
     VALUES (@id, @name, @manufacturerId, @productLineId, @uHeight, @depthMm, @weightKg, @wattage, @widthMm, @heightMm, @sourceUrl, @source, @status, @isKitItem, @category,
-       @boardLayoutId, @cableSide, @partsAboveMm, @partsBelowMm)
+       @boardLayoutId, @cableSide, @partsAboveMm, @partsBelowMm, @portsFromMm, @portsToMm, @portsBottomMm, @portsTopMm)
     ON CONFLICT(id) DO UPDATE SET
       name = excluded.name, manufacturer_id = excluded.manufacturer_id, product_line_id = excluded.product_line_id,
       u_height = excluded.u_height, depth_mm = excluded.depth_mm, weight_kg = excluded.weight_kg,
       wattage = excluded.wattage, width_mm = excluded.width_mm, height_mm = excluded.height_mm,
       source_url = excluded.source_url, status = excluded.status, is_kit_item = excluded.is_kit_item, category = excluded.category,
       board_layout_id = excluded.board_layout_id, cable_side = excluded.cable_side,
-      parts_above_mm = excluded.parts_above_mm, parts_below_mm = excluded.parts_below_mm
+      parts_above_mm = excluded.parts_above_mm, parts_below_mm = excluded.parts_below_mm,
+      ports_from_mm = excluded.ports_from_mm, ports_to_mm = excluded.ports_to_mm,
+      ports_bottom_mm = excluded.ports_bottom_mm, ports_top_mm = excluded.ports_top_mm
   `);
-  const notABoard = { boardLayoutId: null, cableSide: null, partsAboveMm: null, partsBelowMm: null };
+  const notABoard = {
+    boardLayoutId: null,
+    cableSide: null,
+    partsAboveMm: null,
+    partsBelowMm: null,
+    portsFromMm: null,
+    portsToMm: null,
+    portsBottomMm: null,
+    portsTopMm: null,
+  };
 
   upsertDevice.run({
     id: KIT_SKU,
@@ -1168,8 +1198,13 @@ export function seed(): void {
 
   for (const board of BOARDS) {
     assertBoardFits(board);
+    const { ports, ...rest } = board;
     upsertDevice.run({
-      ...board,
+      ...rest,
+      portsFromMm: ports?.[0] ?? null,
+      portsToMm: ports?.[1] ?? null,
+      portsBottomMm: ports?.[2] ?? null,
+      portsTopMm: ports?.[3] ?? null,
       productLineId: null,
       category: "sbc",
       uHeight: 1,

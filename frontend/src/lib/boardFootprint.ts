@@ -1,5 +1,5 @@
 import type { Device } from "./api";
-import { trayDepthOf } from "./trayFit";
+import { DEVICE_LIFT, trayDepthOf } from "./trayFit";
 
 // How much of a tray a bare board takes. A board sits on a carrier plate,
 // its port edge just behind the faceplate, and its cables need room
@@ -18,9 +18,20 @@ import { trayDepthOf } from "./trayFit";
 // pins them).
 export const CABLE_ALLOWANCE_MM = 25;
 export const REAR_ALLOWANCE_MM = 10;
-// The board's port edge sits this far behind the faceplate's back face
-// (the carrier plate's BOARD_FACEPLATE_GAP).
+// The board's port edge sits this far behind the faceplate's back face,
+// so its connectors reach forward into the faceplate's opening.
 export const BOARD_FACEPLATE_GAP_MM = 0.5;
+
+// The stack under a board: the carrier plate rests on the grid bosses,
+// and the board on the plate's standoffs. Standoffs are tall enough to
+// clear the solder joints under a board and the M3 screw heads in the
+// plate's slots. (scripts/carrierPlate.ts builds the plate from these.)
+export const PLATE_THICKNESS = 3;
+export const STANDOFF_HEIGHT = 5;
+// The board's underside, measured up from the bottom edge of the
+// faceplate (which stands on the tray floor): the bosses' lift, the
+// plate, the standoffs. 11mm.
+export const BOARD_UNDERSIDE_ON_FACEPLATE = DEVICE_LIFT + PLATE_THICKNESS + STANDOFF_HEIGHT;
 
 export function isBoard(device: Device): boolean {
   return device.board !== null;

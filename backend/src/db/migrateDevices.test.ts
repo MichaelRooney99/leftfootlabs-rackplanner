@@ -61,7 +61,7 @@ describe("upgrading an older devices table to the catalog hierarchy", () => {
 
   it("adds the board columns: older rows aren't boards, and a seeded board gets its mount", () => {
     const cols = (db.prepare(`PRAGMA table_info(devices)`).all() as { name: string }[]).map((c) => c.name);
-    for (const col of ["board_layout_id", "cable_side", "parts_above_mm", "parts_below_mm"]) expect(cols).toContain(col);
+    for (const col of ["board_layout_id", "cable_side", "parts_above_mm", "parts_below_mm", "ports_from_mm", "ports_to_mm", "ports_bottom_mm", "ports_top_mm"]) expect(cols).toContain(col);
     expect(getDevice("someones-own-device")!.board).toBeNull();
     expect(getDevice("lenovo-thinkcentre-m920q")!.board).toBeNull();
     expect(getDevice("raspberry-pi-4-model-b")!.board).toEqual({
@@ -69,6 +69,7 @@ describe("upgrading an older devices table to the catalog hierarchy", () => {
       cableSide: "left",
       partsAboveMm: 16.2,
       partsBelowMm: 1.8,
+      ports: { fromMm: -26.45, toMm: 25.7, bottomMm: 1.45, topMm: 17.8 },
     });
     expect(() => db.prepare(`UPDATE devices SET cable_side = 'up' WHERE id = 'raspberry-pi-4-model-b'`).run()).toThrow(/CHECK/);
   });

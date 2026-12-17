@@ -283,7 +283,13 @@ describe("device row -> Device shape", () => {
         depthMm: 85,
         heightMm: null,
         wattage: 10.1,
-        board: { layoutId: "raspberry-pi-model-b", cableSide: "left", partsAboveMm: 17.1, partsBelowMm: 2.9 },
+        board: {
+          layoutId: "raspberry-pi-model-b",
+          cableSide: "left",
+          partsAboveMm: 17.1,
+          partsBelowMm: 2.9,
+          ports: { fromMm: -25.75, toMm: 26.45, bottomMm: 1.6, topMm: 18.74 },
+        },
       });
       // Le Potato's board is 84mm: 1mm short at the port edge.
       expect(getDevice("libre-computer-le-potato")!.depthMm).toBe(84);
@@ -291,7 +297,19 @@ describe("device row -> Device shape", () => {
       expect(getDevice("orange-pi-3b")!.board).toMatchObject({ partsAboveMm: null, partsBelowMm: null });
     });
 
-    it("leaves 29.1mm above a 1.6mm board: 38.7 above the bosses, less the plate, standoffs and board", () => {
+    it("gives every seeded board a port cluster inside its own width and under the room above it", () => {
+    for (const id of boardIds()) {
+      const { widthMm, board } = getDevice(id)!;
+      const ports = board!.ports!;
+      expect(ports.fromMm).toBeGreaterThan(-widthMm! / 2 - 1); // within the board, give or take a shell's lip
+      expect(ports.toMm).toBeLessThan(widthMm! / 2 + 1);
+      expect(ports.toMm - ports.fromMm).toBeGreaterThan(50); // the Pi-layout clusters are all about 52mm
+      expect(ports.bottomMm).toBeLessThan(ports.topMm);
+      expect(ports.topMm).toBeLessThanOrEqual(1.6 + roomAboveBoardMm("raspberry-pi-model-b"));
+    }
+  });
+
+  it("leaves 29.1mm above a 1.6mm board: 38.7 above the bosses, less the plate, standoffs and board", () => {
       expect(roomAboveBoardMm("raspberry-pi-model-b")).toBeCloseTo(29.1, 9);
       for (const id of boardIds()) {
         const above = getDevice(id)!.board!.partsAboveMm;
@@ -313,6 +331,7 @@ describe("device row -> Device shape", () => {
         cableSide: "left" as const,
         partsAboveMm: 17,
         partsBelowMm: 2,
+        ports: null,
       };
       expect(() => assertBoardFits(pi)).not.toThrow();
       expect(() => assertBoardFits({ ...pi, boardLayoutId: "no-such-layout" })).toThrow(/no carrier plate/);

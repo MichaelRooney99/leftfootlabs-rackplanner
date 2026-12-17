@@ -41,6 +41,17 @@ export interface BoardMount {
   cableSide: "left" | "right" | "none"; // the side, seen from the front, with its side-facing ports (a Pi's USB-C and HDMI); gets the cable allowance
   partsAboveMm: number | null; // tallest part above the board's top surface; null when unmeasured
   partsBelowMm: number | null; // deepest part below its underside; null when unmeasured
+  ports: BoardPorts | null; // its port cluster, for the faceplate opening; null when unmeasured (no opening)
+}
+
+// The connectors on a board's front edge: across the face from the
+// board's centre (right of centre positive, seen from the front), and up
+// from the board's underside. The faceplate adds its own clearance.
+export interface BoardPorts {
+  fromMm: number;
+  toMm: number;
+  bottomMm: number;
+  topMm: number;
 }
 
 export async function fetchDevices(): Promise<Device[]> {

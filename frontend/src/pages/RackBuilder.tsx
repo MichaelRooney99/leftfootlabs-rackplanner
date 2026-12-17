@@ -16,6 +16,7 @@ import {
 import { canPlaceAt } from "../lib/placement";
 import { clearanceAnchors, previewDrop, type DropPreview } from "../lib/dropPreview";
 import { validateLayoutClient } from "../lib/validate";
+import { printListFor, type PrintLine } from "../lib/printList";
 import { CABLE_ALLOWANCE_MM, faceWidthOf, shelfHasMountingGrid } from "../lib/boardFootprint";
 import { movePlacedItem, removePlacedItem, type PlacedItemRef } from "../lib/shelfEdits";
 import { initialCursor, moveCursor, type CursorKey, type PlacementCursor } from "../lib/placementCursor";
@@ -701,6 +702,11 @@ export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, a
       ? trayDepthOf(placedShelves.find((p) => p.startU === generationState.startU)?.shelfId ?? "")
       : null;
 
+  // Everything else that shelf needs: its tray, carrier plates, hardware.
+  const generatedPlacement =
+    generationState.status === "ready" ? placedShelves.find((p) => p.startU === generationState.startU) : undefined;
+  const generatedPrintList = generatedPlacement ? printListFor(generatedPlacement, devicesById, generatedTrayDepth) : null;
+
   async function handleDownloadSTL() {
     if (generationState.status !== "ready") return;
     const { exportFaceplateSTL } = await import("../lib/faceplateGeneration");
@@ -1155,6 +1161,34 @@ export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, a
                   </button>
                 </div>
               </div>
+              {generatedPrintList && (
+                <section className="print-list" aria-labelledby="print-list-heading">
+                  <h3 id="print-list-heading" className="print-list-heading">
+                    Print list
+                  </h3>
+                  <ul>
+                    <li>
+                      <span className="print-list-count">1 ×</span> this faceplate —{" "}
+                      <button type="button" className="link-button" onClick={handleDownloadSTL}>
+                        Download STL
+                      </button>
+                    </li>
+                    {generatedPrintList.print.map((line) => (
+                      <PrintListItem key={line.label} line={line} />
+                    ))}
+                  </ul>
+                  {generatedPrintList.hardware.length > 0 && (
+                    <>
+                      <h4 className="print-list-heading print-list-heading--minor">Hardware</h4>
+                      <ul>
+                        {generatedPrintList.hardware.map((line) => (
+                          <PrintListItem key={line.label} line={line} />
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </section>
+              )}
               <p className="faceplate-fit-note">
                 Drops into the slots of the{" "}
                 <a href={trayDownloadPath(generatedTrayDepth ?? 200)} download>
@@ -1231,5 +1265,23 @@ export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, a
         </div>
       </div>
     </>
+  );
+}
+
+// One line of the print list: a count, the part (a download link when
+// it's a file), and what it's for.
+function PrintListItem({ line }: { line: PrintLine }) {
+  return (
+    <li>
+      <span className="print-list-count">{line.count} ×</span>{" "}
+      {line.href ? (
+        <a href={line.href} download>
+          {line.label} (STL)
+        </a>
+      ) : (
+        line.label
+      )}
+      {line.note && <span className="print-list-note"> — {line.note}</span>}
+    </li>
   );
 }

@@ -2,15 +2,17 @@ import { primitives, booleans, hulls } from "@jscad/modeling";
 import { serialize } from "@jscad/stl-serializer";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
+import { BOARD_UNDERSIDE_ON_FACEPLATE, boardOffsetInFootprint } from "./boardFootprint";
 import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_THICKNESS, FIT_CLEARANCE, TAB_REACH, TAB_THICKNESS } from "./trayFit";
 
 // The faceplate: a 5mm plate that drops into the slots at the front of the
 // leftfootLabs tray. Every fit number comes from trayFit.ts, the same
 // file the tray's slots are cut from, so the two can't drift apart.
 //
-// Cutouts: every keystone, and every device with a measured front face
-// (width and height). A device with either unmeasured gets no cutout —
-// guessing one would ship a confident-looking part cut to invented numbers.
+// Cutouts: every keystone, every device with a measured front face
+// (width and height), and every bare board with a measured port cluster.
+// A device or board with those unmeasured gets no cutout — guessing one
+// would ship a confident-looking part cut to invented numbers.
 //
 // Keystones sit in a CAGE: a 10mm-deep block behind the plate, only
 // around them. A keystone jack is held at two depths — its latch hooks
@@ -198,6 +200,11 @@ export function generateFaceplateGeometry(
 
   for (const placedDevice of placement.placedDevices) {
     const device = devicesById.get(placedDevice.deviceId);
+    if (device?.board) {
+      const opening = boardOpening(device, placedDevice.xPositionMm ?? 0, height);
+      if (opening) cutters.push(box(opening.x0, opening.x1, opening.bottom, opening.top, -overcut, KEYSTONE_CAGE_DEPTH + overcut));
+      continue;
+    }
     if (!device || device.widthMm === null || device.heightMm === null) continue; // unmeasured: no cutout rather than a guessed one
     const x0 = (placedDevice.xPositionMm ?? 0) - DEVICE_CUTOUT_CLEARANCE;
     const x1 = (placedDevice.xPositionMm ?? 0) + device.widthMm + DEVICE_CUTOUT_CLEARANCE;
@@ -210,6 +217,28 @@ export function generateFaceplateGeometry(
 
   const body = booleans.union(...solids);
   return cutters.length > 0 ? booleans.subtract(body, booleans.union(...cutters)) : body;
+}
+
+// A bare board's opening: its port cluster plus DEVICE_CUTOUT_CLEARANCE
+// all round, the same play a device gets. Across the face it sits where
+// the board does inside its footprint (after the cable room, when the
+// cables go left); up the plate it starts from the board's underside,
+// which stands on the plate and standoffs above the grid bosses. Null
+// for a board whose ports aren't measured.
+export function boardOpening(
+  device: Device,
+  xPositionMm: number,
+  plateHeight: number
+): { x0: number; x1: number; bottom: number; top: number } | null {
+  const ports = device.board?.ports;
+  if (!ports || device.widthMm === null) return null;
+  const centre = xPositionMm + boardOffsetInFootprint(device) + device.widthMm / 2;
+  return {
+    x0: centre + ports.fromMm - DEVICE_CUTOUT_CLEARANCE,
+    x1: centre + ports.toMm + DEVICE_CUTOUT_CLEARANCE,
+    bottom: BOARD_UNDERSIDE_ON_FACEPLATE + ports.bottomMm - DEVICE_CUTOUT_CLEARANCE,
+    top: Math.min(BOARD_UNDERSIDE_ON_FACEPLATE + ports.topMm + DEVICE_CUTOUT_CLEARANCE, plateHeight - DEVICE_CUTOUT_TOP_STRIP),
+  };
 }
 
 // Real STL export — @jscad/stl-serializer returns an array of real

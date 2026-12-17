@@ -909,3 +909,44 @@ a {
 .catalog-group .spec-table th.numeric:nth-of-type(5) {
   width: 3rem; /* U */
 }
+
+/* The print list under a generated faceplate: every file and part the
+   shelf needs, one per line with its count, so the tray, plates and
+   hardware aren't lost in the paragraph below it. */
+.print-list {
+  margin: 0.75rem 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--accent-amber);
+  border-radius: 4px;
+}
+
+.print-list ul {
+  margin: 0.25rem 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.print-list li {
+  padding: 0.2rem 0;
+}
+
+.print-list-heading {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.print-list-heading--minor {
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.print-list-count {
+  display: inline-block;
+  min-width: 2.5rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.print-list-note {
+  opacity: 0.75;
+}

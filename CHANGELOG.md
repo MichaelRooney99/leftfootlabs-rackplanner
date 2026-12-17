@@ -1,5 +1,49 @@
 # Changelog
 
+## 2026-12-17 (late) — Board Openings and the Print List
+
+### Summary
+Phase 3 of doc 19: a placed board now gets its opening in the generated
+faceplate, and every generated faceplate comes with a print list: the
+tray, a carrier plate per board, and the inserts and screws that hold
+them. Boards stay pending (local copies only) until a faceplate with a
+board opening has been test-printed.
+
+### Added
+- Each board's port cluster (`ports_from_mm`, `ports_to_mm`,
+  `ports_bottom_mm`, `ports_top_mm`), measured from the same maker's
+  models as its heights: the connectors at the board's front edge,
+  across the face from the board's centre and up from its underside.
+  All 13 are about 52mm wide. The Orange Pi 3B, with no model, gets the
+  envelope of all the others.
+- Faceplate openings for boards: the port cluster plus 0.5mm all round,
+  as for devices, placed past the cable room. A Pi's opening starts
+  12.1mm up the plate (board underside 11mm up: the bosses' 3mm lift,
+  the 3mm plate, the 5mm standoffs) and ends about 30.2mm up.
+- The print list, above the faceplate preview: 1 × the faceplate, 1 ×
+  the tray, n × carrier plate per layout (naming the boards on it), then
+  hardware: M3 heat-set inserts and M3 × 6mm screws, 2 per plate (plate
+  to tray), and M2.5 heat-set inserts and M2.5 × 6mm screws, one per
+  board mounting hole (board to plate).
+- Tests: the opening's position and size, the cable side moving it, no
+  opening for unmeasured ports, the volume actually cut, and the print
+  list's lines and counts.
+
+### Changed
+- Plate thickness, standoff height and the download paths moved from
+  `scripts/carrierPlate.ts` to `src/lib/boardFootprint.ts` and
+  `src/lib/boardLayouts.ts`, so the app can use them without the plate
+  generator's geometry library. `carrierPlate.ts` re-exports them;
+  plates unchanged.
+
+### Investigated
+- **Whether ports hang below the board's top at the faceplate.** The
+  connectors overhang the board edge by 1.5–4mm, into the faceplate, so a
+  shell dipping below the board's top would hit the plate under the
+  opening. Measured on every model: the front faces of the connectors
+  stop within 0.15mm of the board's top, so an opening starting 0.5mm
+  below it clears them.
+
 ## 2026-12-17 (evening) — Placing Boards
 
 ### Summary

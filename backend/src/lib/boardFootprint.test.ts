@@ -27,7 +27,7 @@ const pi: Device = {
   depthMm: 85,
   heightMm: null,
   category: "sbc",
-  board: { layoutId: "raspberry-pi-model-b", cableSide: "left", partsAboveMm: 17.1, partsBelowMm: 2.9 },
+  board: { layoutId: "raspberry-pi-model-b", cableSide: "left", partsAboveMm: 17.1, partsBelowMm: 2.9, ports: null },
 };
 
 describe("a board's footprint on a tray", () => {

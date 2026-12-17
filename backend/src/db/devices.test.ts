@@ -18,6 +18,7 @@ const { getAllApprovedDevices, getDevice } = await import("./devices.js");
 const { MAX_DEVICE_WIDTH_MM, MAX_DEVICE_DEPTH_MM, MAX_DEVICE_HEIGHT_MM, assertFitsTheFace, assertFitsATray } = await import(
   "./seed.js"
 );
+const { BOARD_LAYOUT_IDS, assertBoardFits, roomAboveBoardMm } = await import("./seed.js");
 
 const byIdNow = (id: string) => getAllApprovedDevices().find((d) => d.id === id)!;
 
@@ -64,6 +65,7 @@ describe("device row -> Device shape", () => {
       "productLine",
       "sourceUrl",
       "category",
+      "board",
     ].sort();
 
     for (const device of devices) {
@@ -219,11 +221,105 @@ describe("device row -> Device shape", () => {
     expect(pc.heightMm).toBe(37); // on its rubber feet, as it sits on a shelf
   });
 
+  it("gives nothing that sits on the tray itself a board mount", () => {
+    for (const device of getAllApprovedDevices()) expect(device.board).toBeNull();
+  });
+
   it("includes the seeded leftfootLabs kit with real dimensions", () => {
     const kit = getDevice("lfl-5u-10in");
     expect(kit).toBeDefined();
     expect(kit!.isKitItem).toBe(true);
     expect(kit!.uHeight).toBe(5);
     expect(kit!.depthMm).toBe(254);
+  });
+
+  describe("bare boards (SBCs) on carrier plates", () => {
+    const boardIds = () =>
+      (db.prepare(`SELECT id FROM devices WHERE board_layout_id IS NOT NULL ORDER BY id`).all() as { id: string }[]).map((r) => r.id);
+
+    it("names the same layouts the plate generator has (frontend/src/lib/boardLayouts.ts)", () => {
+      // The same list as the frontend's own test. Change both together.
+      expect([...BOARD_LAYOUT_IDS]).toEqual(["raspberry-pi-model-b"]);
+    });
+
+    it("seeds the boards that share the Raspberry Pi plate, all from the makers' own models and pages", () => {
+      expect(boardIds()).toEqual([
+        "banana-pi-bpi-m5",
+        "hardkernel-odroid-c4",
+        "libre-computer-alta",
+        "libre-computer-le-potato",
+        "libre-computer-renegade",
+        "libre-computer-sweet-potato",
+        "orange-pi-3b",
+        "radxa-rock-4c-plus",
+        "radxa-rock-5a",
+        "radxa-rock-5c",
+        "raspberry-pi-3-model-b-plus",
+        "raspberry-pi-4-model-b",
+        "raspberry-pi-5",
+      ]);
+      for (const id of boardIds()) {
+        const board = getDevice(id)!;
+        expect(board.category).toBe("sbc");
+        expect(board.board!.layoutId).toBe("raspberry-pi-model-b");
+        expect(board.board!.cableSide).toBe("left");
+        expect(board.widthMm).toBe(56);
+        expect(board.sourceUrl).toMatch(/^https?:\/\//);
+        expect(board.manufacturer).not.toBeNull();
+        expect(board.wattage).toBeGreaterThan(0);
+      }
+    });
+
+    it("keeps boards out of the Catalog until the planner can place them (seeded as pending)", () => {
+      expect(getAllApprovedDevices().some((d) => d.category === "sbc")).toBe(false);
+      expect(getDevice("raspberry-pi-5")!.status).toBe("pending");
+    });
+
+    it("returns a board's mount in the Device shape", () => {
+      expect(getDevice("raspberry-pi-5")).toMatchObject({
+        name: "Raspberry Pi 5",
+        manufacturer: "Raspberry Pi",
+        widthMm: 56,
+        depthMm: 85,
+        heightMm: null,
+        wattage: 10.1,
+        board: { layoutId: "raspberry-pi-model-b", cableSide: "left", partsAboveMm: 17.1, partsBelowMm: 2.9 },
+      });
+      // Le Potato's board is 84mm: 1mm short at the port edge.
+      expect(getDevice("libre-computer-le-potato")!.depthMm).toBe(84);
+      // Unmeasured heights stay null, not 0.
+      expect(getDevice("raspberry-pi-3-model-b-plus")!.board).toMatchObject({ partsAboveMm: null, partsBelowMm: null });
+    });
+
+    it("leaves 29.1mm above a 1.6mm board: 38.7 above the bosses, less the plate, standoffs and board", () => {
+      expect(roomAboveBoardMm("raspberry-pi-model-b")).toBeCloseTo(29.1, 9);
+      for (const id of boardIds()) {
+        const above = getDevice(id)!.board!.partsAboveMm;
+        if (above !== null) expect(above).toBeLessThanOrEqual(roomAboveBoardMm("raspberry-pi-model-b"));
+      }
+    });
+
+    it("refuses a board with no plate, parts too tall for 1U, or parts that would touch the plate", () => {
+      const pi = {
+        id: "test-board",
+        name: "Test board",
+        manufacturerId: "raspberry-pi",
+        widthMm: 56,
+        depthMm: 85,
+        weightKg: null,
+        wattage: 5,
+        sourceUrl: "https://example.com",
+        boardLayoutId: "raspberry-pi-model-b",
+        cableSide: "left" as const,
+        partsAboveMm: 17,
+        partsBelowMm: 2,
+      };
+      expect(() => assertBoardFits(pi)).not.toThrow();
+      expect(() => assertBoardFits({ ...pi, boardLayoutId: "no-such-layout" })).toThrow(/no carrier plate/);
+      // The ODROID-H4's 35mm connectors: a 2U board.
+      expect(() => assertBoardFits({ ...pi, partsAboveMm: 35 })).toThrow(/35mm above.*29.1mm/);
+      expect(() => assertBoardFits({ ...pi, partsBelowMm: 5 })).toThrow(/5mm standoffs/);
+      expect(() => assertBoardFits({ ...pi, partsAboveMm: null, partsBelowMm: null })).not.toThrow();
+    });
   });
 });

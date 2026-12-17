@@ -30,9 +30,18 @@ export interface Device {
   isKitItem: boolean;
   sourceUrl: string | null; // the spec sheet every number came from; null only for the kit item
   category: DeviceCategory; // what the Catalog groups by, ahead of manufacturer
+  board: BoardMount | null; // set for a bare board that sits on a carrier plate; null for anything that sits on the tray itself
 }
 
 export type DeviceCategory = "pc" | "network" | "sbc" | "misc";
+
+// How a bare board sits in the rack. Matches backend/src/types/index.ts.
+export interface BoardMount {
+  layoutId: string; // a layout in lib/boardLayouts.ts: the plate it screws to
+  cableSide: "left" | "right" | "none"; // the side, seen from the front, with its side-facing ports (a Pi's USB-C and HDMI); gets the cable allowance
+  partsAboveMm: number | null; // tallest part above the board's top surface; null when unmeasured
+  partsBelowMm: number | null; // deepest part below its underside; null when unmeasured
+}
 
 export async function fetchDevices(): Promise<Device[]> {
   const res = await fetch(`${API_BASE}/devices`);

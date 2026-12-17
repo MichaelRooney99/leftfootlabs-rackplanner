@@ -66,6 +66,7 @@ describe("GET /api/devices — real request through the actual Express app", () 
         "productLine",
         "sourceUrl",
         "category",
+        "board",
       ].sort()
     );
 

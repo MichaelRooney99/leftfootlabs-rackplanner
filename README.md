@@ -19,7 +19,7 @@ placed or validated.
 - **Tray and carrier plate generation:** `manifold-3d`, used only by
   build-time scripts (`npm run generate:tray`, `npm run generate:plates`)
   — never imported by the app or shipped in its bundle. The tray STLs
-  (one per depth) and carrier plates (one per board model) are generated
+  (one per depth) and carrier plates (one per board layout) are generated
   once and served as static downloads.
 - Same pattern as the capstone status page — deliberate repetition, not a
   second stack to learn in parallel.
@@ -120,13 +120,19 @@ boards can be mounted on carrier plates and moved without reprinting the
 tray. Devices that just sit on the tray rest on the boss tops, 3mm above
 the floor, and the faceplate's openings are raised to match.
 
-A carrier plate is one per board model, and the same wherever the board
+A carrier plate is one per board layout (where a board's holes sit,
+measured from its port edge), and the same wherever the board
 sits: its M3 holes are slots spanning two neighbouring bosses edge to
 edge (34.7mm), so a boss always lands in them, and the board's port
 edge always sits 0.5mm behind the faceplate. The board screws to standoffs on the plate (M2.5 heat-set
-inserts). The first is for the Raspberry Pi Model B layout (3B, 3B+, 4B
-and 5), with a printable stand-in board for test-fitting without a Pi.
-Boards aren't in the planner yet.
+inserts). The first is for the Raspberry Pi Model B layout, with a
+printable stand-in board for test-fitting without a Pi. Many other
+makers' boards share it, each checked against the maker's own model:
+Radxa ROCK 4C+, 5A and 5C, Banana Pi BPI-M5, ODROID-C4, and Libre
+Computer's Le Potato, Sweet Potato, Alta and Renegade. The layouts live
+in `frontend/src/lib/boardLayouts.ts`, read by both the plate generator
+and the planner. These boards are in the catalog data, but they stay out
+of the Catalog until the planner can place them on their plates.
 
 Dragging is optional. Click a part (or focus it and press Enter) to
 pick it up, then click a spot on a shelf — or use ←/→ to move 2mm

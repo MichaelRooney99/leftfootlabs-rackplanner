@@ -97,7 +97,14 @@ export function migrate(): void {
       source           TEXT NOT NULL DEFAULT 'curated' CHECK (source IN ('curated', 'community')),
       status           TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('approved', 'pending')),
       is_kit_item      INTEGER NOT NULL DEFAULT 0,
-      category         TEXT NOT NULL DEFAULT 'misc' CHECK (category IN ('pc', 'network', 'sbc', 'misc'))  -- what the Catalog groups by first
+      category         TEXT NOT NULL DEFAULT 'misc' CHECK (category IN ('pc', 'network', 'sbc', 'misc')),  -- what the Catalog groups by first
+      -- Bare boards only (all four null otherwise): the carrier-plate
+      -- layout the board screws to, the side its side-facing ports are on,
+      -- and how far its parts reach above its top and below its underside.
+      board_layout_id  TEXT,
+      cable_side       TEXT CHECK (cable_side IN ('left', 'right', 'none')),
+      parts_above_mm   REAL,
+      parts_below_mm   REAL
     );
 
     -- Replaces kit_compatibility (dropped below): capacity now lives
@@ -239,6 +246,17 @@ export function migrate(): void {
   const devicesColumnsNow = db.prepare(`PRAGMA table_info(devices)`).all() as { name: string }[];
   if (!devicesColumnsNow.some((c) => c.name === "category")) {
     db.exec(`ALTER TABLE devices ADD COLUMN category TEXT NOT NULL DEFAULT 'misc' CHECK (category IN ('pc', 'network', 'sbc', 'misc'))`);
+  }
+
+  // Bare boards on carrier plates (2026-12-17). Older rows are all
+  // devices that sit on the tray itself, so the new columns stay null.
+  if (!devicesColumnsNow.some((c) => c.name === "board_layout_id")) {
+    db.exec(`
+      ALTER TABLE devices ADD COLUMN board_layout_id TEXT;
+      ALTER TABLE devices ADD COLUMN cable_side TEXT CHECK (cable_side IN ('left', 'right', 'none'));
+      ALTER TABLE devices ADD COLUMN parts_above_mm REAL;
+      ALTER TABLE devices ADD COLUMN parts_below_mm REAL;
+    `);
   }
 
   const shelvesColumns = db.prepare(`PRAGMA table_info(shelves)`).all() as { name: string }[];

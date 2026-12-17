@@ -24,6 +24,14 @@ function rowToDevice(row: any): Device {
     isKitItem: !!row.is_kit_item,
     sourceUrl: row.source_url ?? null,
     category: row.category,
+    board: row.board_layout_id
+      ? {
+          layoutId: row.board_layout_id,
+          cableSide: row.cable_side,
+          partsAboveMm: row.parts_above_mm,
+          partsBelowMm: row.parts_below_mm,
+        }
+      : null,
   };
 }
 

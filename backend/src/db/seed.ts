@@ -54,6 +54,308 @@ export function assertFitsATray(id: string, depthMm: number, heightMm: number | 
   }
 }
 
+// ── Bare boards (single-board computers) ─────────────────────────────
+// A board doesn't sit on the tray floor: it screws to a carrier plate
+// made for its hole layout, and the plate bolts to the tray's grid. The
+// layouts' geometry lives with the plate generator, in
+// frontend/src/lib/boardLayouts.ts; the catalog only names a layout by
+// id. These are those ids. Keep the two lists in step (the tests on each
+// side check them).
+export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b"] as const;
+export type BoardLayoutId = (typeof BOARD_LAYOUT_IDS)[number];
+
+// Each layout's board thickness (the frontend layout's pcbThicknessMm),
+// for the height check below.
+const BOARD_LAYOUT_PCB_THICKNESS_MM: Record<BoardLayoutId, number> = {
+  "raspberry-pi-model-b": 1.6,
+};
+
+// A board sits on a 3mm plate on 5mm standoffs, so its underside is 8mm
+// above the grid bosses. Its parts get what's left of the 38.7mm above
+// the bosses (MAX_DEVICE_HEIGHT_MM) once the board itself is counted:
+// 29.1mm on a 1.6mm board. Below, they have the standoffs' 5mm.
+export const BOARD_UNDERSIDE_ABOVE_BOSSES_MM = 3 + 5;
+export const BOARD_STANDOFF_HEIGHT_MM = 5;
+
+export function roomAboveBoardMm(layoutId: BoardLayoutId): number {
+  return MAX_DEVICE_HEIGHT_MM - BOARD_UNDERSIDE_ABOVE_BOSSES_MM - BOARD_LAYOUT_PCB_THICKNESS_MM[layoutId];
+}
+
+interface SeedBoard {
+  id: string;
+  name: string;
+  manufacturerId: string;
+  widthMm: number; // the board along its port edge
+  depthMm: number; // port edge to back edge
+  weightKg: number | null;
+  wattage: number;
+  sourceUrl: string;
+  boardLayoutId: string;
+  cableSide: "left" | "right" | "none";
+  partsAboveMm: number | null;
+  partsBelowMm: number | null;
+}
+
+// Checked when a board is added, like a device's width and height: a
+// layout the plate generator knows, parts that clear the next tray up and
+// the plate under it, and a board that fits the face and a tray.
+export function assertBoardFits(board: SeedBoard): void {
+  const layoutId = board.boardLayoutId as BoardLayoutId;
+  if (!BOARD_LAYOUT_IDS.includes(layoutId)) {
+    throw new Error(`${board.id} names board layout "${board.boardLayoutId}", which has no carrier plate.`);
+  }
+  const room = roomAboveBoardMm(layoutId);
+  if (board.partsAboveMm !== null && board.partsAboveMm > room) {
+    throw new Error(`${board.id}'s parts stand ${board.partsAboveMm}mm above the board — more than the ${room.toFixed(1)}mm a 1U tray leaves.`);
+  }
+  if (board.partsBelowMm !== null && board.partsBelowMm >= BOARD_STANDOFF_HEIGHT_MM) {
+    throw new Error(`${board.id}'s parts reach ${board.partsBelowMm}mm below the board — the ${BOARD_STANDOFF_HEIGHT_MM}mm standoffs would put them on the plate.`);
+  }
+  assertFitsTheFace(board.id, board.widthMm);
+  assertFitsATray(board.id, board.depthMm, null);
+}
+
+// Boards stay out of the Catalog until the planner can place them on
+// their plates and cut their faceplate windows: only approved rows are
+// listed, so they're seeded as pending. Saved data and ids are final;
+// this flips to "approved" when placement is ready.
+const BOARDS_STATUS = "pending";
+
+// Conventions, on top of the devices' above:
+// - widthMm × depthMm is the bare board (PCB), port edge first. Ports
+//   reach a few mm past it into the faceplate opening.
+// - partsAboveMm / partsBelowMm are measured from the maker's own 3D
+//   model of the board (null where there isn't one yet).
+// - cableSide: the side, seen from the front, with the board's
+//   side-facing ports (power and HDMI). On every board here that's the
+//   left, as on a Raspberry Pi; checked in each maker's model or drawing.
+// - wattage: the maker's own full-load figure where it publishes one.
+//   Where it doesn't, the power supply it specifies, which overstates a
+//   board several times over: those are marked. Replace either with a
+//   UPS-measured number when one exists.
+// - weightKg: most makers don't publish one, so it's mostly null.
+const BOARDS: SeedBoard[] = [
+  // ── Banana Pi ──
+  {
+    // Banana Pi: 5V/3A over USB-C, 48g. (Its "92 × 60mm" includes the
+    // connectors; Banana Pi's PCB drawing is 85 × 56.) Wattage: the supply.
+    id: "banana-pi-bpi-m5",
+    name: "Banana Pi BPI-M5",
+    manufacturerId: "banana-pi",
+    widthMm: 56,
+    depthMm: 85,
+    weightKg: 0.048,
+    wattage: 15,
+    sourceUrl: "https://wiki.banana-pi.org/Banana_Pi_BPI-M5",
+    boardLayoutId: "raspberry-pi-model-b",
+    cableSide: "left",
+    partsAboveMm: null,
+    partsBelowMm: null,
+  },
+  // ── Hardkernel ──
+  {
+    // Hardkernel: 85 x 56mm board, CPU stress ≃ 3.64W, 59g including heatsink.
+    id: "hardkernel-odroid-c4",
+    name: "Hardkernel ODROID-C4",
+    manufacturerId: "hardkernel",
+    widthMm: 56,
+    depthMm: 85,
+    weightKg: 0.059,
+    wattage: 3.64,
+    sourceUrl: "https://www.hardkernel.com/shop/odroid-c4/",
+    boardLayoutId: "raspberry-pi-model-b",
+    cableSide: "left",
+    partsAboveMm: null,
+    partsBelowMm: null,
+  },
+  // ── Libre Computer ── (each page: 85 x 56mm, holes 58 x 49mm; full-load power)
+  {
+    // AML-A311D-CC: 10W full load. Libre's model: parts 16.5mm above, 2.6 below.
+    id: "libre-computer-alta",
+    name: "Libre Computer Alta (AML-A311D-CC)",
+    manufacturerId: "libre-computer",
+    widthMm: 56,
+    depthMm: 85,
+    weightKg: null,
+    wattage: 10,
+    sourceUrl: "https://libre.computer/products/aml-a311d-cc/",
+    boardLayoutId: "raspberry-pi-model-b",
+    cableSide: "left",
+    partsAboveMm: 16.5,
+    partsBelowMm: 2.6,
+  },
+  {
+    // AML-S905X-CC: 4W full load. Libre's model: an 84mm board, 1mm short
+    // at the port edge, with holes and connectors where the others' are;
+    // parts 16.1mm above, 2.9 below.
+    id: "libre-computer-le-potato",
+    name: "Libre Computer Le Potato (AML-S905X-CC)",
+    manufacturerId: "libre-computer",
+    widthMm: 56,
+    depthMm: 84,
+    weightKg: null,
+    wattage: 4,
+    sourceUrl: "https://libre.computer/products/aml-s905x-cc/",
+    boardLayoutId: "raspberry-pi-model-b",
+    cableSide: "left",
+    partsAboveMm: 16.1,
+    partsBelowMm: 2.9,
+  },
+  {
+    // ROC-RK3328-CC: 5W full load. Libre's model (one merged solid, so
+    // measured against a 1.6mm board): parts 16.1mm above, 2.3 below.
+    id: "libre-computer-renegade",
+    name: "Libre Computer Renegade (ROC-RK3328-CC)",
+    manufacturerId: "libre-computer",
+    widthMm: 56,
+    depthMm: 85,
+    weightKg: null,
+    wattage: 5,
+    sourceUrl: "https://libre.computer/products/roc-rk3328-cc/",
+    boardLayoutId: "raspberry-pi-model-b",
+    cableSide: "left",
+    partsAboveMm: 16.1,
+    partsBelowMm: 2.3,
+  },
+  {
+    // AML-S905X-CC-V2: 5W full load. Libre's model: parts 16.2mm above, 2.6 below.
+    id: "libre-computer-sweet-potato",
+    name: "Libre Computer Sweet Potato (AML-S905X-CC-V2)",
+    manufacturerId: "libre-computer",
+    widthMm: 56,
+    depthMm: 85,
+    weightKg: null,
+    wattage: 5,
+    sourceUrl: "https://libre.computer/products/aml-s905x-cc-v2/",
+    boardLayoutId: "raspberry-pi-model-b",
+    cableSide: "left",
+    partsAboveMm: 16.2,
+    partsBelowMm: 2.6,
+  },
+  // ── Orange Pi ──
+  {
+    // Orange Pi: 85 x 56mm, 49g, 5V/3A over USB-C (its user manual; CNX
+    // Software reports the same). Hole layout from two community cases,
+    // as there's no Orange Pi drawing. Wattage: the supply. The later
+    // V2.1 board is 89mm long and isn't this one.
+    id: "orange-pi-3b",
+    name: "Orange Pi 3B",
+    manufacturerId: "orange-pi",
+    widthMm: 56,
+    depthMm: 85,
+    weightKg: 0.049,
+    wattage: 15,
+    sourceUrl: "http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-3B.html",
+    boardLayoutId: "raspberry-pi-model-b",
+    cableSide: "left",
+    partsAboveMm: null,
+    partsBelowMm: null,
+  },
+  // ── Radxa ──
+  {
+    // Radxa product brief: USB-C 5V/3A. Wattage: the supply. Radxa's
+    // model: parts 15.6mm above, 2.2 below.
+    id: "radxa-rock-4c-plus",
+    name: "Radxa ROCK 4C+",
+    manufacturerId: "radxa",
+    widthMm: 56,
+    depthMm: 85,
+    weightKg: null,
+    wattage: 15,
+    sourceUrl: "https://dl.radxa.com/rockpi/docs/hw/rockpi4/radxa_rock4cp_product_brief.pdf",
+    boardLayoutId: "raspberry-pi-model-b",
+    cableSide: "left",
+    partsAboveMm: 15.6,
+    partsBelowMm: 2.2,
+  },
+  {
+    // Radxa recommends its PD 30W adapter. Wattage: the supply, which
+    // overstates this board most of all. Radxa's model: parts 16.2mm
+    // above, 2.0 below.
+    id: "radxa-rock-5a",
+    name: "Radxa ROCK 5A",
+    manufacturerId: "radxa",
+    widthMm: 56,
+    depthMm: 85,
+    weightKg: null,
+    wattage: 30,
+    sourceUrl: "https://docs.radxa.com/en/rock5/rock5a/getting-started/power-supply",
+    boardLayoutId: "raspberry-pi-model-b",
+    cableSide: "left",
+    partsAboveMm: 16.2,
+    partsBelowMm: 2.0,
+  },
+  {
+    // Radxa product brief: the supply should give at least 10W without
+    // power-hungry USB 3 devices (25W with every port and PCIe loaded).
+    // Radxa's model: parts 15.6mm above, 2.4 below.
+    id: "radxa-rock-5c",
+    name: "Radxa ROCK 5C",
+    manufacturerId: "radxa",
+    widthMm: 56,
+    depthMm: 85,
+    weightKg: null,
+    wattage: 10,
+    sourceUrl: "https://dl.radxa.com/rock5/5c/docs/rad-doc-0115_radxa_rock5c_product_brief__revision_1.6_g9d14665.pdf",
+    boardLayoutId: "raspberry-pi-model-b",
+    cableSide: "left",
+    partsAboveMm: 15.6,
+    partsBelowMm: 2.4,
+  },
+  // ── Raspberry Pi ──
+  {
+    // Raspberry Pi docs: 2.5A recommended supply; no full-load figure.
+    // Wattage: the supply (5V × 2.5A).
+    id: "raspberry-pi-3-model-b-plus",
+    name: "Raspberry Pi 3 Model B+",
+    manufacturerId: "raspberry-pi",
+    widthMm: 56,
+    depthMm: 85,
+    weightKg: null,
+    wattage: 12.5,
+    sourceUrl: "https://www.raspberrypi.com/documentation/computers/raspberry-pi.html",
+    boardLayoutId: "raspberry-pi-model-b",
+    cableSide: "left",
+    partsAboveMm: null,
+    partsBelowMm: null,
+  },
+  {
+    // Raspberry Pi: 6.2W at its heaviest CPU load, uncooled (it throttles,
+    // so a cooled Pi 4 draws a little more). Raspberry Pi's model: parts
+    // 16.2mm above, 1.8 below.
+    id: "raspberry-pi-4-model-b",
+    name: "Raspberry Pi 4 Model B",
+    manufacturerId: "raspberry-pi",
+    widthMm: 56,
+    depthMm: 85,
+    weightKg: null,
+    wattage: 6.2,
+    sourceUrl: "https://www.raspberrypi.com/news/reducing-raspberry-pis-carbon-footprint-with-the-right-low-power-modes/",
+    boardLayoutId: "raspberry-pi-model-b",
+    cableSide: "left",
+    partsAboveMm: 16.2,
+    partsBelowMm: 1.8,
+  },
+  {
+    // Raspberry Pi: 10.1W at its heaviest CPU load with the Active Cooler.
+    // Raspberry Pi's model: parts 17.1mm above (the cooler adds nothing
+    // on top) and 2.1 below, 2.9 with the cooler's clips, which is the
+    // figure kept.
+    id: "raspberry-pi-5",
+    name: "Raspberry Pi 5",
+    manufacturerId: "raspberry-pi",
+    widthMm: 56,
+    depthMm: 85,
+    weightKg: null,
+    wattage: 10.1,
+    sourceUrl: "https://www.raspberrypi.com/news/reducing-raspberry-pis-carbon-footprint-with-the-right-low-power-modes/",
+    boardLayoutId: "raspberry-pi-model-b",
+    cableSide: "left",
+    partsAboveMm: 17.1,
+    partsBelowMm: 2.9,
+  },
+];
+
 export function seed(): void {
   migrate();
 
@@ -73,6 +375,12 @@ export function seed(): void {
     { id: "firewalla", name: "Firewalla", website: "https://firewalla.com" },
     { id: "asus", name: "ASUS", website: "https://www.asus.com" },
     { id: "icewhale", name: "IceWhale (Zima)", website: "https://www.zimaspace.com" },
+    { id: "banana-pi", name: "Banana Pi", website: "https://www.banana-pi.org" },
+    { id: "hardkernel", name: "Hardkernel", website: "https://www.hardkernel.com" },
+    { id: "libre-computer", name: "Libre Computer", website: "https://libre.computer" },
+    { id: "orange-pi", name: "Orange Pi", website: "http://www.orangepi.org" },
+    { id: "radxa", name: "Radxa", website: "https://radxa.com" },
+    { id: "raspberry-pi", name: "Raspberry Pi", website: "https://www.raspberrypi.com" },
   ];
   const upsertManufacturer = db.prepare(`
     INSERT INTO manufacturers (id, name, website) VALUES (@id, @name, @website)
@@ -112,14 +420,19 @@ export function seed(): void {
   // carries older databases forward as numbers or sources are corrected.
   const upsertDevice = db.prepare(`
     INSERT INTO devices
-      (id, name, manufacturer_id, product_line_id, u_height, depth_mm, weight_kg, wattage, width_mm, height_mm, source_url, source, status, is_kit_item, category)
-    VALUES (@id, @name, @manufacturerId, @productLineId, @uHeight, @depthMm, @weightKg, @wattage, @widthMm, @heightMm, @sourceUrl, @source, @status, @isKitItem, @category)
+      (id, name, manufacturer_id, product_line_id, u_height, depth_mm, weight_kg, wattage, width_mm, height_mm, source_url, source, status, is_kit_item, category,
+       board_layout_id, cable_side, parts_above_mm, parts_below_mm)
+    VALUES (@id, @name, @manufacturerId, @productLineId, @uHeight, @depthMm, @weightKg, @wattage, @widthMm, @heightMm, @sourceUrl, @source, @status, @isKitItem, @category,
+       @boardLayoutId, @cableSide, @partsAboveMm, @partsBelowMm)
     ON CONFLICT(id) DO UPDATE SET
       name = excluded.name, manufacturer_id = excluded.manufacturer_id, product_line_id = excluded.product_line_id,
       u_height = excluded.u_height, depth_mm = excluded.depth_mm, weight_kg = excluded.weight_kg,
       wattage = excluded.wattage, width_mm = excluded.width_mm, height_mm = excluded.height_mm,
-      source_url = excluded.source_url, is_kit_item = excluded.is_kit_item, category = excluded.category
+      source_url = excluded.source_url, status = excluded.status, is_kit_item = excluded.is_kit_item, category = excluded.category,
+      board_layout_id = excluded.board_layout_id, cable_side = excluded.cable_side,
+      parts_above_mm = excluded.parts_above_mm, parts_below_mm = excluded.parts_below_mm
   `);
+  const notABoard = { boardLayoutId: null, cableSide: null, partsAboveMm: null, partsBelowMm: null };
 
   upsertDevice.run({
     id: KIT_SKU,
@@ -137,6 +450,7 @@ export function seed(): void {
     status: "approved",
     isKitItem: 1,
     category: "misc",
+    ...notABoard,
   });
 
   // Real devices, every number from the manufacturer's own published
@@ -834,7 +1148,21 @@ export function seed(): void {
   for (const device of realDevices) {
     assertFitsTheFace(device.id, device.widthMm);
     assertFitsATray(device.id, device.depthMm, device.heightMm);
-    upsertDevice.run({ ...device, uHeight: 1, source: "curated", status: "approved", isKitItem: 0 });
+    upsertDevice.run({ ...device, ...notABoard, uHeight: 1, source: "curated", status: "approved", isKitItem: 0 });
+  }
+
+  for (const board of BOARDS) {
+    assertBoardFits(board);
+    upsertDevice.run({
+      ...board,
+      productLineId: null,
+      category: "sbc",
+      uHeight: 1,
+      heightMm: null, // a board's front face is its port window, which the faceplate gets from the board itself
+      source: "curated",
+      status: BOARDS_STATUS,
+      isKitItem: 0,
+    });
   }
 
   // Devices taken out of the catalog, and the Protectli maker and line

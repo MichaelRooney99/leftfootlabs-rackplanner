@@ -1,6 +1,7 @@
 import type { Manifold as ManifoldT } from "manifold-3d";
 import { GRID_BOSS_DIAMETER, loadManifold } from "./trayGeometry";
 import { footprintPolygons } from "./footprint";
+import { BOARD_LAYOUTS, RASPBERRY_PI_B, type BoardLayout } from "../src/lib/boardLayouts";
 import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID_TOP_Z } from "../src/lib/trayFit";
 
 // Carrier plates: how a bare board (a Raspberry Pi, a dev kit, a small
@@ -8,9 +9,9 @@ import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID
 // heat-set inserts (the footholds) with M3 screws, and the board screws
 // to standoffs on the plate with M2.5 screws into M2.5 inserts.
 //
-// One plate per board model, the same wherever the board sits — so,
+// One plate per board layout, the same wherever the board sits — so,
 // like the trays, plates are generated once and served as files rather
-// than built per layout:
+// than built for each rack someone plans:
 // - Side to side, each M3 hole is a slot longer than a grid column, so
 //   whatever the board's position, a foothold lands in it.
 // - Front to back, the board's port edge sits just behind the
@@ -21,45 +22,13 @@ import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID
 // the port edge, z up from the plate's underside. Printed as modelled:
 // flat on the bed, standoffs up.
 
-export interface BoardMount {
-  id: string;
-  name: string;
-  widthMm: number; // along the port edge
-  depthMm: number; // port edge to back edge
-  holes: [number, number][]; // from the port edge's left corner: across, back
-  holeDiameterMm: number;
-  pcbThicknessMm: number;
-  cornerRadiusMm: number;
-  sources: string[];
-}
-
-// Raspberry Pi Model B layout (3B, 3B+, 4B and 5 share it). From the Pi 5
-// mechanical drawing: 85 × 56mm, holes Ø2.7 on 58 × 49mm, 3.5mm in from
-// the edges at the end away from the ports. So, measured from the port
-// edge, the holes sit 23.5 and 81.5mm back. A published 10-inch 2× Pi
-// rack mount places its holes the same way.
-// PCB thickness isn't on the drawing: 1.6mm (standard board stock) is a
-// stand-in until Raspberry Pi's STEP model is measured.
-export const RASPBERRY_PI_B: BoardMount = {
-  id: "raspberry-pi-model-b",
-  name: "Raspberry Pi 4 / 5 (Model B layout)",
-  widthMm: 56,
-  depthMm: 85,
-  holes: [
-    [3.5, 23.5],
-    [52.5, 23.5],
-    [3.5, 81.5],
-    [52.5, 81.5],
-  ],
-  holeDiameterMm: 2.7,
-  pcbThicknessMm: 1.6,
-  cornerRadiusMm: 3,
-  sources: ["https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf"],
-};
-
-export const BOARDS = [RASPBERRY_PI_B];
-export const carrierPlateDownloadPath = (board: BoardMount) => `/downloads/leftfootlabs-carrier-plate-${board.id}.stl`;
-export const standInDownloadPath = (board: BoardMount) => `/downloads/leftfootlabs-stand-in-${board.id}.stl`;
+// Every layout gets a plate. The layouts live with the planner
+// (src/lib/boardLayouts.ts), so a plate and the board it's drawn for
+// never disagree.
+export const BOARDS = BOARD_LAYOUTS;
+export { RASPBERRY_PI_B };
+export const carrierPlateDownloadPath = (board: BoardLayout) => `/downloads/leftfootlabs-carrier-plate-${board.id}.stl`;
+export const standInDownloadPath = (board: BoardLayout) => `/downloads/leftfootlabs-stand-in-${board.id}.stl`;
 
 export const PLATE_THICKNESS = 3;
 // Standoffs: tall enough to clear the solder joints under a board and
@@ -105,7 +74,7 @@ const MIN_CELL_AREA = 4;
 
 // The grid rows under a board, in plate y: every row the plate covers
 // with room for a slot (half its width and 1mm of plate past it).
-export function plateSlotRows(board: BoardMount): number[] {
+export function plateSlotRows(board: BoardLayout): number[] {
   const rows: number[] = [];
   const edge = PLATE_SLOT_WIDTH / 2 + 1;
   for (let row = GRID_FIRST_ROW_Y; row - BOARD_FRONT_Y <= board.depthMm - edge; row += GRID_PITCH_Y) {
@@ -116,7 +85,7 @@ export function plateSlotRows(board: BoardMount): number[] {
 
 // The plate is screwed down at the first and last rows it covers, as far
 // apart as the board allows, so it can't turn.
-export function plateScrewRows(board: BoardMount): [number, number] {
+export function plateScrewRows(board: BoardLayout): [number, number] {
   const rows = plateSlotRows(board);
   if (rows.length < 2) throw new Error(`${board.id} is too short to reach two grid rows.`);
   return [rows[0], rows[rows.length - 1]];
@@ -132,9 +101,9 @@ export function footholdUnder(trayX: number): number {
 // plate, standoffs.
 export const boardBottomZ = () => GRID_TOP_Z + PLATE_THICKNESS + STANDOFF_HEIGHT; // 13.5
 
-const holeCentres = (board: BoardMount): [number, number][] => board.holes.map(([x, y]) => [x - board.widthMm / 2, y]);
+const holeCentres = (board: BoardLayout): [number, number][] => board.holes.map(([x, y]) => [x - board.widthMm / 2, y]);
 
-async function outline(board: BoardMount, thickness: number): Promise<ManifoldT> {
+async function outline(board: BoardLayout, thickness: number): Promise<ManifoldT> {
   const { CrossSection, Manifold } = await loadManifold();
   const r = board.cornerRadiusMm;
   const [hw, d] = [board.widthMm / 2, board.depthMm];
@@ -158,7 +127,7 @@ export function plateFootprint(length: number, centerY: number): Pt[][] {
 
 // Everything the windows have to stay clear of, as circles and
 // rectangles grown by WINDOW_MARGIN: standoffs and slots.
-export async function keepOuts(board: BoardMount) {
+export async function keepOuts(board: BoardLayout) {
   const { CrossSection } = await loadManifold();
   const half = SLOT_HALF_TRAVEL;
   const standoffs = holeCentres(board).map(([x, y]) => CrossSection.circle(STANDOFF_DIAMETER / 2, SEGMENTS).translate([x, y]));
@@ -173,7 +142,7 @@ export async function keepOuts(board: BoardMount) {
 
 // The largest footprint (to 0.5mm) that fits inside the plate's frame and
 // clear of every keep-out, and where its centre sits.
-export async function fitFootprint(board: BoardMount): Promise<{ length: number; centerY: number }> {
+export async function fitFootprint(board: BoardLayout): Promise<{ length: number; centerY: number }> {
   const { CrossSection } = await loadManifold();
   const inner = CrossSection.square([board.widthMm - 2 * PLATE_FRAME, board.depthMm - 2 * PLATE_FRAME]).translate([
     -board.widthMm / 2 + PLATE_FRAME,
@@ -194,7 +163,7 @@ export async function fitFootprint(board: BoardMount): Promise<{ length: number;
 
 // The honeycomb: cells on a lattice centred on the plate, clipped to the
 // frame and kept WINDOW_MARGIN clear of the standoffs, slots and footprint.
-export async function plateHoneycomb(board: BoardMount) {
+export async function plateHoneycomb(board: BoardLayout) {
   const { CrossSection } = await loadManifold();
   const { length, centerY } = await fitFootprint(board);
   const inner = CrossSection.square([board.widthMm - 2 * PLATE_FRAME, board.depthMm - 2 * PLATE_FRAME]).translate([
@@ -217,7 +186,7 @@ export async function plateHoneycomb(board: BoardMount) {
   return CrossSection.union(pieces);
 }
 
-export async function generateCarrierPlate(board: BoardMount): Promise<ManifoldT> {
+export async function generateCarrierPlate(board: BoardLayout): Promise<ManifoldT> {
   const { Manifold } = await loadManifold();
   const top = PLATE_THICKNESS + STANDOFF_HEIGHT;
   const standoffs = holeCentres(board).map(([x, y]) =>
@@ -253,7 +222,7 @@ export async function generateCarrierPlate(board: BoardMount): Promise<ManifoldT
 // screw only just and an M2.5 not at all, where a real (drilled) Pi takes
 // M2.5. The board's own data keeps the true 2.7mm.
 export const STAND_IN_HOLE_ALLOWANCE = 0.3;
-export async function generateStandInBoard(board: BoardMount): Promise<ManifoldT> {
+export async function generateStandInBoard(board: BoardLayout): Promise<ManifoldT> {
   const { Manifold } = await loadManifold();
   const t = board.pcbThicknessMm;
   const holeRadius = (board.holeDiameterMm + STAND_IN_HOLE_ALLOWANCE) / 2;

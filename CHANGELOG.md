@@ -1,5 +1,52 @@
 # Changelog
 
+## 2026-12-17 (afternoon) — Boards in the Catalog Data
+
+### Summary
+Phase 1 of doc 19: the catalog can now hold bare single-board computers.
+A board names the carrier-plate layout it screws to, the side its power
+and HDMI ports face, and how far its parts reach above and below it.
+Thirteen boards that share the Raspberry Pi plate are seeded, every one
+checked against its maker's own model or drawing. They stay out of the
+Catalog (seeded as pending) until the planner can place them on their
+plates and cut their faceplate windows.
+
+### Added
+- Devices: `board_layout_id`, `cable_side` (left / right / none),
+  `parts_above_mm` and `parts_below_mm`, all null for anything that sits
+  on the tray itself. The API returns them as one `board` object, or
+  `null`.
+- Six manufacturers (Banana Pi, Hardkernel, Libre Computer, Orange Pi,
+  Radxa, Raspberry Pi) and 13 boards on the Raspberry Pi Model B layout:
+  Banana Pi BPI-M5; ODROID-C4; Libre Alta, Le Potato, Renegade and Sweet
+  Potato; Orange Pi 3B; Radxa ROCK 4C+, 5A and 5C; Raspberry Pi 3B+, 4
+  and 5.
+- A check when a board is added: its layout has a plate, its parts clear
+  the next tray (29.1mm above a 1.6mm board) and its standoffs (5mm), and
+  the board fits the face and a tray.
+- `frontend/src/lib/boardLayouts.ts`: the board layouts, shared by the
+  plate generator and (next) the planner.
+- Tests on both sides for the layout ids, the seeded boards, the height
+  check, the API shape and the migration of an older database.
+
+### Changed
+- The Raspberry Pi layout moved out of `scripts/carrierPlate.ts` into
+  `boardLayouts.ts`. Plate and stand-in STLs regenerated: identical
+  geometry, only the name in the file header changed.
+- The device upsert now also updates `status`, so boards can be switched
+  to approved later on databases that already have them.
+
+### Investigated / Did Not Proceed
+- **A `board_layouts` table (doc 19's plan).** The plate generator runs
+  in the frontend package, and the frontend's Docker build can't see the
+  backend's files, so a table would have meant two copies of every
+  layout's geometry. The geometry lives in the frontend only; the
+  backend keeps just the list of layout ids and each layout's board
+  thickness, checked by tests on both sides.
+- **Port windows in this phase.** Moved to phase 3 with the faceplate
+  work: they need each board's port span, which only some of the models
+  give so far.
+
 ## 2026-12-17 — Natural Order in the Catalog
 
 ### Summary

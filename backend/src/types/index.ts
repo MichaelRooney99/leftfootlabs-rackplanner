@@ -32,6 +32,22 @@ export interface Device {
   isKitItem: boolean;     // true for leftfootLabs kit parts/accessories
   sourceUrl: string | null; // the spec sheet every number came from; null only for the kit item
   category: DeviceCategory;
+  board: BoardMount | null;  // set for a bare board on a carrier plate; null for anything that sits on the tray itself
+}
+
+// The side of a board, seen from the front, that its side-facing ports
+// are on (a Pi's USB-C and HDMI): the side that gets the cable allowance.
+export type CableSide = "left" | "right" | "none";
+
+// How a bare board sits in the rack: on a carrier plate made for its
+// layout, ports to the front. The layout's geometry (holes, outline)
+// lives with the plate generator in frontend/src/lib/boardLayouts.ts;
+// the catalog only names it.
+export interface BoardMount {
+  layoutId: string;              // one of BOARD_LAYOUT_IDS (db/seed.ts)
+  cableSide: CableSide;
+  partsAboveMm: number | null;   // tallest part above the board's top surface; null when unmeasured
+  partsBelowMm: number | null;   // deepest part below its underside; null when unmeasured
 }
 
 // A shelf sits between the rack and its devices — the thing that

@@ -59,6 +59,20 @@ describe("upgrading an older devices table to the catalog hierarchy", () => {
     expect(() => db.prepare(`UPDATE devices SET category = 'toaster' WHERE id = 'someones-own-device'`).run()).toThrow(/CHECK/);
   });
 
+  it("adds the board columns: older rows aren't boards, and a seeded board gets its mount", () => {
+    const cols = (db.prepare(`PRAGMA table_info(devices)`).all() as { name: string }[]).map((c) => c.name);
+    for (const col of ["board_layout_id", "cable_side", "parts_above_mm", "parts_below_mm"]) expect(cols).toContain(col);
+    expect(getDevice("someones-own-device")!.board).toBeNull();
+    expect(getDevice("lenovo-thinkcentre-m920q")!.board).toBeNull();
+    expect(getDevice("raspberry-pi-4-model-b")!.board).toEqual({
+      layoutId: "raspberry-pi-model-b",
+      cableSide: "left",
+      partsAboveMm: 16.2,
+      partsBelowMm: 1.8,
+    });
+    expect(() => db.prepare(`UPDATE devices SET cable_side = 'up' WHERE id = 'raspberry-pi-4-model-b'`).run()).toThrow(/CHECK/);
+  });
+
   it("keeps every device id, including ones the seed doesn't know about, with their manufacturer", () => {
     const own = getDevice("someones-own-device")!;
     expect(own.manufacturer).toBe("Acme Rack Co"); // became a manufacturers row of its own

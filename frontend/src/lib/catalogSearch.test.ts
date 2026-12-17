@@ -25,6 +25,7 @@ function device(
     isKitItem: false,
     sourceUrl: null,
     category,
+    board: null,
   };
 }
 

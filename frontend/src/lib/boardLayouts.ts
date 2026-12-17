@@ -24,6 +24,13 @@ export interface BoardLayout {
   pcbThicknessMm: number;
   cornerRadiusMm: number;
   sources: string[];
+  // The port cluster the printed stand-in carries, copied from one real
+  // board on this layout, so a stand-in on its plate can be test-fitted
+  // through a generated faceplate's opening for that board: across the
+  // face from the board's centre (right positive, seen from the front),
+  // its top above the board's underside, and how far it reaches past the
+  // port edge. Its bottom is the board's top, like a real connector's.
+  standInPorts: { boardName: string; fromMm: number; toMm: number; topMm: number; overhangMm: number };
 }
 
 // Raspberry Pi Model B layout. From the Pi 5 mechanical drawing: 85 × 56mm,
@@ -51,6 +58,9 @@ export const RASPBERRY_PI_B: BoardLayout = {
   pcbThicknessMm: 1.6,
   cornerRadiusMm: 3,
   sources: ["https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf"],
+  // From Raspberry Pi's own Pi 5 model, the same numbers the catalog's
+  // Raspberry Pi 5 carries.
+  standInPorts: { boardName: "Raspberry Pi 5", fromMm: -25.75, toMm: 26.45, topMm: 18.74, overhangMm: 3.89 },
 };
 
 export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B];

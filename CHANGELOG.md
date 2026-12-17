@@ -28,6 +28,15 @@ board opening has been test-printed.
 - Tests: the opening's position and size, the cable side moving it, no
   opening for unmeasured ports, the volume actually cut, and the print
   list's lines and counts.
+- The stand-in board carries a port block where the Raspberry Pi 5's
+  connectors are (52.2mm across, up to 18.74mm above the board's
+  underside, 3.89mm past its port edge; from Raspberry Pi's model), as a
+  hollow shell open at the back and underneath, in place of the 1mm
+  ridge. On its plate in a tray it should pass through a generated
+  faceplate's Pi 5 opening with 0.5mm of play all round: a test of the
+  whole height stack without the board. Prints with supports on, build
+  plate only (the front wall hangs 3.9mm past the board's edge). Each
+  layout names the board its block copies (`standInPorts`).
 
 ### Changed
 - Plate thickness, standoff height and the download paths moved from

@@ -214,21 +214,39 @@ export async function generateCarrierPlate(board: BoardLayout): Promise<Manifold
 }
 
 // A printed stand-in for a board that isn't on hand: its outline, its
-// holes, and a 1mm ridge along the port edge so the front is obvious.
-// Enough to check the holes land on the standoffs and the port edge sits
-// where the faceplate expects it.
+// holes, and a block where one real board's connectors are (the layout's
+// standInPorts), which also shows which edge is the front. On its plate
+// in a tray, the block should pass through that board's opening in a
+// generated faceplate with about 0.5mm of play all round. That checks
+// the whole height stack (bosses, plate, standoffs, board) and the
+// opening together, without the real board.
+//
+// The block is a shell, open at the back, to save filament. The part of
+// it past the port edge hangs 1.6mm over the bed: print with supports on,
+// build plate only, as for the faceplate.
 // Its holes print 0.3mm over the board's real size: small printed holes
 // come out undersized, and the first stand-in's Ø2.7mm holes took an M2
 // screw only just and an M2.5 not at all, where a real (drilled) Pi takes
 // M2.5. The board's own data keeps the true 2.7mm.
 export const STAND_IN_HOLE_ALLOWANCE = 0.3;
+export const STAND_IN_PORT_DEPTH = 12; // how far the port block reaches back onto the board
+export const STAND_IN_PORT_WALL = 1.6;
 export async function generateStandInBoard(board: BoardLayout): Promise<ManifoldT> {
   const { Manifold } = await loadManifold();
   const t = board.pcbThicknessMm;
   const holeRadius = (board.holeDiameterMm + STAND_IN_HOLE_ALLOWANCE) / 2;
-  const ridge = Manifold.cube([board.widthMm - 2 * board.cornerRadiusMm, 3, 1]).translate([-(board.widthMm / 2 - board.cornerRadiusMm), 0, t]);
   const holes = holeCentres(board).map(([x, y]) =>
     Manifold.cylinder(t + 1 + 2 * OVERCUT, holeRadius, holeRadius, SEGMENTS).translate([x, y, -OVERCUT])
   );
-  return Manifold.union([await outline(board, t), ridge]).subtract(Manifold.union(holes));
+  // Plate x runs left to right as seen from the front, so the ports'
+  // "right of centre" is +x; y runs back from the port edge.
+  const p = board.standInPorts;
+  const [w, d, h] = [p.toMm - p.fromMm, p.overhangMm + STAND_IN_PORT_DEPTH, p.topMm - t];
+  const wall = STAND_IN_PORT_WALL;
+  const outer = Manifold.cube([w, d, h]).translate([p.fromMm, -p.overhangMm, t]);
+  // Hollow: open underneath (onto the board, and over the bed past its
+  // edge, so only the walls hang there) and at the back.
+  const inner = Manifold.cube([w - 2 * wall, d + OVERCUT, h - wall + OVERCUT]).translate([p.fromMm + wall, -p.overhangMm + wall, t - OVERCUT]);
+  const block = outer.subtract(inner);
+  return Manifold.union([await outline(board, t), block]).subtract(Manifold.union(holes));
 }

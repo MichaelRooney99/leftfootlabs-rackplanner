@@ -156,8 +156,10 @@ describe("carrier plate", () => {
 });
 
 describe("stand-in board", () => {
-  it("has the board's outline and holes, and a ridge along the port edge", () => {
-    expect(board.genus()).toBe(4);
+  it("has the board's outline and holes", () => {
+    // four holes, plus one through the port block: in at its open back,
+    // out through its open underside past the board's edge
+    expect(board.genus()).toBe(5);
     for (const [hx, hy] of pi.holes) {
       expect(solidAt(board, hx - 28, hy, 0.8)).toBe(false);
       // printed 0.3mm over the Pi's 2.7mm, so an M2.5 passes as through a real board
@@ -166,7 +168,24 @@ describe("stand-in board", () => {
     }
     expect(pi.holeDiameterMm).toBe(2.7); // the board's own data stays true
     expect(solidAt(board, 0, 40, 0.8)).toBe(true);
-    expect(solidAt(board, 0, 1.5, pi.pcbThicknessMm + 0.5)).toBe(true);
     expect(solidAt(board, 0, 40, pi.pcbThicknessMm + 0.5)).toBe(false);
+  });
+
+  it("carries the Pi 5's port cluster as a shell: 52.2mm across, up to 18.74mm, 3.89mm past the port edge", () => {
+    const p = pi.standInPorts;
+    const box = board.boundingBox();
+    expect(solidAt(board, p.fromMm + 0.5, -p.overhangMm + 0.5, 10)).toBe(true); // the block's left and right edges
+    expect(solidAt(board, p.fromMm - 0.5, -p.overhangMm + 0.5, 10)).toBe(false);
+    expect(solidAt(board, p.toMm - 0.5, -p.overhangMm + 0.5, 10)).toBe(true);
+    expect(solidAt(board, p.toMm + 0.5, -p.overhangMm + 0.5, 10)).toBe(false);
+    expect(box.min[1]).toBeCloseTo(-p.overhangMm, 6);
+    expect(box.max[2]).toBeCloseTo(p.topMm, 6);
+    // front face solid from the board's top to the block's top, in front of the board
+    expect(solidAt(board, 0, -p.overhangMm + 0.5, pi.pcbThicknessMm + 0.2)).toBe(true);
+    expect(solidAt(board, 0, -p.overhangMm + 0.5, p.topMm - 0.2)).toBe(true);
+    expect(solidAt(board, p.fromMm + 0.5, 5, 10)).toBe(true); // side wall
+    expect(solidAt(board, 0, 5, 10)).toBe(false); // hollow inside
+    expect(solidAt(board, 0, -p.overhangMm + 0.5, pi.pcbThicknessMm - 0.2)).toBe(false); // nothing under the overhang
+    expect(solidAt(board, 0, -p.overhangMm + 3, 5)).toBe(false); // open underneath, past the front wall
   });
 });

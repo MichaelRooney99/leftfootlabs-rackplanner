@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-17 — Natural Order in the Catalog
+
+### Summary
+Within each manufacturer, the Catalog now sorts numbered models by their
+numbers rather than digit by digit, ahead of single-board computers
+joining it. Raspberry Pi 3, 4 and 5 come before Zero 2 W, and ROCK 4C+
+comes before 5A. Boards with no numbers, like Libre Computer's, sort
+alphabetically.
+
+### Changed
+- Catalog name comparison uses numeric collation (still ignoring case).
+  It applies in every category, so a switch's GS105E sorts before its
+  GS1008.
+
+### Added
+- Tests for natural order: Raspberry Pi and Radxa models, Libre's
+  unnumbered boards, and multi-digit model numbers.
+
 ## 2026-12-16 (night) — Folding Categories, Keystones in the Catalog, Right Foot Inside, Wider Insert Holes
 
 ### Summary

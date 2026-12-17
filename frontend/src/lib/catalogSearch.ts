@@ -31,11 +31,16 @@ export interface ManufacturerGroup {
   devices: Device[];
 }
 
-const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
+// Natural order: numbers inside names compare as numbers, so "Raspberry
+// Pi 3 Model B+", "4 Model B", "5" come before "Zero 2 W", and "ROCK 4C+"
+// before "ROCK 5A". Names with no numbers (Libre's "Le Potato",
+// "Renegade") just sort alphabetically. Case is ignored.
+const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
 
 // Devices grouped under their manufacturer, manufacturers in alphabetical
 // order (ignoring case, so "leftfootLabs" sorts among the L's). Within a
-// manufacturer: by product line, then name — a line's models sit together.
+// manufacturer: by product line, then name in natural order — a line's
+// models sit together, numbered models in number order.
 // Devices with no manufacturer go last, under "Other".
 export function groupByManufacturer(devices: Device[]): ManufacturerGroup[] {
   const groups = new Map<string, Device[]>();

@@ -101,3 +101,35 @@ describe("groupByCategory", () => {
     expect(matchesQuery(m920q, "network")).toBe(false);
   });
 });
+
+describe("board order within a manufacturer", () => {
+  it("sorts numbered models by number, then the rest alphabetically", () => {
+    const pi = (name: string) => device(name, name, "Raspberry Pi", "Raspberry Pi", "sbc");
+    const names = groupByManufacturer([
+      pi("Raspberry Pi Zero 2 W"),
+      pi("Raspberry Pi 5"),
+      pi("Raspberry Pi 3 Model B+"),
+      pi("Raspberry Pi 4 Model B"),
+    ])[0].devices.map((d) => d.name);
+    expect(names).toEqual(["Raspberry Pi 3 Model B+", "Raspberry Pi 4 Model B", "Raspberry Pi 5", "Raspberry Pi Zero 2 W"]);
+
+    const rock = (name: string) => device(name, name, "Radxa", "ROCK", "sbc");
+    expect(groupByManufacturer([rock("ROCK 5C"), rock("ROCK 4C+"), rock("ROCK 5A")])[0].devices.map((d) => d.name)).toEqual([
+      "ROCK 4C+",
+      "ROCK 5A",
+      "ROCK 5C",
+    ]);
+
+    const libre = (name: string) => device(name, name, "Libre Computer", null, "sbc");
+    expect(groupByManufacturer([libre("Renegade"), libre("Alta"), libre("Le Potato")])[0].devices.map((d) => d.name)).toEqual([
+      "Alta",
+      "Le Potato",
+      "Renegade",
+    ]);
+  });
+
+  it("compares the numbers in a name as numbers, not digit by digit", () => {
+    const sw = (name: string) => device(name, name, "NETGEAR", "Switches", "network");
+    expect(groupByManufacturer([sw("GS308E"), sw("GS105E"), sw("GS1008")])[0].devices.map((d) => d.name)).toEqual(["GS105E", "GS308E", "GS1008"]);
+  });
+});

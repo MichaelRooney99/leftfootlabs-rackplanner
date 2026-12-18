@@ -59,10 +59,14 @@ board opening has been test-printed.
 - **Carrier plates no longer rest on the M3 inserts.** Inserts pressed by
   hand stand slightly proud of their bosses, by differing amounts, and
   the plate sat on them: high and uneven. Each slot now has a channel in
-  the plate's underside, 6mm wide and 0.8mm deep, running the slot's full
-  length: wider than the 5mm insert, narrower than the 9mm boss. The plate
-  rests on the ring of boss plastic round each insert, and the screw
-  clamps it onto that ring. Devices sitting directly on the bosses are
+  the plate's underside running the slot's full length: 6mm wide at the
+  underside (wider than the 5mm insert, narrower than the 9mm boss), its
+  roof sloping at 45° up to the slot's edge 1.3mm above. Over an insert it
+  clears 0.5mm at the insert's outer edge and more towards the screw. The
+  plate rests on the ring of boss plastic round each insert, and the screw
+  clamps it onto that ring. A first version with a flat roof 0.8mm deep
+  frayed when printed: the plate prints channel-side down, and the ledges
+  either side of the slot were printed over air. The 45° roof has none. Devices sitting directly on the bosses are
   unaffected (an M920q on uneven inserts only used part of its 0.5mm).
 
 ### Investigated

@@ -57,12 +57,18 @@ const SLOT_HALF_TRAVEL = (PLATE_SLOT_LENGTH - PLATE_SLOT_WIDTH) / 2; // slot end
 // hand stand a little proud of their bosses, by differing amounts, and a
 // plate resting on them sat high and rocked (the stand-in fit test). With
 // the channel the plate rests on the ring of boss plastic round each
-// insert, so up to INSERT_CHANNEL_DEPTH of proud insert changes nothing,
-// and the screw still clamps the plate straight onto that ring. The 6mm
-// width leaves 0.5mm round a 5mm insert and a 1.5mm ring of a 9mm boss;
-// it runs the slot's full length, as the insert can sit anywhere in it.
+// insert, and the screw still clamps the plate straight onto that ring.
+// It's 6mm wide at the plate's underside, leaving a 1.5mm ring of a 9mm
+// boss, and runs the slot's full length, as the insert can sit anywhere
+// in it.
+//
+// Its roof slopes at 45° from that 6mm up to the slot's edge, 1.3mm up.
+// The plate prints channel-side down, and a flat roof left a ledge either
+// side of the slot printed over air, which frayed. At 45° every layer
+// rests mostly on the one below. Over a 5mm insert the channel clears
+// 0.5mm at its outer edge, more towards the screw.
 export const INSERT_CHANNEL_WIDTH = 6;
-export const INSERT_CHANNEL_DEPTH = 0.8;
+export const INSERT_CHANNEL_ROOF = (INSERT_CHANNEL_WIDTH - PLATE_SLOT_WIDTH) / 2; // 1.3: the 45° roof's height
 // The board's port edge sits this far behind the faceplate's back face,
 // so its ports reach forward into the faceplate opening.
 export const BOARD_FACEPLATE_GAP = BOARD_FACEPLATE_GAP_MM;
@@ -212,8 +218,10 @@ export async function generateCarrierPlate(board: BoardLayout): Promise<Manifold
   const slotEnd = (x: number, y: number) =>
     Manifold.cylinder(PLATE_THICKNESS + 2 * OVERCUT, PLATE_SLOT_WIDTH / 2, PLATE_SLOT_WIDTH / 2, SEGMENTS).translate([x, y, -OVERCUT]);
   const slots = plateScrewRows(board).map((y) => Manifold.hull([slotEnd(-half, y), slotEnd(half, y)]));
+  // A cone per slot end, 45° sides: OVERCUT below the plate it's wider by
+  // OVERCUT, so the slope passes exactly through 6mm at the underside.
   const channelEnd = (x: number, y: number) =>
-    Manifold.cylinder(INSERT_CHANNEL_DEPTH + OVERCUT, INSERT_CHANNEL_WIDTH / 2, INSERT_CHANNEL_WIDTH / 2, SEGMENTS).translate([x, y, -OVERCUT]);
+    Manifold.cylinder(INSERT_CHANNEL_ROOF + OVERCUT, INSERT_CHANNEL_WIDTH / 2 + OVERCUT, PLATE_SLOT_WIDTH / 2, SEGMENTS).translate([x, y, -OVERCUT]);
   const channels = plateScrewRows(board).map((y) => Manifold.hull([channelEnd(-half, y), channelEnd(half, y)]));
 
   const { CrossSection } = await loadManifold();

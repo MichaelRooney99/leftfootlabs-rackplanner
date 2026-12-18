@@ -5,7 +5,7 @@ import {
   BOARD_FRONT_Y,
   BOARD_PILOT_DEPTH,
   BOARD_PILOT_DIAMETER,
-  INSERT_CHANNEL_DEPTH,
+  INSERT_CHANNEL_ROOF,
   INSERT_CHANNEL_WIDTH,
   PLATE_SLOT_LENGTH,
   PLATE_SLOT_WIDTH,
@@ -158,17 +158,33 @@ describe("carrier plate", () => {
 });
 
 describe("carrier plate's insert channels", () => {
-  it("clears a proud M3 insert under each slot but rests on the boss's ring round it", () => {
-    expect([INSERT_CHANNEL_WIDTH, INSERT_CHANNEL_DEPTH]).toEqual([6, 0.8]);
+  it("clears a proud M3 insert under each slot with a 45° roof, and rests on the boss's ring round it", () => {
+    expect(INSERT_CHANNEL_WIDTH).toBe(6);
+    expect(INSERT_CHANNEL_ROOF).toBeCloseTo(1.3, 9);
     const travel = (PLATE_SLOT_LENGTH - PLATE_SLOT_WIDTH) / 2;
     for (const y of plateScrewRows(pi)) {
       for (const x of [-travel, 0, travel]) {
-        // over the insert (5mm across): open up to 0.8mm, plate above that
-        expect(solidAt(plate, x, y + 2.6, 0.4)).toBe(false);
-        expect(solidAt(plate, x, y + 2.6, 1.2)).toBe(true);
+        // the roof at the insert's outer edge (2.5mm out): open below 0.5mm, plate above
+        expect(solidAt(plate, x, y + 2.5, 0.3)).toBe(false);
+        expect(solidAt(plate, x, y + 2.5, 0.7)).toBe(true);
+        // nearer the screw, higher: open at 0.8mm, 2mm out
+        expect(solidAt(plate, x, y + 2, 0.8)).toBe(false);
         // past the channel, over the boss's ring (to 4.5mm): plate down to the boss
-        expect(solidAt(plate, x, y + 3.6, 0.4)).toBe(true);
+        expect(solidAt(plate, x, y + 3.3, 0.1)).toBe(true);
+        expect(solidAt(plate, x, y - 3.3, 0.1)).toBe(true);
       }
+    }
+  });
+
+  it("has no ledge over air: going up, the channel only ever narrows", () => {
+    const y = plateScrewRows(pi)[0];
+    let lastOpen = Infinity;
+    for (let z = 0.05; z < 1.15; z += 0.1) {
+      let open = 0;
+      for (let d = 1.75; d < 3.5; d += 0.05) if (!solidAt(plate, 0, y + d, z)) open = d;
+      expect(open).toBeLessThanOrEqual(lastOpen + 1e-9);
+      expect(open).toBeCloseTo(3 - z, 0); // 45°: the opening shrinks as fast as it rises
+      lastOpen = open;
     }
   });
 });

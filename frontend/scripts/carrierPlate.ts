@@ -59,8 +59,12 @@ const SLOT_HALF_TRAVEL = (PLATE_SLOT_LENGTH - PLATE_SLOT_WIDTH) / 2; // slot end
 // the channel the plate rests on the ring of boss plastic round each
 // insert, and the screw still clamps the plate straight onto that ring.
 // It's 6mm wide at the plate's underside, leaving a 1.5mm ring of a 9mm
-// boss, and runs the slot's full length, as the insert can sit anywhere
-// in it.
+// boss.
+//
+// There's one under every grid row the plate covers, not just the two it's
+// screwed at, and each runs the plate's full width: a board can sit
+// anywhere across the tray, so any boss in those rows, screwed or not,
+// can end up under the plate, including half under its edge.
 //
 // Its roof slopes at 45° from that 6mm up to the slot's edge, 1.3mm up.
 // The plate prints channel-side down, and a flat roof left a ledge either
@@ -222,7 +226,8 @@ export async function generateCarrierPlate(board: BoardLayout): Promise<Manifold
   // OVERCUT, so the slope passes exactly through 6mm at the underside.
   const channelEnd = (x: number, y: number) =>
     Manifold.cylinder(INSERT_CHANNEL_ROOF + OVERCUT, INSERT_CHANNEL_WIDTH / 2 + OVERCUT, PLATE_SLOT_WIDTH / 2, SEGMENTS).translate([x, y, -OVERCUT]);
-  const channels = plateScrewRows(board).map((y) => Manifold.hull([channelEnd(-half, y), channelEnd(half, y)]));
+  const across = board.widthMm / 2 + INSERT_CHANNEL_WIDTH; // past the plate's sides
+  const channels = plateSlotRows(board).map((y) => Manifold.hull([channelEnd(-across, y), channelEnd(across, y)]));
 
   const { CrossSection } = await loadManifold();
   const { length, centerY } = await fitFootprint(board);

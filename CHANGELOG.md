@@ -58,8 +58,11 @@ board opening has been test-printed.
   faceplate).
 - **Carrier plates no longer rest on the M3 inserts.** Inserts pressed by
   hand stand slightly proud of their bosses, by differing amounts, and
-  the plate sat on them: high and uneven. Each slot now has a channel in
-  the plate's underside running the slot's full length: 6mm wide at the
+  the plate sat on them: high and uneven. Every grid row the plate covers
+  (the two it's screwed at and the one between) now has a channel in the
+  plate's underside running its full width, out through both sides, since
+  a board can sit anywhere across the tray and any boss in those rows can
+  end up under the plate, even half under its edge. Each is 6mm wide at the
   underside (wider than the 5mm insert, narrower than the 9mm boss), its
   roof sloping at 45° up to the slot's edge 1.3mm above. Over an insert it
   clears 0.5mm at the insert's outer edge and more towards the screw. The

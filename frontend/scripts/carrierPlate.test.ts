@@ -24,6 +24,7 @@ import {
   generateCarrierPlate,
   generateStandInBoard,
   plateScrewRows,
+  plateSlotRows,
 } from "./carrierPlate";
 import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID_TOP_Z, TRAY_DEPTHS } from "../src/lib/trayFit";
 
@@ -170,6 +171,23 @@ describe("carrier plate's insert channels", () => {
         // nearer the screw, higher: open at 0.8mm, 2mm out
         expect(solidAt(plate, x, y + 2, 0.8)).toBe(false);
         // past the channel, over the boss's ring (to 4.5mm): plate down to the boss
+        expect(solidAt(plate, x, y + 3.3, 0.1)).toBe(true);
+        expect(solidAt(plate, x, y - 3.3, 0.1)).toBe(true);
+      }
+    }
+  });
+
+  it("runs under every grid row the plate covers, out through both sides", () => {
+    const rows = plateSlotRows(pi);
+    expect(rows.length).toBe(3); // screwed at the first and last, a loose row of bosses between
+    const edge = pi.widthMm / 2;
+    for (const y of rows) {
+      for (const x of [-edge + 0.5, -edge + 4, 0, edge - 4, edge - 0.5]) {
+        expect(solidAt(plate, x, y + 2.5, 0.3)).toBe(false);
+        expect(solidAt(plate, x, y - 2.5, 0.3)).toBe(false);
+      }
+      // and the plate's frame comes down beside it, onto the boss's ring
+      for (const x of [-edge + 0.5, edge - 0.5]) {
         expect(solidAt(plate, x, y + 3.3, 0.1)).toBe(true);
         expect(solidAt(plate, x, y - 3.3, 0.1)).toBe(true);
       }

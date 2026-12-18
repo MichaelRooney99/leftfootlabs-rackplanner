@@ -174,13 +174,13 @@ describe("a board's faceplate opening", () => {
     expect(GRID_TOP_Z + PLATE_THICKNESS + STANDOFF_HEIGHT - FLOOR_THICKNESS).toBe(BOARD_UNDERSIDE_ON_FACEPLATE);
   });
 
-  it("is the Pi 5's ports plus 0.5mm all round, past its cable room: 36.75–89.95 across, 12.1–30.24 up", () => {
+  it("is the Pi 5's ports plus 0.5mm at the sides and bottom and 2mm above, past its cable room: 36.75–89.95 across, 12.1–31.74 up", () => {
     const o = boardOpening(PI5, 10, FACEPLATE_HEIGHT)!;
     // footprint at 10; the board starts after 25mm of cable room, its centre 28mm in
     expect(o.x0).toBeCloseTo(10 + 25 + 28 - 25.75 - 0.5, 9);
     expect(o.x1).toBeCloseTo(10 + 25 + 28 + 26.45 + 0.5, 9);
     expect(o.bottom).toBeCloseTo(12.1, 9); // 0.5mm below a 1.6mm board's top
-    expect(o.top).toBeCloseTo(30.24, 9);
+    expect(o.top).toBeCloseTo(31.74, 9); // room to tilt a board in under the top
   });
 
   it("sits at the left of the footprint when the cables go right", () => {
@@ -197,8 +197,8 @@ describe("a board's faceplate opening", () => {
     const blank = generateFaceplateGeometry(TRAY_125, { ...placement, placedDevices: [] }, new Map(), new Map([[PI5.id, PI5]]));
     const cut = generateFaceplateGeometry(TRAY_125, placement, new Map(), new Map([[PI5.id, PI5]]));
     const removed = measurements.measureVolume(blank) - measurements.measureVolume(cut);
-    // 53.2 × 18.14mm through the 5mm plate
-    expect(removed).toBeCloseTo((26.45 + 25.75 + 1) * (30.24 - 12.1) * 5, 0);
+    // 53.2 × 19.64mm through the 5mm plate
+    expect(removed).toBeCloseTo((26.45 + 25.75 + 1) * (31.74 - 12.1) * 5, 0);
   });
 });
 

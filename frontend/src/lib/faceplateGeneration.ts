@@ -219,8 +219,17 @@ export function generateFaceplateGeometry(
   return cutters.length > 0 ? booleans.subtract(body, booleans.union(...cutters)) : body;
 }
 
+// Above a board's ports, more room than a device gets: a board goes in
+// after its faceplate, tilted ports-first into the opening and then
+// nudged until its holes line up with the plate's inserts. With 0.5mm
+// over the ports, the test fit (a printed stand-in carrying a Pi 5's
+// port block) pressed against the top of the opening the whole time,
+// which a real board's connectors shouldn't have to take.
+export const BOARD_OPENING_TOP_CLEARANCE = 2;
+
 // A bare board's opening: its port cluster plus DEVICE_CUTOUT_CLEARANCE
-// all round, the same play a device gets. Across the face it sits where
+// on the sides and bottom, the same play a device gets, and
+// BOARD_OPENING_TOP_CLEARANCE above it. Across the face it sits where
 // the board does inside its footprint (after the cable room, when the
 // cables go left); up the plate it starts from the board's underside,
 // which stands on the plate and standoffs above the grid bosses. Null
@@ -237,7 +246,7 @@ export function boardOpening(
     x0: centre + ports.fromMm - DEVICE_CUTOUT_CLEARANCE,
     x1: centre + ports.toMm + DEVICE_CUTOUT_CLEARANCE,
     bottom: BOARD_UNDERSIDE_ON_FACEPLATE + ports.bottomMm - DEVICE_CUTOUT_CLEARANCE,
-    top: Math.min(BOARD_UNDERSIDE_ON_FACEPLATE + ports.topMm + DEVICE_CUTOUT_CLEARANCE, plateHeight - DEVICE_CUTOUT_TOP_STRIP),
+    top: Math.min(BOARD_UNDERSIDE_ON_FACEPLATE + ports.topMm + BOARD_OPENING_TOP_CLEARANCE, plateHeight - DEVICE_CUTOUT_TOP_STRIP),
   };
 }
 

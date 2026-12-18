@@ -52,6 +52,17 @@ export const PLATE_SLOT_WIDTH = 3.4;
 // sat with a foothold at each end of its slots.
 export const PLATE_SLOT_LENGTH = GRID_PITCH_X + GRID_BOSS_DIAMETER;
 const SLOT_HALF_TRAVEL = (PLATE_SLOT_LENGTH - PLATE_SLOT_WIDTH) / 2; // slot end-circle centres
+// A channel in the plate's underside along each slot, wider than an M3
+// insert and narrower than the boss it's pressed into. Inserts pressed by
+// hand stand a little proud of their bosses, by differing amounts, and a
+// plate resting on them sat high and rocked (the stand-in fit test). With
+// the channel the plate rests on the ring of boss plastic round each
+// insert, so up to INSERT_CHANNEL_DEPTH of proud insert changes nothing,
+// and the screw still clamps the plate straight onto that ring. The 6mm
+// width leaves 0.5mm round a 5mm insert and a 1.5mm ring of a 9mm boss;
+// it runs the slot's full length, as the insert can sit anywhere in it.
+export const INSERT_CHANNEL_WIDTH = 6;
+export const INSERT_CHANNEL_DEPTH = 0.8;
 // The board's port edge sits this far behind the faceplate's back face,
 // so its ports reach forward into the faceplate opening.
 export const BOARD_FACEPLATE_GAP = BOARD_FACEPLATE_GAP_MM;
@@ -201,6 +212,9 @@ export async function generateCarrierPlate(board: BoardLayout): Promise<Manifold
   const slotEnd = (x: number, y: number) =>
     Manifold.cylinder(PLATE_THICKNESS + 2 * OVERCUT, PLATE_SLOT_WIDTH / 2, PLATE_SLOT_WIDTH / 2, SEGMENTS).translate([x, y, -OVERCUT]);
   const slots = plateScrewRows(board).map((y) => Manifold.hull([slotEnd(-half, y), slotEnd(half, y)]));
+  const channelEnd = (x: number, y: number) =>
+    Manifold.cylinder(INSERT_CHANNEL_DEPTH + OVERCUT, INSERT_CHANNEL_WIDTH / 2, INSERT_CHANNEL_WIDTH / 2, SEGMENTS).translate([x, y, -OVERCUT]);
+  const channels = plateScrewRows(board).map((y) => Manifold.hull([channelEnd(-half, y), channelEnd(half, y)]));
 
   const { CrossSection } = await loadManifold();
   const { length, centerY } = await fitFootprint(board);
@@ -210,7 +224,7 @@ export async function generateCarrierPlate(board: BoardLayout): Promise<Manifold
     0,
     -OVERCUT,
   ]);
-  return body.subtract(Manifold.union([...pilots, ...slots, windows]));
+  return body.subtract(Manifold.union([...pilots, ...slots, ...channels, windows]));
 }
 
 // A printed stand-in for a board that isn't on hand: its outline, its

@@ -45,6 +45,26 @@ board opening has been test-printed.
   generator's geometry library. `carrierPlate.ts` re-exports them;
   plates unchanged.
 
+### Fixed
+- **Board openings get 2mm above the ports, not 0.5.** Test fit with the
+  stand-in's Pi 5 port block: even play at the sides and bottom, none at
+  the top. A board goes in after its faceplate, tilted ports-first and
+  then nudged to line up with the plate's inserts, and with 0.5mm the
+  block pressed on the top of the opening throughout: harmful to a real
+  board's connectors. Sides and bottom stay at 0.5mm, as for devices.
+  The fit also showed the board sitting about 0.5–1mm higher against
+  the opening than modelled (more gap below than planned); the cause is
+  still to be measured (tray bosses and inserts, plate, stand-in,
+  faceplate).
+- **Carrier plates no longer rest on the M3 inserts.** Inserts pressed by
+  hand stand slightly proud of their bosses, by differing amounts, and
+  the plate sat on them: high and uneven. Each slot now has a channel in
+  the plate's underside, 6mm wide and 0.8mm deep, running the slot's full
+  length: wider than the 5mm insert, narrower than the 9mm boss. The plate
+  rests on the ring of boss plastic round each insert, and the screw
+  clamps it onto that ring. Devices sitting directly on the bosses are
+  unaffected (an M920q on uneven inserts only used part of its 0.5mm).
+
 ### Investigated
 - **Whether ports hang below the board's top at the faceplate.** The
   connectors overhang the board edge by 1.5–4mm, into the faceplate, so a

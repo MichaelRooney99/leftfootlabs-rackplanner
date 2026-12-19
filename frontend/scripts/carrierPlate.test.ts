@@ -11,6 +11,7 @@ import {
   PLATE_SLOT_WIDTH,
   PLATE_THICKNESS,
   RASPBERRY_PI_B,
+  LIBRE_LA_FRITE,
   ODROID_M1S,
   PLATE_FRAME,
   WINDOW_MARGIN,
@@ -32,6 +33,8 @@ let plate: ManifoldT;
 let board: ManifoldT;
 let m1sPlate: ManifoldT;
 let m1sBoard: ManifoldT;
+let fritePlate: ManifoldT;
+let friteBoard: ManifoldT;
 let solidAt: (part: ManifoldT, x: number, y: number, z: number) => boolean;
 
 beforeAll(async () => {
@@ -40,6 +43,8 @@ beforeAll(async () => {
   board = await generateStandInBoard(pi);
   m1sPlate = await generateCarrierPlate(ODROID_M1S);
   m1sBoard = await generateStandInBoard(ODROID_M1S);
+  fritePlate = await generateCarrierPlate(LIBRE_LA_FRITE);
+  friteBoard = await generateStandInBoard(LIBRE_LA_FRITE);
   solidAt = (part, x, y, z) => part.intersect(Manifold.cube([0.1, 0.1, 0.1], true).translate([x, y, z])).volume() > 0;
 });
 
@@ -255,6 +260,39 @@ describe("ODROID-M1S plate", () => {
     expect([p.fromMm, p.toMm, p.topMm]).toEqual([-44.07, 44.85, 9.86]);
     expect(m1sBoard.boundingBox().max[2]).toBeCloseTo(9.86, 6);
     expect(solidAt(m1sBoard, 0, -p.overhangMm + 0.5, 9.5)).toBe(true);
+  });
+});
+
+describe("La Frite plate", () => {
+  const frite = LIBRE_LA_FRITE;
+
+  it("takes Libre's published spacing, 58 × 49mm, 3.5mm in from every edge, on 5mm standoffs 5.6mm across", () => {
+    expect([frite.widthMm, frite.depthMm, frite.pcbThicknessMm, frite.standoffHeightMm, frite.standoffDiameterMm]).toEqual([56, 65, 1.2, 5, 5.6]);
+    const xs = [...new Set(frite.holes.map(([x]) => x))];
+    const ys = [...new Set(frite.holes.map(([, y]) => y))];
+    expect(xs[1] - xs[0]).toBeCloseTo(49, 9);
+    expect(ys[1] - ys[0]).toBeCloseTo(58, 9);
+    const top = PLATE_THICKNESS + 5;
+    for (const [hx, hy] of frite.holes) {
+      const x = hx - frite.widthMm / 2;
+      expect(solidAt(fritePlate, x + 2.6, hy, top - 0.2)).toBe(true);
+      expect(solidAt(fritePlate, x + 2.95, hy, top - 0.2)).toBe(false); // 5.6mm across
+    }
+  });
+
+  it("gets two full slots, its standoffs being clear of both rows", () => {
+    expect(plateSlots(frite).map((slot) => [slot.from, slot.to])).toEqual([
+      [-plateSlotHalfTravel(frite), plateSlotHalfTravel(frite)],
+      [-plateSlotHalfTravel(frite), plateSlotHalfTravel(frite)],
+    ]);
+  });
+
+  it("cuts the Ethernet jack's stepped cutout into the stand-in only", () => {
+    expect(solidAt(friteBoard, 24 - 28, 1.5, 0.5)).toBe(false); // the wide step at the edge
+    expect(solidAt(friteBoard, 24 - 28, 8, 0.5)).toBe(false); // the narrower step behind it
+    expect(solidAt(friteBoard, 16 - 28, 8, 0.5)).toBe(true); // beside the narrow step
+    expect(solidAt(friteBoard, 24 - 28, 12, 0.5)).toBe(true); // behind the cutout
+    expect(solidAt(fritePlate, 24 - 28, 1.5, 0.5)).toBe(true);
   });
 });
 

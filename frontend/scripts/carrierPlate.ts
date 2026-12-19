@@ -1,6 +1,6 @@
 import type { Manifold as ManifoldT } from "manifold-3d";
 import { GRID_BOSS_DIAMETER, loadManifold } from "./trayGeometry";
-import { BOARD_LAYOUTS, ODROID_M1S, RASPBERRY_PI_B, carrierPlateDownloadPath, standInDownloadPath, type BoardLayout } from "../src/lib/boardLayouts";
+import { BOARD_LAYOUTS, LIBRE_LA_FRITE, ODROID_M1S, RASPBERRY_PI_B, carrierPlateDownloadPath, standInDownloadPath, type BoardLayout } from "../src/lib/boardLayouts";
 import { BOARD_FACEPLATE_GAP_MM, PLATE_THICKNESS } from "../src/lib/boardFootprint";
 import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID_TOP_Z } from "../src/lib/trayFit";
 
@@ -27,7 +27,7 @@ import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID
 // (src/lib/boardLayouts.ts), so a plate and the board it's drawn for
 // never disagree.
 export const BOARDS = BOARD_LAYOUTS;
-export { ODROID_M1S, RASPBERRY_PI_B };
+export { LIBRE_LA_FRITE, ODROID_M1S, RASPBERRY_PI_B };
 // Download paths, the plate's thickness, each layout's standoffs and the
 // faceplate gap live with the planner (src/lib/boardLayouts.ts,
 // src/lib/boardFootprint.ts), which needs them too without this file's

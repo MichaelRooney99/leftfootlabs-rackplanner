@@ -177,6 +177,21 @@ describe("a board's faceplate opening", () => {
     expect(GRID_TOP_Z + PLATE_THICKNESS + RASPBERRY_PI_B.standoffHeightMm - FLOOR_THICKNESS).toBe(boardUndersideOnFaceplate(RASPBERRY_PI_B));
   });
 
+  it("centres a board with no cable side in its footprint: La Frite's opening sits over its own ports", () => {
+    const frite: Device = {
+      ...PI5,
+      widthMm: 56,
+      depthMm: 65,
+      board: { layoutId: "libre-la-frite", cableSide: "none", partsAboveMm: 8.6, partsBelowMm: 3, ports: { fromMm: -21.33, toMm: 20.88, bottomMm: -3, topMm: 8.07 } },
+    };
+    expect(faceWidthOf(frite)).toBe(56);
+    const o = boardOpening(frite, 0, FACEPLATE_HEIGHT)!;
+    expect(o.x0).toBeCloseTo(28 - 21.33 - 0.5, 9);
+    expect(o.x1).toBeCloseTo(28 + 20.88 + 0.5, 9);
+    expect(o.bottom).toBeCloseTo(11 - 3 - 0.5, 9);
+    expect(o.top).toBeCloseTo(11 + 8.07 + 2, 9);
+  });
+
   it("follows the layout's standoffs: an ODROID-M1S's opening starts 16mm up, its Ethernet jack 1.7mm below the board", () => {
     const m1s: Device = {
       ...PI5,

@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { BOARD_LAYOUTS, ODROID_M1S, RASPBERRY_PI_B, STANDOFF_HEIGHTS, boardLayoutById } from "./boardLayouts";
+import { BOARD_LAYOUTS, LIBRE_LA_FRITE, ODROID_M1S, RASPBERRY_PI_B, STANDOFF_HEIGHTS, boardLayoutById } from "./boardLayouts";
 
 describe("board layouts", () => {
   it("are the ones the backend's catalog names (BOARD_LAYOUT_IDS in backend/src/db/seed.ts)", () => {
     // The same list as the backend's own test. Change both together.
-    expect(BOARD_LAYOUTS.map((layout) => layout.id)).toEqual(["raspberry-pi-model-b", "odroid-m1s"]);
+    expect(BOARD_LAYOUTS.map((layout) => layout.id)).toEqual(["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite"]);
   });
 
   it("have unique ids, and every hole inside its board", () => {
@@ -29,6 +29,7 @@ describe("board layouts", () => {
   it("are found by id, and an unknown id finds nothing", () => {
     expect(boardLayoutById("raspberry-pi-model-b")).toBe(RASPBERRY_PI_B);
     expect(boardLayoutById("odroid-m1s")).toBe(ODROID_M1S);
+    expect(boardLayoutById("libre-la-frite")).toBe(LIBRE_LA_FRITE);
     expect(boardLayoutById("no-such-layout")).toBeUndefined();
   });
 

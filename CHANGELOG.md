@@ -1,5 +1,36 @@
 # Changelog
 
+## 2026-12-19 — La Frite
+
+### Summary
+The second proprietary layout: Libre Computer's La Frite, with its own
+carrier plate and stand-in. Boards stay pending.
+
+### Added
+- **La Frite layout** (`libre-la-frite`): a 56 × 65mm board with its
+  Ethernet, HDMI and micro-USB on a short edge facing out and its two
+  USB-A ports at the back, so no cable room at the sides. Holes 58 × 49mm
+  apart, 3.5mm in from every edge, on 5mm standoffs 5.6mm across. The
+  stand-in carries the stepped cutout the Ethernet jack sinks into.
+- **Libre Computer La Frite** in the catalog data (pending): 4W full
+  load, from Libre's product page (no weight published); GPIO header
+  8.6mm above the board, Ethernet jack 3.0mm below it.
+
+### Investigated
+- **Hole spacing.** Libre's product page gives 58 × 49mm, "the same as
+  the Raspberry Pi 3 Model A+"; Libre's 3D model (PCB V03, 2019-12-28)
+  puts Ø2.5 holes 3.2mm in (49.6 × 58.6). Went with the page: it's the
+  spacing Libre promises fits A+ cases, and a Ø2.5 hole is too tight for
+  an M2.5 screw, which suggests the model isn't exact there. The stand-in's
+  holes are Ø2.7.
+- **The two middle holes** (one Ø2.5, one Ø1.6, on the left as seen from
+  the front) look meant for add-on boards. The plate doesn't use them and
+  covers nothing a user would reach them from.
+- **Standoff diameter.** A capacitor under the board sits about 3.0mm
+  from the centre of one corner hole at the page's spacing (3.4mm at the
+  model's), so 6.4 or 6.0mm standoffs could press on it; 5.6mm clears it
+  and leaves a 1.2mm wall round the M2.5 insert's pilot.
+
 ## 2026-12-18 — The First Proprietary Layout: ODROID-M1S
 
 ### Summary

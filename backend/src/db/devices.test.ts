@@ -239,7 +239,7 @@ describe("device row -> Device shape", () => {
 
     it("names the same layouts the plate generator has (frontend/src/lib/boardLayouts.ts)", () => {
       // The same list as the frontend's own test. Change both together.
-      expect([...BOARD_LAYOUT_IDS]).toEqual(["raspberry-pi-model-b", "odroid-m1s"]);
+      expect([...BOARD_LAYOUT_IDS]).toEqual(["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite"]);
     });
 
     it("seeds the boards that share the Raspberry Pi plate, all from the makers' own models and pages", () => {
@@ -289,6 +289,23 @@ describe("device row -> Device shape", () => {
       });
     });
 
+    it("seeds La Frite on its own layout: ports on a short edge, the Ethernet jack sunk below the board, no cable room at the sides", () => {
+      expect(getDevice("libre-computer-la-frite")).toMatchObject({
+        category: "sbc",
+        widthMm: 56,
+        depthMm: 65,
+        weightKg: null,
+        wattage: 4,
+        board: {
+          layoutId: "libre-la-frite",
+          cableSide: "none",
+          partsAboveMm: 8.6,
+          partsBelowMm: 3,
+          ports: { fromMm: -21.33, toMm: 20.88, bottomMm: -3, topMm: 8.07 },
+        },
+      });
+    });
+
     it("keeps boards out of the Catalog until the planner can place them (seeded as pending)", () => {
       expect(getAllApprovedDevices().some((d) => d.category === "sbc")).toBe(false);
       expect(getDevice("raspberry-pi-5")!.status).toBe("pending");
@@ -322,7 +339,7 @@ describe("device row -> Device shape", () => {
       const ports = board!.ports!;
       expect(ports.fromMm).toBeGreaterThan(-widthMm! / 2 - 1); // within the board, give or take a shell's lip
       expect(ports.toMm).toBeLessThan(widthMm! / 2 + 1);
-      expect(ports.toMm - ports.fromMm).toBeGreaterThan(50); // the Pi-layout clusters are all about 52mm, the M1S's 89
+      expect(ports.toMm - ports.fromMm).toBeGreaterThan(40); // the Pi-layout clusters are all about 52mm, the M1S's 89, La Frite's 42
       expect(ports.bottomMm).toBeLessThan(ports.topMm);
       expect(ports.topMm).toBeLessThanOrEqual(roomAboveBoardMm(board!.layoutId as "raspberry-pi-model-b") + 1.6);
     }

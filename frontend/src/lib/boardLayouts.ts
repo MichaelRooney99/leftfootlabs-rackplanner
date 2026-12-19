@@ -120,7 +120,48 @@ export const ODROID_M1S: BoardLayout = {
   standInPorts: { boardName: "Hardkernel ODROID-M1S", fromMm: -44.07, toMm: 44.85, topMm: 9.86, overhangMm: 3.92 },
 };
 
-export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S];
+// Libre Computer La Frite (AML-S805X-AC), a 56 × 65mm board with its
+// Ethernet, HDMI and micro-USB on a short edge, which faces out; its two
+// USB-A ports come out the back edge, inside the tray's standard rear
+// allowance, and nothing comes out the sides.
+//
+// The holes follow Libre's product page, "58mm x 49mm, the same as the
+// Raspberry Pi 3 Model A+": 3.5mm in from every edge. Libre's own 3D model
+// (PCB V03, 2019-12-28) puts them 3.2mm in, Ø2.5, too tight for an M2.5
+// screw; the page's spacing is the one Libre promises fits A+ cases. The
+// board's two middle holes (meant for add-on boards) aren't used.
+//
+// The rest is from the 3D model: 1.2mm board, corners r1, and a cutout in
+// the port edge the Ethernet jack sinks into, 3mm below the board (2mm
+// above the plate on 5mm standoffs). Standoffs are 5.6mm across: a
+// capacitor under the board sits about 3mm from the centre of the back
+// right hole (seen from the front).
+export const LIBRE_LA_FRITE: BoardLayout = {
+  id: "libre-la-frite",
+  name: "La Frite layout",
+  widthMm: 56,
+  depthMm: 65,
+  holes: [
+    [3.5, 3.5],
+    [52.5, 3.5],
+    [3.5, 61.5],
+    [52.5, 61.5],
+  ],
+  holeDiameterMm: 2.7,
+  pcbThicknessMm: 1.2,
+  cornerRadiusMm: 1,
+  notches: [
+    [15.47, 0, 32.25, 3.5],
+    [16.71, 3.5, 31.04, 10.54],
+  ],
+  standoffHeightMm: 5,
+  standoffDiameterMm: 5.6,
+  sources: ["https://libre.computer/products/aml-s805x-ac/"],
+  // micro-USB, Ethernet and HDMI, from Libre's model.
+  standInPorts: { boardName: "Libre Computer La Frite", fromMm: -21.33, toMm: 20.88, topMm: 8.07, overhangMm: 1.89 },
+};
+
+export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S, LIBRE_LA_FRITE];
 
 // Where each layout's printed parts are served from (public/downloads →
 // site root); scripts/generate-carrier-plates.ts writes them there.

@@ -67,7 +67,7 @@ export function assertFitsATray(id: string, depthMm: number, heightMm: number | 
 // frontend/src/lib/boardLayouts.ts; the catalog only names a layout by
 // id. These are those ids. Keep the two lists in step (the tests on each
 // side check them).
-export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s"] as const;
+export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite"] as const;
 export type BoardLayoutId = (typeof BOARD_LAYOUT_IDS)[number];
 
 // Each layout's board thickness and standoff height (the frontend
@@ -76,10 +76,12 @@ export type BoardLayoutId = (typeof BOARD_LAYOUT_IDS)[number];
 const BOARD_LAYOUT_PCB_THICKNESS_MM: Record<BoardLayoutId, number> = {
   "raspberry-pi-model-b": 1.6,
   "odroid-m1s": 1.22,
+  "libre-la-frite": 1.2,
 };
 export const BOARD_LAYOUT_STANDOFF_MM: Record<BoardLayoutId, 5 | 10> = {
   "raspberry-pi-model-b": 5,
   "odroid-m1s": 10,
+  "libre-la-frite": 5,
 };
 
 // A board sits on a 3mm plate on its layout's standoffs (5mm or 10mm),
@@ -233,6 +235,26 @@ const BOARDS: SeedBoard[] = [
     partsAboveMm: 16.5,
     partsBelowMm: 2.6,
     ports: [-25.76, 26.15, 1.2, 17.64],
+  },
+  {
+    // Libre's product page: 4W full load (2.5W typical); 65 x 56mm; no
+    // weight given. Heights from Libre's 3D model: the GPIO header 8.6mm
+    // above the board, the Ethernet jack 3.0mm below it, sunk into a
+    // cutout in the port edge. Ports face out of the Ethernet/HDMI edge;
+    // the two USB-A ports come out the back, so no cable room at the sides.
+    id: "libre-computer-la-frite",
+    name: "Libre Computer La Frite",
+    manufacturerId: "libre-computer",
+    widthMm: 56,
+    depthMm: 65,
+    weightKg: null,
+    wattage: 4,
+    sourceUrl: "https://libre.computer/products/aml-s805x-ac/",
+    boardLayoutId: "libre-la-frite",
+    cableSide: "none",
+    partsAboveMm: 8.6,
+    partsBelowMm: 3,
+    ports: [-21.33, 20.88, -3, 8.07],
   },
   {
     // AML-S905X-CC: 4W full load. Libre's model: an 84mm board, 1mm short

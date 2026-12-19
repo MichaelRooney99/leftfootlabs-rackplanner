@@ -15,10 +15,13 @@ import { trayDownloadPath, type TrayDepth } from "./trayFit";
 // - Each board screws to its plate with M2.5 screws into M2.5 heat-set
 //   inserts in the plate's standoffs, one per mounting hole.
 // Screw lengths: an M3 × 6mm screw passes the 3mm plate and takes 3mm of
-// the 4mm insert; an M2.5 × 6mm screw passes a 1.6mm board and takes
+// the 4mm insert; an M2.5 × 6mm screw passes a 1.2–1.6mm board and takes
 // about 4mm of insert, inside the standoff's 4.8mm pilot hole.
+// The M3s are button heads, on every plate: their heads sit in the
+// plate's slots under the board, and a button head's 1.65mm leaves room
+// where a socket head's 3mm wouldn't, under an ODROID-M1S's NVMe drive.
 export const M3_INSERT = "M3 heat-set inserts (M3 × 5 × 4mm)";
-export const M3_SCREW = "M3 × 6mm screws";
+export const M3_SCREW = "M3 × 6mm button-head screws";
 export const M25_INSERT = "M2.5 heat-set inserts";
 export const M25_SCREW = "M2.5 × 6mm screws";
 export const PLATE_SCREWS = 2;

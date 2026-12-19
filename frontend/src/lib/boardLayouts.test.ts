@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { BOARD_LAYOUTS, RASPBERRY_PI_B, boardLayoutById } from "./boardLayouts";
+import { BOARD_LAYOUTS, ODROID_M1S, RASPBERRY_PI_B, STANDOFF_HEIGHTS, boardLayoutById } from "./boardLayouts";
 
 describe("board layouts", () => {
   it("are the ones the backend's catalog names (BOARD_LAYOUT_IDS in backend/src/db/seed.ts)", () => {
     // The same list as the backend's own test. Change both together.
-    expect(BOARD_LAYOUTS.map((layout) => layout.id)).toEqual(["raspberry-pi-model-b"]);
+    expect(BOARD_LAYOUTS.map((layout) => layout.id)).toEqual(["raspberry-pi-model-b", "odroid-m1s"]);
   });
 
   it("have unique ids, and every hole inside its board", () => {
@@ -18,11 +18,17 @@ describe("board layouts", () => {
         expect(y + r).toBeLessThan(layout.depthMm);
       }
       expect(layout.sources.length).toBeGreaterThan(0);
+      expect(STANDOFF_HEIGHTS).toContain(layout.standoffHeightMm);
+      // no hole inside a notch
+      for (const [x0, y0, x1, y1] of layout.notches) {
+        for (const [x, y] of layout.holes) expect(x > x0 && x < x1 && y > y0 && y < y1).toBe(false);
+      }
     }
   });
 
   it("are found by id, and an unknown id finds nothing", () => {
     expect(boardLayoutById("raspberry-pi-model-b")).toBe(RASPBERRY_PI_B);
+    expect(boardLayoutById("odroid-m1s")).toBe(ODROID_M1S);
     expect(boardLayoutById("no-such-layout")).toBeUndefined();
   });
 

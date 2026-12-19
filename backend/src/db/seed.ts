@@ -67,24 +67,33 @@ export function assertFitsATray(id: string, depthMm: number, heightMm: number | 
 // frontend/src/lib/boardLayouts.ts; the catalog only names a layout by
 // id. These are those ids. Keep the two lists in step (the tests on each
 // side check them).
-export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b"] as const;
+export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s"] as const;
 export type BoardLayoutId = (typeof BOARD_LAYOUT_IDS)[number];
 
-// Each layout's board thickness (the frontend layout's pcbThicknessMm),
-// for the height check below.
+// Each layout's board thickness and standoff height (the frontend
+// layout's pcbThicknessMm and standoffHeightMm), for the height check
+// below.
 const BOARD_LAYOUT_PCB_THICKNESS_MM: Record<BoardLayoutId, number> = {
   "raspberry-pi-model-b": 1.6,
+  "odroid-m1s": 1.22,
+};
+export const BOARD_LAYOUT_STANDOFF_MM: Record<BoardLayoutId, 5 | 10> = {
+  "raspberry-pi-model-b": 5,
+  "odroid-m1s": 10,
 };
 
-// A board sits on a 3mm plate on 5mm standoffs, so its underside is 8mm
-// above the grid bosses. Its parts get what's left of the 38.7mm above
-// the bosses (MAX_DEVICE_HEIGHT_MM) once the board itself is counted:
-// 29.1mm on a 1.6mm board. Below, they have the standoffs' 5mm.
-export const BOARD_UNDERSIDE_ABOVE_BOSSES_MM = 3 + 5;
-export const BOARD_STANDOFF_HEIGHT_MM = 5;
+// A board sits on a 3mm plate on its layout's standoffs (5mm or 10mm),
+// so its underside is 8 or 13mm above the grid bosses. Its parts get
+// what's left of the 38.7mm above the bosses (MAX_DEVICE_HEIGHT_MM) once
+// the board itself is counted: 29.1mm on a 1.6mm board on 5mm standoffs.
+// Below, they have the standoffs' height.
+export const PLATE_THICKNESS_MM = 3;
+export function boardUndersideAboveBossesMm(layoutId: BoardLayoutId): number {
+  return PLATE_THICKNESS_MM + BOARD_LAYOUT_STANDOFF_MM[layoutId];
+}
 
 export function roomAboveBoardMm(layoutId: BoardLayoutId): number {
-  return MAX_DEVICE_HEIGHT_MM - BOARD_UNDERSIDE_ABOVE_BOSSES_MM - BOARD_LAYOUT_PCB_THICKNESS_MM[layoutId];
+  return MAX_DEVICE_HEIGHT_MM - boardUndersideAboveBossesMm(layoutId) - BOARD_LAYOUT_PCB_THICKNESS_MM[layoutId];
 }
 
 interface SeedBoard {
@@ -118,8 +127,9 @@ export function assertBoardFits(board: SeedBoard): void {
   if (board.partsAboveMm !== null && board.partsAboveMm > room) {
     throw new Error(`${board.id}'s parts stand ${board.partsAboveMm}mm above the board — more than the ${room.toFixed(1)}mm a 1U tray leaves.`);
   }
-  if (board.partsBelowMm !== null && board.partsBelowMm >= BOARD_STANDOFF_HEIGHT_MM) {
-    throw new Error(`${board.id}'s parts reach ${board.partsBelowMm}mm below the board — the ${BOARD_STANDOFF_HEIGHT_MM}mm standoffs would put them on the plate.`);
+  const standoffs = BOARD_LAYOUT_STANDOFF_MM[layoutId];
+  if (board.partsBelowMm !== null && board.partsBelowMm >= standoffs) {
+    throw new Error(`${board.id}'s parts reach ${board.partsBelowMm}mm below the board — the ${standoffs}mm standoffs would put them on the plate.`);
   }
   assertFitsTheFace(board.id, board.widthMm);
   assertFitsATray(board.id, board.depthMm, null);
@@ -165,6 +175,28 @@ const BOARDS: SeedBoard[] = [
     ports: [-25.58, 26.41, 1.6, 17.24],
   },
   // ── Hardkernel ──
+  {
+    // Hardkernel: 90 x 65mm board, 52g with its heatsink; 3.7W peak while
+    // booting with Ethernet and HDMI connected, the highest it publishes
+    // (CPU stress 3.52W). Heights from Hardkernel's 3D model: the heatsink
+    // 9.36mm above the board; the M.2 socket 5.52mm below, which is why
+    // its layout has 10mm standoffs (an NVMe drive in it hangs lower
+    // still). Its Ethernet jack drops 1.68mm below the board, through the
+    // notch in the port edge.
+    id: "hardkernel-odroid-m1s",
+    name: "Hardkernel ODROID-M1S",
+    manufacturerId: "hardkernel",
+    widthMm: 90,
+    depthMm: 65,
+    weightKg: 0.052,
+    wattage: 3.7,
+    sourceUrl: "https://hardkernel.com/blog-2/odroid-m1s",
+    boardLayoutId: "odroid-m1s",
+    cableSide: "right",
+    partsAboveMm: 9.36,
+    partsBelowMm: 5.52,
+    ports: [-44.07, 44.85, -1.68, 9.86],
+  },
   {
     // Hardkernel: 85 x 56mm board, CPU stress ≃ 3.64W, 59g including heatsink.
     // Heights from a community model (none from Hardkernel): USB 3 stacks

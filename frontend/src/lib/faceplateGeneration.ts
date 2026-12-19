@@ -2,7 +2,8 @@ import { primitives, booleans, hulls } from "@jscad/modeling";
 import { serialize } from "@jscad/stl-serializer";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
-import { BOARD_UNDERSIDE_ON_FACEPLATE, boardOffsetInFootprint } from "./boardFootprint";
+import { boardOffsetInFootprint, boardUndersideOnFaceplate } from "./boardFootprint";
+import { boardLayoutById } from "./boardLayouts";
 import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_THICKNESS, FIT_CLEARANCE, TAB_REACH, TAB_THICKNESS } from "./trayFit";
 
 // The faceplate: a 5mm plate that drops into the slots at the front of the
@@ -232,21 +233,23 @@ export const BOARD_OPENING_TOP_CLEARANCE = 2;
 // BOARD_OPENING_TOP_CLEARANCE above it. Across the face it sits where
 // the board does inside its footprint (after the cable room, when the
 // cables go left); up the plate it starts from the board's underside,
-// which stands on the plate and standoffs above the grid bosses. Null
-// for a board whose ports aren't measured.
+// which stands on the plate and its layout's standoffs above the grid
+// bosses. Null for a board whose ports aren't measured.
 export function boardOpening(
   device: Device,
   xPositionMm: number,
   plateHeight: number
 ): { x0: number; x1: number; bottom: number; top: number } | null {
   const ports = device.board?.ports;
-  if (!ports || device.widthMm === null) return null;
+  const layout = device.board ? boardLayoutById(device.board.layoutId) : undefined;
+  if (!ports || !layout || device.widthMm === null) return null;
+  const underside = boardUndersideOnFaceplate(layout);
   const centre = xPositionMm + boardOffsetInFootprint(device) + device.widthMm / 2;
   return {
     x0: centre + ports.fromMm - DEVICE_CUTOUT_CLEARANCE,
     x1: centre + ports.toMm + DEVICE_CUTOUT_CLEARANCE,
-    bottom: BOARD_UNDERSIDE_ON_FACEPLATE + ports.bottomMm - DEVICE_CUTOUT_CLEARANCE,
-    top: Math.min(BOARD_UNDERSIDE_ON_FACEPLATE + ports.topMm + BOARD_OPENING_TOP_CLEARANCE, plateHeight - DEVICE_CUTOUT_TOP_STRIP),
+    bottom: underside + ports.bottomMm - DEVICE_CUTOUT_CLEARANCE,
+    top: Math.min(underside + ports.topMm + BOARD_OPENING_TOP_CLEARANCE, plateHeight - DEVICE_CUTOUT_TOP_STRIP),
   };
 }
 

@@ -14,7 +14,8 @@ import { previewDrop } from "./dropPreview";
 import { validateLayoutClient } from "./validate";
 import { boardOpening, generateFaceplateGeometry } from "./faceplateGeneration";
 import { printListFor, PLATE_SCREWS } from "./printList";
-import { BOARD_UNDERSIDE_ON_FACEPLATE, PLATE_THICKNESS, STANDOFF_HEIGHT } from "./boardFootprint";
+import { PLATE_THICKNESS, boardUndersideOnFaceplate } from "./boardFootprint";
+import { ODROID_M1S, RASPBERRY_PI_B, STANDOFF_HEIGHTS } from "./boardLayouts";
 import { FACEPLATE_HEIGHT, GRID_TOP_Z, FLOOR_THICKNESS } from "./trayFit";
 import { measurements } from "@jscad/modeling";
 import type { Device, RackProfile, Shelf } from "./api";
@@ -168,10 +169,25 @@ describe("boards in the planner's checks (the same as the server's)", () => {
 });
 
 describe("a board's faceplate opening", () => {
-  it("starts 11mm up the plate: the bosses' 3mm lift, the 3mm plate and the 5mm standoffs", () => {
-    expect(BOARD_UNDERSIDE_ON_FACEPLATE).toBe(11);
+  it("starts 11mm up the plate on 5mm standoffs, 16mm on 10mm: the bosses' 3mm lift, the 3mm plate and the standoffs", () => {
+    expect([...STANDOFF_HEIGHTS]).toEqual([5, 10]);
+    expect(boardUndersideOnFaceplate(RASPBERRY_PI_B)).toBe(11);
+    expect(boardUndersideOnFaceplate(ODROID_M1S)).toBe(16);
     // The same height measured from the tray's underside: boss tops 5.5, plate, standoffs = 13.5.
-    expect(GRID_TOP_Z + PLATE_THICKNESS + STANDOFF_HEIGHT - FLOOR_THICKNESS).toBe(BOARD_UNDERSIDE_ON_FACEPLATE);
+    expect(GRID_TOP_Z + PLATE_THICKNESS + RASPBERRY_PI_B.standoffHeightMm - FLOOR_THICKNESS).toBe(boardUndersideOnFaceplate(RASPBERRY_PI_B));
+  });
+
+  it("follows the layout's standoffs: an ODROID-M1S's opening starts 16mm up, its Ethernet jack 1.7mm below the board", () => {
+    const m1s: Device = {
+      ...PI5,
+      widthMm: 90,
+      depthMm: 65,
+      board: { layoutId: "odroid-m1s", cableSide: "right", partsAboveMm: 9.36, partsBelowMm: 5.52, ports: { fromMm: -44.07, toMm: 44.85, bottomMm: -1.68, topMm: 9.86 } },
+    };
+    const o = boardOpening(m1s, 0, FACEPLATE_HEIGHT)!;
+    expect(o.bottom).toBeCloseTo(16 - 1.68 - 0.5, 9);
+    expect(o.top).toBeCloseTo(16 + 9.86 + 2, 9);
+    expect(o.x0).toBeCloseTo(45 - 44.07 - 0.5, 9); // cables right: the board starts at the footprint's left
   });
 
   it("is the Pi 5's ports plus 0.5mm at the sides and bottom and 2mm above, past its cable room: 36.75–89.95 across, 12.1–31.74 up", () => {
@@ -235,10 +251,24 @@ describe("the print list", () => {
     ]);
     expect(list.hardware.map((l) => [l.label, l.count])).toEqual([
       ["M3 heat-set inserts (M3 × 5 × 4mm)", 2 * PLATE_SCREWS],
-      ["M3 × 6mm screws", 2 * PLATE_SCREWS],
+      ["M3 × 6mm button-head screws", 2 * PLATE_SCREWS],
       ["M2.5 heat-set inserts", 8],
       ["M2.5 × 6mm screws", 8],
     ]);
+  });
+
+  it("lists a plate per layout, and counts each layout's own holes: an ODROID-M1S beside a Pi", () => {
+    const m1s: Device = { ...PI5, id: "m1s", name: "Hardkernel ODROID-M1S", widthMm: 90, depthMm: 65, board: { ...PI5.board!, layoutId: "odroid-m1s", cableSide: "right" } };
+    const list = printListFor(
+      { shelfId: TRAY_125.id, startU: 1, placedDevices: [{ deviceId: PI5.id, xPositionMm: 2.5 }, { deviceId: m1s.id, xPositionMm: 90 }] },
+      new Map([...devices, [m1s.id, m1s]]),
+      125
+    );
+    expect(list.print.slice(1).map((l) => [l.label, l.count, l.href])).toEqual([
+      ["Carrier plate, Raspberry Pi Model B layout", 1, "/downloads/leftfootlabs-carrier-plate-raspberry-pi-model-b.stl"],
+      ["Carrier plate, ODROID-M1S layout", 1, "/downloads/leftfootlabs-carrier-plate-odroid-m1s.stl"],
+    ]);
+    expect(list.hardware.map((l) => l.count)).toEqual([4, 4, 8, 8]);
   });
 
   it("has no plates or hardware for a shelf without boards", () => {

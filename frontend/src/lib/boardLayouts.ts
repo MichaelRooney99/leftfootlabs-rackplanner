@@ -14,6 +14,9 @@
 // BOARD_LAYOUT_IDS in backend/src/db/seed.ts, and the tests on both sides
 // check the list. Keep the two in step.
 
+export const STANDOFF_HEIGHTS = [5, 10] as const;
+export type StandoffHeight = (typeof STANDOFF_HEIGHTS)[number];
+
 export interface BoardLayout {
   id: string;
   name: string;
@@ -23,6 +26,19 @@ export interface BoardLayout {
   holeDiameterMm: number;
   pcbThicknessMm: number;
   cornerRadiusMm: number;
+  // Cut out of the board's outline at its edges, as rectangles from the
+  // same corner: [across from, back from, across to, back to]. The
+  // printed stand-in follows them; the plate doesn't need to, a
+  // standoff's height below the board.
+  notches: [number, number, number, number][];
+  // How high the plate's standoffs hold the board above it: 5mm, or 10mm
+  // when a board's underside needs more (STANDOFF_HEIGHTS). Only two
+  // heights, so a stack is one of two sizes whatever the board.
+  standoffHeightMm: StandoffHeight;
+  // Across, at the top: wide enough for a wall round an M2.5 insert,
+  // small enough to stay clear of the board's edge and the parts under
+  // it near each hole.
+  standoffDiameterMm: number;
   sources: string[];
   // The port cluster the printed stand-in carries, copied from one real
   // board on this layout, so a stand-in on its plate can be test-fitted
@@ -57,13 +73,54 @@ export const RASPBERRY_PI_B: BoardLayout = {
   holeDiameterMm: 2.7,
   pcbThicknessMm: 1.6,
   cornerRadiusMm: 3,
+  notches: [],
+  standoffHeightMm: 5,
+  // 6.4mm: a 7mm standoff would run exactly to the board's edge (holes
+  // 3.5mm in); 6.4 stays 0.3mm inside it.
+  standoffDiameterMm: 6.4,
   sources: ["https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf"],
   // From Raspberry Pi's own Pi 5 model, the same numbers the catalog's
   // Raspberry Pi 5 carries.
   standInPorts: { boardName: "Raspberry Pi 5", fromMm: -25.75, toMm: 26.45, topMm: 18.74, overhangMm: 3.89 },
 };
 
-export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B];
+// Hardkernel ODROID-M1S. From Hardkernel's mechanical drawing and 3D model
+// (M1S_MAIN_REV1.0_20230906): a 90 × 65mm board, 1.22mm thick, with Ø3.3
+// holes that don't make a rectangle, and a notch in the port edge under
+// the Ethernet jack, which drops 1.7mm below the board through it (well
+// clear of the plate). Its ports face out of the long edge with the
+// notch; seen from the front, the microSD and USB OTG are on the
+// right-hand side.
+//
+// 10mm standoffs: the M.2 socket hangs 5.5mm under the board, past 5mm
+// ones. An NVMe drive sits in it about 3.8–4.6mm below the board (between
+// the socket's contact rows), its chips to about 6mm, right over the
+// plate's second row of slots: about 4mm above the plate, 2.3mm over a
+// button head. 6.0mm across: a part under the
+// board sits 3.19mm from the centre of the hole at (22.8, 9.9).
+export const ODROID_M1S: BoardLayout = {
+  id: "odroid-m1s",
+  name: "ODROID-M1S layout",
+  widthMm: 90,
+  depthMm: 65,
+  holes: [
+    [22.8, 9.9],
+    [73.4, 13],
+    [3.5, 61.5],
+    [86.5, 61.5],
+  ],
+  holeDiameterMm: 3.3,
+  pcbThicknessMm: 1.22,
+  cornerRadiusMm: 2,
+  notches: [[3.2, 0, 16.8, 7.9]],
+  standoffHeightMm: 10,
+  standoffDiameterMm: 6,
+  sources: ["https://wiki.odroid.com/odroid-m1s/hardware/start"],
+  // The whole port edge, Ethernet to USB 3.0, from Hardkernel's model.
+  standInPorts: { boardName: "Hardkernel ODROID-M1S", fromMm: -44.07, toMm: 44.85, topMm: 9.86, overhangMm: 3.92 },
+};
+
+export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S];
 
 // Where each layout's printed parts are served from (public/downloads →
 // site root); scripts/generate-carrier-plates.ts writes them there.

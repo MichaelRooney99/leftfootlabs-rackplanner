@@ -11,19 +11,18 @@ import {
   PLATE_SLOT_WIDTH,
   PLATE_THICKNESS,
   RASPBERRY_PI_B,
-  STANDOFF_DIAMETER,
-  STANDOFF_HEIGHT,
+  ODROID_M1S,
   PLATE_FRAME,
   WINDOW_MARGIN,
   boardBottomZ,
-  fitFootprint,
   footholdUnder,
   keepOuts,
-  plateFootprint,
   plateHoneycomb,
   generateCarrierPlate,
   generateStandInBoard,
   plateScrewRows,
+  plateSlotHalfTravel,
+  plateSlots,
   plateSlotRows,
 } from "./carrierPlate";
 import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID_TOP_Z, TRAY_DEPTHS } from "../src/lib/trayFit";
@@ -31,12 +30,16 @@ import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID
 const pi = RASPBERRY_PI_B;
 let plate: ManifoldT;
 let board: ManifoldT;
+let m1sPlate: ManifoldT;
+let m1sBoard: ManifoldT;
 let solidAt: (part: ManifoldT, x: number, y: number, z: number) => boolean;
 
 beforeAll(async () => {
   const { Manifold } = await loadManifold();
   plate = await generateCarrierPlate(pi);
   board = await generateStandInBoard(pi);
+  m1sPlate = await generateCarrierPlate(ODROID_M1S);
+  m1sBoard = await generateStandInBoard(ODROID_M1S);
   solidAt = (part, x, y, z) => part.intersect(Manifold.cube([0.1, 0.1, 0.1], true).translate([x, y, z])).volume() > 0;
 });
 
@@ -67,20 +70,20 @@ describe("Raspberry Pi Model B layout", () => {
 });
 
 describe("carrier plate", () => {
-  it("is one closed solid with the board's outline: through it, two slots, the footprint's sole and toes, and the honeycomb", async () => {
+  it("is one closed solid with the board's outline: through it, three slots and the honeycomb", async () => {
     const cells = (await plateHoneycomb(pi)).decompose().length;
     expect(cells).toBeGreaterThan(40);
-    expect(plate.genus()).toBe(2 + 5 + cells);
+    expect(plate.genus()).toBe(3 + cells);
     const box = plate.boundingBox();
     expect(box.min[0]).toBeCloseTo(-28, 6);
     expect(box.max[0]).toBeCloseTo(28, 6);
     expect(box.max[1]).toBeCloseTo(85, 6);
-    expect(box.max[2]).toBeCloseTo(PLATE_THICKNESS + STANDOFF_HEIGHT, 6);
+    expect(box.max[2]).toBeCloseTo(PLATE_THICKNESS + pi.standoffHeightMm, 6);
   });
 
   it("puts a standoff under every board hole, each with a blind pilot for an M2.5 insert", () => {
-    const top = PLATE_THICKNESS + STANDOFF_HEIGHT;
-    const wall = (BOARD_PILOT_DIAMETER / 2 + STANDOFF_DIAMETER / 2) / 2;
+    const top = PLATE_THICKNESS + pi.standoffHeightMm;
+    const wall = (BOARD_PILOT_DIAMETER / 2 + pi.standoffDiameterMm / 2) / 2;
     for (const [hx, hy] of pi.holes) {
       const x = hx - pi.widthMm / 2;
       expect(solidAt(plate, x + wall, hy, top - 0.2)).toBe(true);
@@ -102,41 +105,25 @@ describe("carrier plate", () => {
     expect(back - front).toBeCloseTo(2 * GRID_PITCH_Y, 9); // and the third, 59.3mm on
   });
 
-  it("cuts each slot clean through, from one foothold's outer edge to the next one's (34.7mm), and nowhere else", () => {
-    expect(PLATE_SLOT_LENGTH).toBeCloseTo(GRID_PITCH_X + 9, 9);
-    const end = PLATE_SLOT_LENGTH / 2;
-    for (const y of plateScrewRows(pi)) {
-      for (const x of [-end + 0.3, -GRID_PITCH_X / 2 - 4.5 + 0.3, -6, 0, 6, end - 0.3]) expect(solidAt(plate, x, y, 1.5)).toBe(false);
+  it("cuts a slot clean through at every grid row it covers, to 3mm from the plate's sides, and nowhere else", () => {
+    expect(PLATE_SLOT_LENGTH).toBeCloseTo(GRID_PITCH_X + 9, 9); // the shortest a slot may be
+    const end = pi.widthMm / 2 - PLATE_FRAME; // 25: 50mm long on a Pi
+    expect(2 * plateSlotHalfTravel(pi) + PLATE_SLOT_WIDTH).toBeCloseTo(2 * end, 9);
+    expect(2 * end).toBeGreaterThan(PLATE_SLOT_LENGTH);
+    for (const y of plateSlotRows(pi)) {
+      for (const x of [-end + 0.3, -20, -6, 0, 6, 20, end - 0.3]) expect(solidAt(plate, x, y, 1.5)).toBe(false);
       expect(solidAt(plate, end + 0.3, y, 1.5)).toBe(true);
       expect(solidAt(plate, -end - 0.3, y, 1.5)).toBe(true);
       expect(solidAt(plate, 0, y + PLATE_SLOT_WIDTH / 2 + 0.3, 1.5)).toBe(true);
     }
   });
 
-  it("cuts the largest footprint that fits, toes toward the ports, reading as a left foot from above", async () => {
-    const { length, centerY } = await fitFootprint(pi);
-    expect(length).toBe(50.5);
-    const polys = plateFootprint(length, centerY);
-    const centroid = (poly: [number, number][]) => [poly.reduce((a, p) => a + p[0], 0) / poly.length, poly.reduce((a, p) => a + p[1], 0) / poly.length];
-    const [sole, ...toes] = polys;
-    const area = (poly: [number, number][]) => Math.abs(poly.reduce((a, p, i) => a + p[0] * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * p[1], 0) / 2);
-    for (const toe of toes) expect(centroid(toe)[1]).toBeLessThan(centroid(sole)[1]); // toes forward
-    const bigToe = toes.reduce((a, b) => (area(a) > area(b) ? a : b));
-    expect(centroid(bigToe)[0]).toBeLessThan(0); // toes forward, seen from above: a left foot's big toe is on the left
-    expect(solidAt(plate, ...(centroid(sole) as [number, number]), 1.5)).toBe(false);
-  });
-
-  it("keeps 2.5mm of plate round every standoff, slot and the footprint, and a 3mm frame, clear of every window", async () => {
+  it("keeps 2.5mm of plate round every standoff and slot, and a 3mm frame, clear of every window", async () => {
     const { CrossSection } = await loadManifold();
-    const { length, centerY } = await fitFootprint(pi);
-    const foot = new CrossSection(plateFootprint(length, centerY));
     const honeycomb = await plateHoneycomb(pi);
-    const windows = CrossSection.union([foot, honeycomb]);
-    expect(windows.intersect(await keepOuts(pi)).area()).toBeLessThan(1e-6);
-    // ...and a 2.5mm rib between the footprint and the honeycomb round it.
-    expect(honeycomb.intersect(foot.offset(WINDOW_MARGIN - 0.01, "Round", 2, 48)).area()).toBeLessThan(1e-6);
+    expect(honeycomb.intersect(await keepOuts(pi)).area()).toBeLessThan(1e-6);
     const inner = CrossSection.square([pi.widthMm - 2 * PLATE_FRAME, pi.depthMm - 2 * PLATE_FRAME]).translate([-pi.widthMm / 2 + PLATE_FRAME, PLATE_FRAME]);
-    expect(windows.subtract(inner).area()).toBeLessThan(1e-6);
+    expect(honeycomb.subtract(inner).area()).toBeLessThan(1e-6);
     expect(WINDOW_MARGIN).toBe(2.5);
   });
 
@@ -154,7 +141,8 @@ describe("carrier plate", () => {
 
   it("puts the board's underside 13.5mm up: boss tops, plate, standoffs", () => {
     expect(GRID_TOP_Z).toBe(5.5);
-    expect(boardBottomZ()).toBeCloseTo(13.5, 9);
+    expect(boardBottomZ(pi)).toBeCloseTo(13.5, 9);
+    expect(boardBottomZ(ODROID_M1S)).toBeCloseTo(18.5, 9);
   });
 });
 
@@ -162,8 +150,8 @@ describe("carrier plate's insert channels", () => {
   it("clears a proud M3 insert under each slot with a 45° roof, and rests on the boss's ring round it", () => {
     expect(INSERT_CHANNEL_WIDTH).toBe(6);
     expect(INSERT_CHANNEL_ROOF).toBeCloseTo(1.3, 9);
-    const travel = (PLATE_SLOT_LENGTH - PLATE_SLOT_WIDTH) / 2;
-    for (const y of plateScrewRows(pi)) {
+    const travel = plateSlotHalfTravel(pi);
+    for (const y of plateSlotRows(pi)) {
       for (const x of [-travel, 0, travel]) {
         // the roof at the insert's outer edge (2.5mm out): open below 0.5mm, plate above
         expect(solidAt(plate, x, y + 2.5, 0.3)).toBe(false);
@@ -177,19 +165,17 @@ describe("carrier plate's insert channels", () => {
     }
   });
 
-  it("runs under every grid row the plate covers, out through both sides", () => {
+  it("runs under every grid row the plate covers, closing round the slot's ends inside the frame", () => {
     const rows = plateSlotRows(pi);
-    expect(rows.length).toBe(3); // screwed at the first and last, a loose row of bosses between
-    const edge = pi.widthMm / 2;
+    expect(rows.length).toBe(3); // screwed at the first and last, a slot between too
+    const end = pi.widthMm / 2 - PLATE_FRAME; // the slot's ends
     for (const y of rows) {
-      for (const x of [-edge + 0.5, -edge + 4, 0, edge - 4, edge - 0.5]) {
-        expect(solidAt(plate, x, y + 2.5, 0.3)).toBe(false);
-        expect(solidAt(plate, x, y - 2.5, 0.3)).toBe(false);
-      }
-      // and the plate's frame comes down beside it, onto the boss's ring
-      for (const x of [-edge + 0.5, edge - 0.5]) {
+      // past the slot's end the channel still clears an insert's edge...
+      for (const x of [-end - 0.5, end + 0.5]) expect(solidAt(plate, x, y, 0.3)).toBe(false);
+      // ...then closes before the plate's side, which comes down solid
+      for (const x of [-pi.widthMm / 2 + 0.5, pi.widthMm / 2 - 0.5]) {
+        expect(solidAt(plate, x, y, 0.1)).toBe(true);
         expect(solidAt(plate, x, y + 3.3, 0.1)).toBe(true);
-        expect(solidAt(plate, x, y - 3.3, 0.1)).toBe(true);
       }
     }
   });
@@ -204,6 +190,71 @@ describe("carrier plate's insert channels", () => {
       expect(open).toBeCloseTo(3 - z, 0); // 45°: the opening shrinks as fast as it rises
       lastOpen = open;
     }
+  });
+});
+
+describe("ODROID-M1S plate", () => {
+  const m1s = ODROID_M1S;
+  const centred = ([x, y]: [number, number]): [number, number] => [x - m1s.widthMm / 2, y];
+
+  it("matches Hardkernel's drawing: 90 × 65mm, Ø3.3 holes in no rectangle, the Ethernet notch at the front left", () => {
+    expect([m1s.widthMm, m1s.depthMm, m1s.holeDiameterMm, m1s.pcbThicknessMm]).toEqual([90, 65, 3.3, 1.22]);
+    expect(m1s.holes).toEqual([
+      [22.8, 9.9],
+      [73.4, 13],
+      [3.5, 61.5],
+      [86.5, 61.5],
+    ]);
+    expect(m1s.notches).toEqual([[3.2, 0, 16.8, 7.9]]);
+    // the stand-in has the notch, like the board; the plate, 10mm below, doesn't need it
+    expect(solidAt(m1sBoard, -35, 4, 0.5)).toBe(false);
+    expect(solidAt(m1sBoard, -35, 9, 0.5)).toBe(true);
+    expect(solidAt(m1sBoard, -43.5, 4, 0.5)).toBe(true);
+    expect(solidAt(m1sPlate, -35, 1.5, 0.5)).toBe(true);
+  });
+
+  it("stands the board on 10mm standoffs, 6mm across, each with a pilot for an M2.5 insert", () => {
+    expect([m1s.standoffHeightMm, m1s.standoffDiameterMm]).toEqual([10, 6]);
+    const top = PLATE_THICKNESS + 10;
+    expect(m1sPlate.boundingBox().max[2]).toBeCloseTo(top, 6);
+    for (const hole of m1s.holes) {
+      const [x, y] = centred(hole);
+      expect(solidAt(m1sPlate, x + 2.3, y, top - 0.2)).toBe(true);
+      expect(solidAt(m1sPlate, x + 3.1, y, top - 0.2)).toBe(false); // 6mm, not 6.4
+      expect(solidAt(m1sPlate, x, y, top - 0.5)).toBe(false);
+    }
+  });
+
+  it("shortens the front slot to the stretch between the two standoffs beside it, still long enough to reach a foothold", () => {
+    const [front, back] = plateSlots(m1s);
+    expect(plateSlots(m1s)).toHaveLength(2);
+    expect(front.y).toBeCloseTo(13.95, 2);
+    // 2.5mm of plate kept round each standoff: centres 7.2mm off the slot's end circles
+    const keepOff = 3 + 2.5 + PLATE_SLOT_WIDTH / 2;
+    expect(front.from).toBeCloseTo(-22.2 + Math.sqrt(keepOff ** 2 - 4.05 ** 2), 6);
+    expect(front.to).toBeCloseTo(28.4 - Math.sqrt(keepOff ** 2 - 0.95 ** 2), 6);
+    expect(front.to - front.from + PLATE_SLOT_WIDTH).toBeGreaterThanOrEqual(PLATE_SLOT_LENGTH); // 40.9mm
+    // the back row clears every standoff: nearly the plate's width
+    expect([back.from, back.to]).toEqual([-plateSlotHalfTravel(m1s), plateSlotHalfTravel(m1s)]);
+    expect(plateScrewRows(m1s)).toEqual([front.y, back.y]);
+    // cut where it says, and not past
+    expect(solidAt(m1sPlate, front.from + 0.5, front.y, 1.5)).toBe(false);
+    expect(solidAt(m1sPlate, front.from - PLATE_SLOT_WIDTH / 2 - 0.3, front.y, 1.5)).toBe(true);
+    expect(solidAt(m1sPlate, front.to - 0.5, front.y, 1.5)).toBe(false);
+    expect(solidAt(m1sPlate, front.to + PLATE_SLOT_WIDTH / 2 + 0.3, front.y, 1.5)).toBe(true);
+  });
+
+  it("keeps its honeycomb clear of standoffs and slots, inside the frame", async () => {
+    const honeycomb = await plateHoneycomb(m1s);
+    expect(honeycomb.decompose().length).toBeGreaterThan(30);
+    expect(honeycomb.intersect(await keepOuts(m1s)).area()).toBeLessThan(1e-6);
+  });
+
+  it("carries the whole port edge on its stand-in, Ethernet to USB 3.0, 9.86mm above the board's underside", () => {
+    const p = m1s.standInPorts;
+    expect([p.fromMm, p.toMm, p.topMm]).toEqual([-44.07, 44.85, 9.86]);
+    expect(m1sBoard.boundingBox().max[2]).toBeCloseTo(9.86, 6);
+    expect(solidAt(m1sBoard, 0, -p.overhangMm + 0.5, 9.5)).toBe(true);
   });
 });
 

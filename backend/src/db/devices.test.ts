@@ -18,7 +18,7 @@ const { getAllApprovedDevices, getDevice } = await import("./devices.js");
 const { MAX_DEVICE_WIDTH_MM, MAX_DEVICE_DEPTH_MM, MAX_DEVICE_HEIGHT_MM, assertFitsTheFace, assertFitsATray } = await import(
   "./seed.js"
 );
-const { BOARD_LAYOUT_IDS, assertBoardFits, roomAboveBoardMm } = await import("./seed.js");
+const { BOARD_LAYOUT_IDS, BOARD_LAYOUT_STANDOFF_MM, assertBoardFits, roomAboveBoardMm } = await import("./seed.js");
 
 const byIdNow = (id: string) => getAllApprovedDevices().find((d) => d.id === id)!;
 
@@ -239,11 +239,12 @@ describe("device row -> Device shape", () => {
 
     it("names the same layouts the plate generator has (frontend/src/lib/boardLayouts.ts)", () => {
       // The same list as the frontend's own test. Change both together.
-      expect([...BOARD_LAYOUT_IDS]).toEqual(["raspberry-pi-model-b"]);
+      expect([...BOARD_LAYOUT_IDS]).toEqual(["raspberry-pi-model-b", "odroid-m1s"]);
     });
 
     it("seeds the boards that share the Raspberry Pi plate, all from the makers' own models and pages", () => {
-      expect(boardIds()).toEqual([
+      const piBoards = boardIds().filter((id) => getDevice(id)!.board!.layoutId === "raspberry-pi-model-b");
+      expect(piBoards).toEqual([
         "banana-pi-bpi-m5",
         "hardkernel-odroid-c4",
         "libre-computer-alta",
@@ -258,7 +259,7 @@ describe("device row -> Device shape", () => {
         "raspberry-pi-4-model-b",
         "raspberry-pi-5",
       ]);
-      for (const id of boardIds()) {
+      for (const id of piBoards) {
         const board = getDevice(id)!;
         expect(board.category).toBe("sbc");
         expect(board.board!.layoutId).toBe("raspberry-pi-model-b");
@@ -268,6 +269,24 @@ describe("device row -> Device shape", () => {
         expect(board.manufacturer).not.toBeNull();
         expect(board.wattage).toBeGreaterThan(0);
       }
+    });
+
+    it("seeds the ODROID-M1S on its own layout, from Hardkernel's model: ports along the whole long edge, cables right", () => {
+      expect(getDevice("hardkernel-odroid-m1s")).toMatchObject({
+        category: "sbc",
+        widthMm: 90,
+        depthMm: 65,
+        weightKg: 0.052,
+        wattage: 3.7,
+        board: {
+          layoutId: "odroid-m1s",
+          cableSide: "right",
+          partsAboveMm: 9.36,
+          partsBelowMm: 5.52,
+          // the Ethernet jack drops below the board, through its notch
+          ports: { fromMm: -44.07, toMm: 44.85, bottomMm: -1.68, topMm: 9.86 },
+        },
+      });
     });
 
     it("keeps boards out of the Catalog until the planner can place them (seeded as pending)", () => {
@@ -303,17 +322,19 @@ describe("device row -> Device shape", () => {
       const ports = board!.ports!;
       expect(ports.fromMm).toBeGreaterThan(-widthMm! / 2 - 1); // within the board, give or take a shell's lip
       expect(ports.toMm).toBeLessThan(widthMm! / 2 + 1);
-      expect(ports.toMm - ports.fromMm).toBeGreaterThan(50); // the Pi-layout clusters are all about 52mm
+      expect(ports.toMm - ports.fromMm).toBeGreaterThan(50); // the Pi-layout clusters are all about 52mm, the M1S's 89
       expect(ports.bottomMm).toBeLessThan(ports.topMm);
-      expect(ports.topMm).toBeLessThanOrEqual(1.6 + roomAboveBoardMm("raspberry-pi-model-b"));
+      expect(ports.topMm).toBeLessThanOrEqual(roomAboveBoardMm(board!.layoutId as "raspberry-pi-model-b") + 1.6);
     }
   });
 
-  it("leaves 29.1mm above a 1.6mm board: 38.7 above the bosses, less the plate, standoffs and board", () => {
+  it("leaves 29.1mm above a 1.6mm board on 5mm standoffs, 24.48 above the M1S's 1.22mm board on 10mm: 38.7 above the bosses, less the plate, standoffs and board", () => {
       expect(roomAboveBoardMm("raspberry-pi-model-b")).toBeCloseTo(29.1, 9);
+      expect(roomAboveBoardMm("odroid-m1s")).toBeCloseTo(24.48, 9);
       for (const id of boardIds()) {
-        const above = getDevice(id)!.board!.partsAboveMm;
-        if (above !== null) expect(above).toBeLessThanOrEqual(roomAboveBoardMm("raspberry-pi-model-b"));
+        const { partsAboveMm: above, partsBelowMm: below, layoutId } = getDevice(id)!.board!;
+        if (above !== null) expect(above).toBeLessThanOrEqual(roomAboveBoardMm(layoutId as "raspberry-pi-model-b"));
+        if (below !== null) expect(below).toBeLessThan(BOARD_LAYOUT_STANDOFF_MM[layoutId as "raspberry-pi-model-b"]);
       }
     });
 
@@ -338,6 +359,10 @@ describe("device row -> Device shape", () => {
       // The ODROID-H4's 35mm connectors: a 2U board.
       expect(() => assertBoardFits({ ...pi, partsAboveMm: 35 })).toThrow(/35mm above.*29.1mm/);
       expect(() => assertBoardFits({ ...pi, partsBelowMm: 5 })).toThrow(/5mm standoffs/);
+      // A layout on 10mm standoffs takes what 5mm can't, up to its own 10mm.
+      const m1s = { ...pi, widthMm: 90, depthMm: 65, boardLayoutId: "odroid-m1s" };
+      expect(() => assertBoardFits({ ...m1s, partsBelowMm: 5.52 })).not.toThrow();
+      expect(() => assertBoardFits({ ...m1s, partsBelowMm: 10 })).toThrow(/10mm standoffs/);
       expect(() => assertBoardFits({ ...pi, partsAboveMm: null, partsBelowMm: null })).not.toThrow();
     });
   });

@@ -1,5 +1,58 @@
 # Changelog
 
+## 2026-12-18 — The First Proprietary Layout: ODROID-M1S
+
+### Summary
+Phase 4 of doc 19 begins. The ODROID-M1S gets its own layout and carrier
+plate, built from Hardkernel's mechanical drawing and 3D model, and the
+plate generator learns what a board that isn't Pi-shaped needs: taller
+standoffs, a notched outline on its stand-in, and slots that make room
+for standoffs. Plate screws are now M3 button heads on every plate. Boards
+stay pending.
+
+### Added
+- **ODROID-M1S layout** (`odroid-m1s`): 90 × 65mm, 1.22mm board, Ø3.3
+  holes that don't form a rectangle, and a 13.6 × 7.9mm notch in the port
+  edge under the Ethernet jack. Its plate and stand-in are in
+  `public/downloads`.
+- **Hardkernel ODROID-M1S** in the catalog data (pending): ports along
+  the whole long edge (Ethernet, USB-C power, USB 2.0, HDMI, USB 3.0),
+  cables right; 3.7W, Hardkernel's highest published figure (boot peak);
+  52g with heatsink; heatsink 9.36mm above the board, M.2 socket 5.52mm
+  below.
+- **Per-layout standoffs:** 5mm or 10mm high (only those two, so every
+  stack is one of two sizes) and a diameter of their own. The faceplate
+  opening, the backend's height check and the plate all follow the
+  layout's height.
+- **Notches:** a layout can cut rectangles out of its board's outline,
+  and the stand-in follows them. The plate doesn't: what drops through
+  the M1S's notch (its Ethernet jack, 1.68mm) is nowhere near a plate
+  10mm below.
+
+### Changed
+- **Slots make room for standoffs.** In a row where a standoff is in the
+  way, the slot takes the longest clear stretch,
+  keeping 2.5mm of plate round each standoff. It has to stay at least
+  34.7mm long, to be sure of reaching a foothold; a row without such a
+  stretch gets no slot, and the plate screws down at the first and last
+  rows that have one. On the M1S the front slot is 40.9mm, between two
+  standoffs; on the Pi nothing changes (its plate is byte-identical).
+- **Plate screws are M3 × 6mm button heads**, on every plate, and the
+  print list says so. Their heads sit in the plate's slots under the
+  board: 1.65mm against a socket head's 3mm, which leaves the most room
+  under the M1S's NVMe drive.
+
+### Investigated
+- **Why the M1S needs 10mm standoffs.** Hardkernel's model puts the M.2
+  socket 5.52mm under the board, past the 5mm standoffs before any drive
+  is fitted. A drive sits in the socket between its contact rows, about
+  3.8–4.6mm below the board, its chips to about 6mm (no drive is in the
+  model), right over the second row of slots. On 10mm standoffs that's
+  about 4mm above the plate: 2.3mm over a button head.
+- **The M1S's standoff diameter.** A part under the board sits 3.19mm
+  from the centre of the hole at (22.8, 9.9); a 6.4mm standoff reaches
+  3.2mm. 6.0mm leaves a 1.4mm wall round the M2.5 insert's pilot.
+
 ## 2026-12-17 (late) — Board Openings and the Print List
 
 ### Summary
@@ -52,24 +105,27 @@ board opening has been test-printed.
   then nudged to line up with the plate's inserts, and with 0.5mm the
   block pressed on the top of the opening throughout: harmful to a real
   board's connectors. Sides and bottom stay at 0.5mm, as for devices.
-  The fit also showed the board sitting about 0.5–1mm higher against
-  the opening than modelled (more gap below than planned); the cause is
-  still to be measured (tray bosses and inserts, plate, stand-in,
-  faceplate).
+  That test also seemed to show the board sitting about 0.5mm high
+  against the opening; it was the faceplate in upside down. The right
+  way up, both the 0.5mm and 2mm faceplates fit with the play modelled.
 - **Carrier plates no longer rest on the M3 inserts.** Inserts pressed by
   hand stand slightly proud of their bosses, by differing amounts, and
   the plate sat on them: high and uneven. Every grid row the plate covers
-  (the two it's screwed at and the one between) now has a channel in the
-  plate's underside running its full width, out through both sides, since
-  a board can sit anywhere across the tray and any boss in those rows can
-  end up under the plate, even half under its edge. Each is 6mm wide at the
-  underside (wider than the 5mm insert, narrower than the 9mm boss), its
-  roof sloping at 45° up to the slot's edge 1.3mm above. Over an insert it
-  clears 0.5mm at the insert's outer edge and more towards the screw. The
-  plate rests on the ring of boss plastic round each insert, and the screw
-  clamps it onto that ring. A first version with a flat roof 0.8mm deep
-  frayed when printed: the plate prints channel-side down, and the ledges
-  either side of the slot were printed over air. The 45° roof has none. Devices sitting directly on the bosses are
+  now has a slot, the middle row included, and each slot runs to 3mm from
+  the plate's sides (50mm on a Pi), since a board can sit anywhere across
+  the tray and any boss in those rows can end up under the plate. Under
+  each slot is a channel in the plate's underside, 6mm wide (wider than
+  the 5mm insert, narrower than the 9mm boss), its roof sloping at 45° up
+  to the slot's edge 1.3mm above and closing round the slot's ends. Over
+  an insert it clears 0.5mm at the insert's outer edge and more towards
+  the screw. The plate rests on the ring of boss plastic round each
+  insert, and the screw clamps it onto that ring. Two versions failed in
+  print, both because the plate prints channel-side down: a flat roof
+  0.8mm deep frayed at the ledges either side of the slot, and a 45°
+  channel running past the slots' ends to the plate's sides went flat
+  where there was no slot, and printed as spaghetti. The plate's footprint
+  window is gone, to make room for the middle slot (the tray already
+  carries the footprint). Devices sitting directly on the bosses are
   unaffected (an M920q on uneven inserts only used part of its 0.5mm).
 
 ### Investigated

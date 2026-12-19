@@ -1,5 +1,45 @@
 # Changelog
 
+## 2026-12-19 (night) — LattePanda 3 Delta
+
+### Summary
+The LattePanda 3 Delta gets its layout, plate, stand-in and catalog entry
+(pending). Its M.2 sockets sit too close to the holes for inserts, so its
+standoffs take self-tapping M3 screws. It needs the 150mm tray or deeper.
+
+### Added
+- **Self-tapping standoffs.** A standoff layout can give its standoffs a
+  plain pilot the whole standoff deep, and name the screw that cuts its
+  own thread in it, where the parts under the board leave no room for an
+  insert's wall. The print list shows that screw instead of M2.5 inserts
+  and screws.
+- **LattePanda 3 Delta layout** (`lattepanda-3-delta`), from LattePanda's
+  own model: 125 × 78 × 1.2mm, Ø3.2 holes 118 × 71mm apart, 3.5mm in from
+  every edge, matching its Eagle library and a community case. 10mm
+  standoffs, 5mm across with Ø2.5 pilots: the M.2 sockets come within
+  2.85 and 3.3mm of the back holes' centres and a B-key card within 2.76.
+  M3 × 8mm button heads. Plate 22.3g; stand-in 17.8g, with the RJ45's
+  notch in its port edge.
+- **LattePanda 3 Delta** in the catalog data (pending), LattePanda as a
+  manufacturer: ports out of the RJ45/HDMI end (USB-C, audio, RJ45, HDMI),
+  USB-A out the back, no cable room at the sides. The cooler's posts
+  stand 11.65mm above the board and the M.2 screws 5.7mm below it; the
+  RJ45 sinks 1.69mm below the board. 18.2W: Tom's Hardware's stress-test
+  measurement, as LattePanda publishes none.
+
+### Changed
+- **Wattage convention:** where a maker publishes no figure, a published
+  full-load measurement now comes before the power supply's rating.
+
+### Investigated
+- LattePanda's model has no HDMI or USB-C shells, only their pads. Their
+  edges come from a community case's openings (Printables), which agree
+  with LattePanda's pads to within 0.7mm and its RJ45 and audio jack to
+  within 0.2mm.
+- M3 inserts: their Ø4.5 pilot needs a standoff about Ø7 across, which
+  would hit the M.2 sockets at three of the four holes. LattePanda's
+  community housing uses Ø6 standoffs with plain pilots too.
+
 ## 2026-12-19 (evening) — Hardware Under Each Plate
 
 ### Summary

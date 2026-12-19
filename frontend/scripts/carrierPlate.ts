@@ -2,6 +2,7 @@ import type { Manifold as ManifoldT } from "manifold-3d";
 import { GRID_BOSS_DIAMETER, loadManifold } from "./trayGeometry";
 import {
   BOARD_LAYOUTS,
+  LATTEPANDA_3_DELTA,
   LIBRE_LA_FRITE,
   ODROID_M1S,
   ODROID_N2_PLUS,
@@ -18,7 +19,8 @@ import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID
 // Carrier plates: how a bare board (a Raspberry Pi, a dev kit, a small
 // motherboard) mounts on a tray. The plate bolts to the tray's grid of
 // heat-set inserts (the footholds) with M3 screws, and the board screws
-// to standoffs on the plate with M2.5 screws into M2.5 inserts.
+// to standoffs on the plate with M2.5 screws into M2.5 inserts (or, where
+// there's no room for an insert, a screw that cuts its own thread).
 //
 // One plate per board layout, the same wherever the board sits — so,
 // like the trays, plates are generated once and served as files rather
@@ -38,7 +40,7 @@ import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID
 // (src/lib/boardLayouts.ts), so a plate and the board it's drawn for
 // never disagree.
 export const BOARDS = BOARD_LAYOUTS;
-export { LIBRE_LA_FRITE, ODROID_M1S, ODROID_N2_PLUS, RASPBERRY_PI_B };
+export { LATTEPANDA_3_DELTA, LIBRE_LA_FRITE, ODROID_M1S, ODROID_N2_PLUS, RASPBERRY_PI_B };
 // Download paths, the plate's thickness, each layout's standoffs and the
 // faceplate gap live with the planner (src/lib/boardLayouts.ts,
 // src/lib/boardFootprint.ts), which needs them too without this file's
@@ -271,13 +273,16 @@ export async function plateHoneycomb(board: BoardLayout) {
 export async function generateCarrierPlate(board: BoardLayout): Promise<ManifoldT> {
   const { Manifold } = await loadManifold();
   const mount = board.mount;
-  // Standoffs up to the board, each with an M2.5 insert's pilot; or posts
-  // up to a heatsink's base, each with a plain pilot an M3 screw cuts its
-  // own thread in, the whole post deep.
+  // Standoffs up to the board, each with an M2.5 insert's pilot, or with
+  // a plain pilot a screw cuts its own thread in, the whole standoff deep
+  // (selfTapping); or posts up to a heatsink's base, each with a plain
+  // pilot an M3 screw cuts its own thread in, the whole post deep.
   const [top, pilotDiameter, pilotDepth] =
-    mount.kind === "standoffs"
-      ? [PLATE_THICKNESS + mount.heightMm, BOARD_PILOT_DIAMETER, BOARD_PILOT_DEPTH]
-      : [PLATE_THICKNESS + mount.postHeightMm, mount.pilotDiameterMm, mount.postHeightMm];
+    mount.kind === "heatsink"
+      ? [PLATE_THICKNESS + mount.postHeightMm, mount.pilotDiameterMm, mount.postHeightMm]
+      : mount.selfTapping
+        ? [PLATE_THICKNESS + mount.heightMm, mount.selfTapping.pilotDiameterMm, mount.heightMm]
+        : [PLATE_THICKNESS + mount.heightMm, BOARD_PILOT_DIAMETER, BOARD_PILOT_DEPTH];
   const r = holeSupportRadiusMm(board);
   const supports = holeCentres(board).map(([x, y]) => Manifold.cylinder(top, r, r, SEGMENTS).translate([x, y, 0]));
   const strips = railStripRects(board).map(([x0, x1]) =>

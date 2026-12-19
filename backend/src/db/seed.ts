@@ -67,7 +67,7 @@ export function assertFitsATray(id: string, depthMm: number, heightMm: number | 
 // frontend/src/lib/boardLayouts.ts; the catalog only names a layout by
 // id. These are those ids. Keep the two lists in step (the tests on each
 // side check them).
-export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus"] as const;
+export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta"] as const;
 export type BoardLayoutId = (typeof BOARD_LAYOUT_IDS)[number];
 
 // Each layout's board thickness and how high the board's underside sits
@@ -80,12 +80,14 @@ const BOARD_LAYOUT_PCB_THICKNESS_MM: Record<BoardLayoutId, number> = {
   "odroid-m1s": 1.22,
   "libre-la-frite": 1.2,
   "odroid-n2-plus": 1.7,
+  "lattepanda-3-delta": 1.2,
 };
 export const BOARD_LAYOUT_STANDOFF_MM: Record<BoardLayoutId, number> = {
   "raspberry-pi-model-b": 5,
   "odroid-m1s": 10,
   "libre-la-frite": 5,
   "odroid-n2-plus": 13.5, // a 12mm heatsink on 1.5mm strips
+  "lattepanda-3-delta": 10,
 };
 const HEATSINK_LAYOUTS: BoardLayoutId[] = ["odroid-n2-plus"];
 
@@ -162,9 +164,10 @@ const BOARDS_STATUS = "pending";
 //   side-facing ports (power and HDMI). On every board here that's the
 //   left, as on a Raspberry Pi; checked in each maker's model or drawing.
 // - wattage: the maker's own full-load figure where it publishes one.
-//   Where it doesn't, the power supply it specifies, which overstates a
-//   board several times over: those are marked. Replace either with a
-//   UPS-measured number when one exists.
+//   Where it doesn't, a published full-load measurement if there is one
+//   (marked, with whose), else the power supply it specifies, which
+//   overstates a board several times over: those are marked too. Replace
+//   any of them with a UPS-measured number when one exists.
 // - weightKg: most makers don't publish one, so it's mostly null.
 const BOARDS: SeedBoard[] = [
   // ── Banana Pi ──
@@ -252,6 +255,33 @@ const BOARDS: SeedBoard[] = [
     partsAboveMm: 16.4,
     partsBelowMm: 4.1,
     ports: [-25.66, 26.12, 1.2, 17.59],
+  },
+  // ── LattePanda ──
+  {
+    // LattePanda 3 Delta: 125 x 78mm, no weight given. LattePanda gives no
+    // power figure (its 45W adapter would overstate it): 18.2W is Tom's
+    // Hardware's measurement under y-cruncher (15.2V at 1.2A; 1.5W idle).
+    // Heights from LattePanda's own model with its cooler on: the cooler's
+    // posts 11.65mm above the 1.2mm board, the M.2 sockets' screws 5.7mm
+    // below it, so it needs 10mm standoffs. Ports face out of the RJ45/HDMI
+    // end, left to right USB-C, audio, RJ45, HDMI (HDMI and USB-C edges from
+    // a community case, LattePanda's model has only their pads); the RJ45
+    // sinks 1.69mm below the board through a notch. The three USB-A ports
+    // come out the back, so no cable room at the sides; at 135.5mm on the
+    // tray with its gap and rear room it takes the 150mm tray or deeper.
+    id: "lattepanda-3-delta",
+    name: "LattePanda 3 Delta",
+    manufacturerId: "lattepanda",
+    widthMm: 78,
+    depthMm: 125,
+    weightKg: null,
+    wattage: 18.2,
+    sourceUrl: "https://docs.lattepanda.com/content/3rd_delta_edition/specification/",
+    boardLayoutId: "lattepanda-3-delta",
+    cableSide: "none",
+    partsAboveMm: 11.65,
+    partsBelowMm: 5.7,
+    ports: [-30.42, 29.42, -1.69, 9.69],
   },
   // ── Libre Computer ── (each page: 85 x 56mm, holes 58 x 49mm; full-load power)
   {
@@ -499,6 +529,7 @@ export function seed(): void {
     { id: "icewhale", name: "IceWhale (Zima)", website: "https://www.zimaspace.com" },
     { id: "banana-pi", name: "Banana Pi", website: "https://www.banana-pi.org" },
     { id: "hardkernel", name: "Hardkernel", website: "https://www.hardkernel.com" },
+    { id: "lattepanda", name: "LattePanda", website: "https://www.lattepanda.com" },
     { id: "libre-computer", name: "Libre Computer", website: "https://libre.computer" },
     { id: "orange-pi", name: "Orange Pi", website: "http://www.orangepi.org" },
     { id: "radxa", name: "Radxa", website: "https://radxa.com" },

@@ -239,7 +239,7 @@ describe("device row -> Device shape", () => {
 
     it("names the same layouts the plate generator has (frontend/src/lib/boardLayouts.ts)", () => {
       // The same list as the frontend's own test. Change both together.
-      expect([...BOARD_LAYOUT_IDS]).toEqual(["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus"]);
+      expect([...BOARD_LAYOUT_IDS]).toEqual(["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta"]);
     });
 
     it("seeds the boards that share the Raspberry Pi plate, all from the makers' own models and pages", () => {
@@ -322,6 +322,25 @@ describe("device row -> Device shape", () => {
       });
       // 38.7 above the bosses, less the plate, the strips and heatsink, and the board
       expect(roomAboveBoardMm("odroid-n2-plus")).toBeCloseTo(20.5, 9);
+    });
+
+    it("seeds the LattePanda 3 Delta on 10mm standoffs, its RJ45 sunk 1.69mm below the board", () => {
+      expect(getDevice("lattepanda-3-delta")).toMatchObject({
+        category: "sbc",
+        manufacturer: "LattePanda",
+        widthMm: 78,
+        depthMm: 125,
+        wattage: 18.2,
+        board: {
+          layoutId: "lattepanda-3-delta",
+          cableSide: "none",
+          partsAboveMm: 11.65,
+          partsBelowMm: 5.7,
+          ports: { fromMm: -30.42, toMm: 29.42, bottomMm: -1.69, topMm: 9.69 },
+        },
+      });
+      // 38.7 above the bosses, less the plate, 10mm standoffs and the 1.2mm board
+      expect(roomAboveBoardMm("lattepanda-3-delta")).toBeCloseTo(24.5, 9);
     });
 
     it("keeps boards out of the Catalog until the planner can place them (seeded as pending)", () => {

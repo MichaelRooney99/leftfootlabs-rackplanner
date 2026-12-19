@@ -13,7 +13,10 @@ import { trayDownloadPath, type TrayDepth } from "./trayFit";
 //   screwed down at the first and last grid rows it covers). Inserts are
 //   only needed where a plate bolts down.
 // - Each board screws to its plate with M2.5 screws into M2.5 heat-set
-//   inserts in the plate's standoffs, one per mounting hole.
+//   inserts in the plate's standoffs, one per mounting hole. Where the
+//   parts under a board leave no room for an insert (the LattePanda 3
+//   Delta), the standoffs have plain pilots and the layout names a screw
+//   that cuts its own thread.
 // - A board on its own heatsink (the ODROID-N2+) needs no inserts: longer
 //   M3 screws, in place of the board's own, go through the board and the
 //   heatsink's threaded holes and cut their own thread in the plate's
@@ -51,7 +54,10 @@ export function plateHardware(layoutId: string): PrintLine[] {
     { label: M3_INSERT, count: PLATE_SCREWS, note: "in the tray's footholds under this plate" },
     { label: M3_SCREW, count: PLATE_SCREWS, note: "plate to tray" },
   ];
-  if (layout.mount.kind === "standoffs") {
+  if (layout.mount.kind === "standoffs" && layout.mount.selfTapping) {
+    const { pilotDiameterMm, screw } = layout.mount.selfTapping;
+    hardware.push({ label: screw, count: holes, note: `board to plate, self-tapping into the standoffs' Ø${pilotDiameterMm} pilot holes, no inserts` });
+  } else if (layout.mount.kind === "standoffs") {
     hardware.push({ label: M25_INSERT, count: holes, note: "in the plate's standoffs" });
     hardware.push({ label: M25_SCREW, count: holes, note: "board to plate" });
   } else {

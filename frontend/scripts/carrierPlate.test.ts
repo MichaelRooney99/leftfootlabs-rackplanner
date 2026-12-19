@@ -13,6 +13,7 @@ import {
   RASPBERRY_PI_B,
   LIBRE_LA_FRITE,
   ODROID_N2_PLUS,
+  LATTEPANDA_3_DELTA,
   railStripRects,
   ODROID_M1S,
   PLATE_FRAME,
@@ -38,6 +39,8 @@ let m1sBoard: ManifoldT;
 let fritePlate: ManifoldT;
 let friteBoard: ManifoldT;
 let n2Plate: ManifoldT;
+let deltaPlate: ManifoldT;
+let deltaBoard: ManifoldT;
 let solidAt: (part: ManifoldT, x: number, y: number, z: number) => boolean;
 
 beforeAll(async () => {
@@ -49,6 +52,8 @@ beforeAll(async () => {
   fritePlate = await generateCarrierPlate(LIBRE_LA_FRITE);
   friteBoard = await generateStandInBoard(LIBRE_LA_FRITE);
   n2Plate = await generateCarrierPlate(ODROID_N2_PLUS);
+  deltaPlate = await generateCarrierPlate(LATTEPANDA_3_DELTA);
+  deltaBoard = await generateStandInBoard(LATTEPANDA_3_DELTA);
   solidAt = (part, x, y, z) => part.intersect(Manifold.cube([0.1, 0.1, 0.1], true).translate([x, y, z])).volume() > 0;
 });
 
@@ -360,6 +365,56 @@ describe("ODROID-N2+ plate (a board on its own heatsink)", () => {
 
   it("keeps its honeycomb off the strips, posts and slots", async () => {
     expect((await plateHoneycomb(n2)).intersect(await keepOuts(n2)).area()).toBeLessThan(1e-6);
+  });
+});
+
+describe("LattePanda 3 Delta plate (standoffs too close to the M.2 sockets for inserts)", () => {
+  const delta = LATTEPANDA_3_DELTA;
+  const mount = delta.mount as Extract<typeof delta.mount, { kind: "standoffs" }>;
+  const centred = ([x, y]: [number, number]): [number, number] => [x - delta.widthMm / 2, y];
+
+  it("matches LattePanda's model: 78 × 125mm, Ø3.2 holes 71 × 118mm apart, 3.5mm in from every edge", () => {
+    expect([delta.widthMm, delta.depthMm, delta.pcbThicknessMm]).toEqual([78, 125, 1.2]);
+    expect(delta.holeDiameterMm).toBe(3.2);
+    const xs = [...new Set(delta.holes.map(([x]) => x))];
+    const ys = [...new Set(delta.holes.map(([, y]) => y))];
+    expect(xs).toEqual([3.5, 74.5]);
+    expect(ys).toEqual([3.5, 121.5]);
+    const box = deltaPlate.boundingBox();
+    expect(box.max[0] - box.min[0]).toBeCloseTo(78, 6);
+    expect(box.max[1] - box.min[1]).toBeCloseTo(125, 6);
+  });
+
+  it("stands the board on 10mm standoffs, 5mm across, each with a plain Ø2.5 pilot the whole standoff deep, for M3 screws", () => {
+    expect(mount).toEqual({ kind: "standoffs", heightMm: 10, diameterMm: 5, selfTapping: { pilotDiameterMm: 2.5, screw: "M3 × 8mm button-head screws" } });
+    const top = PLATE_THICKNESS + mount.heightMm;
+    expect(deltaPlate.boundingBox().max[2]).toBeCloseTo(top, 6);
+    for (const hole of delta.holes) {
+      const [x, y] = centred(hole);
+      expect(solidAt(deltaPlate, x + 2.3, y, top - 0.2)).toBe(true); // the standoff's wall
+      expect(solidAt(deltaPlate, x + 2.7, y, top - 0.2)).toBe(false); // 5mm across
+      expect(solidAt(deltaPlate, x + 1.0, y, top - 0.2)).toBe(false); // the pilot
+      expect(solidAt(deltaPlate, x + 1.0, y, PLATE_THICKNESS + 0.5)).toBe(false); // all the way down the standoff
+      expect(solidAt(deltaPlate, x, y, PLATE_THICKNESS - 0.5)).toBe(true); // but not through the plate
+    }
+  });
+
+  it("gets a full-width slot in each of its four rows, screwed down at the first and last", () => {
+    const slots = plateSlots(delta);
+    expect(slots).toHaveLength(4);
+    for (const slot of slots) expect(slot.to - slot.from + PLATE_SLOT_WIDTH).toBeGreaterThan(PLATE_SLOT_LENGTH);
+    expect(plateScrewRows(delta)).toHaveLength(2);
+  });
+
+  it("keeps its honeycomb off the standoffs and slots", async () => {
+    expect((await plateHoneycomb(delta)).intersect(await keepOuts(delta)).area()).toBeLessThan(1e-6);
+  });
+
+  it("has a stand-in with the RJ45's notch and a port block 59.84mm across, 9.69mm up", () => {
+    expect(delta.standInPorts).toMatchObject({ fromMm: -30.42, toMm: 29.42, topMm: 9.69, overhangMm: 4.3 });
+    // the notch: no board behind the RJ45 between the front holes, 5mm back
+    expect(solidAt(deltaBoard, 40.5 - 39, 5, 0.6)).toBe(false);
+    expect(solidAt(deltaBoard, 20 - 39, 5, 0.6)).toBe(true);
   });
 });
 

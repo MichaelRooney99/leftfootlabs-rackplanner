@@ -22,7 +22,9 @@ export type StandoffHeight = (typeof STANDOFF_HEIGHTS)[number];
 //   high (only two heights, so a stack is one of two sizes whatever the
 //   board), with an M2.5 insert in each. The diameter is wide enough for a
 //   wall round the insert, small enough to clear the board's edge and the
-//   parts under it near each hole.
+//   parts under it near each hole. Where the parts are too close for an
+//   insert's wall, selfTapping gives the standoffs a plain pilot instead,
+//   the whole standoff deep, that the named screw cuts its own thread in.
 // - heatsink: the board comes on a heatsink that stands on the plate by
 //   itself (its rails), so the layout's outline is the heatsink's. The
 //   plate has posts under the board's holes; longer M3 screws go down
@@ -36,8 +38,12 @@ export interface RailStrips {
   widthMm: number;
   insetMm: number; // from the plate's side edge
 }
+export interface SelfTapping {
+  pilotDiameterMm: number;
+  screw: string;
+}
 export type PlateMount =
-  | { kind: "standoffs"; heightMm: StandoffHeight; diameterMm: number }
+  | { kind: "standoffs"; heightMm: StandoffHeight; diameterMm: number; selfTapping?: SelfTapping }
   | {
       kind: "heatsink";
       heightMm: number;
@@ -240,7 +246,51 @@ export const ODROID_N2_PLUS: BoardLayout = {
   standInPorts: null,
 };
 
-export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S, LIBRE_LA_FRITE, ODROID_N2_PLUS];
+// LattePanda 3 Delta, ports to the front at its RJ45/HDMI end. From
+// LattePanda's own 3D model (LattePanda_3_Delta_3D_Model_V1_1_202210): a
+// 125 × 78mm board, 1.2mm thick, corners 3mm round, Ø3.2 holes 3.5mm in
+// from every edge (118 × 71mm apart), the same as LattePanda's Eagle
+// library and a community case. The RJ45 sits down through a notch in the
+// port edge, 15mm across and 10.6mm deep.
+//
+// 10mm standoffs: the M.2 B-key and M-key sockets hang under the board,
+// with parts down to 5.7mm. Those sockets come within 2.85 and 3.3mm of
+// the two back holes' centres, and an M.2 card in the B-key slot within
+// 2.76mm, so there's no room for an insert's wall: the standoffs are 5mm
+// across (0.26mm clear of the card) with a plain Ø2.5 pilot, and M3 ×
+// 8mm button heads cut their own thread in them, through the 1.2mm board
+// and about 6.8mm into the standoff. The holes are sized for M3.
+//
+// The stand-in's ports, seen from the front, left to right: USB-C, the
+// audio jack (4.3mm past the port edge), RJ45, HDMI. The RJ45 and audio
+// jack are from LattePanda's model; its HDMI and USB-C shells aren't in
+// it (only their pads), so their edges come from the openings of a
+// community case (Printables), which agree with LattePanda's pads to
+// within 0.7mm. The RJ45 is the tallest, 9.69mm above the underside.
+export const LATTEPANDA_3_DELTA: BoardLayout = {
+  id: "lattepanda-3-delta",
+  name: "LattePanda 3 Delta layout",
+  widthMm: 78,
+  depthMm: 125,
+  holes: [
+    [3.5, 3.5],
+    [74.5, 3.5],
+    [3.5, 121.5],
+    [74.5, 121.5],
+  ],
+  holeDiameterMm: 3.2,
+  pcbThicknessMm: 1.2,
+  cornerRadiusMm: 3,
+  notches: [
+    [33.31, 0, 48.29, 2.79],
+    [33.99, 2.79, 47.6, 10.57],
+  ],
+  mount: { kind: "standoffs", heightMm: 10, diameterMm: 5, selfTapping: { pilotDiameterMm: 2.5, screw: "M3 × 8mm button-head screws" } },
+  sources: ["https://docs.lattepanda.com/content/3rd_delta_edition/specification/", "https://www.dfrobot.com/product-2594.html"],
+  standInPorts: { boardName: "LattePanda 3 Delta", fromMm: -30.42, toMm: 29.42, topMm: 9.69, overhangMm: 4.3 },
+};
+
+export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S, LIBRE_LA_FRITE, ODROID_N2_PLUS, LATTEPANDA_3_DELTA];
 
 // Where each layout's printed parts are served from (public/downloads →
 // site root); scripts/generate-carrier-plates.ts writes them there.

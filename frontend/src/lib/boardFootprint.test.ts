@@ -15,7 +15,7 @@ import { validateLayoutClient } from "./validate";
 import { boardOpening, generateFaceplateGeometry } from "./faceplateGeneration";
 import { plateHardware, printListFor, PLATE_SCREWS } from "./printList";
 import { PLATE_THICKNESS, boardUndersideOnFaceplate } from "./boardFootprint";
-import { ODROID_M1S, ODROID_N2_PLUS, RASPBERRY_PI_B, STANDOFF_HEIGHTS } from "./boardLayouts";
+import { LATTEPANDA_3_DELTA, ODROID_M1S, ODROID_N2_PLUS, RASPBERRY_PI_B, STANDOFF_HEIGHTS } from "./boardLayouts";
 import { FACEPLATE_HEIGHT, GRID_TOP_Z, FLOOR_THICKNESS } from "./trayFit";
 import { measurements } from "@jscad/modeling";
 import type { Device, RackProfile, Shelf } from "./api";
@@ -191,6 +191,23 @@ describe("a board's faceplate opening", () => {
     expect(o.x0).toBeCloseTo(50 - 42.65 - 0.5, 9);
   });
 
+  it("opens a LattePanda 3 Delta's faceplate from 13.81mm up (its RJ45 sinks 1.69mm below the board) to 27.69mm, and needs the 150mm tray", () => {
+    const delta: Device = {
+      ...PI5,
+      widthMm: 78,
+      depthMm: 125,
+      board: { layoutId: "lattepanda-3-delta", cableSide: "none", partsAboveMm: 11.65, partsBelowMm: 5.7, ports: { fromMm: -30.42, toMm: 29.42, bottomMm: -1.69, topMm: 9.69 } },
+    };
+    expect(boardUndersideOnFaceplate(LATTEPANDA_3_DELTA)).toBe(16);
+    const o = boardOpening(delta, 0, FACEPLATE_HEIGHT)!;
+    expect(o.bottom).toBeCloseTo(16 - 1.69 - 0.5, 9);
+    expect(o.top).toBeCloseTo(16 + 9.69 + 2, 9);
+    expect(o.x0).toBeCloseTo(39 - 30.42 - 0.5, 9);
+    expect(o.x1).toBeCloseTo(39 + 29.42 + 0.5, 9);
+    // 0.5 + 125 + 10mm: past the 125mm tray's 117, inside the 150mm tray's 142
+    expect(depthOnTrayOf(delta)).toBe(135.5);
+  });
+
   it("centres a board with no cable side in its footprint: La Frite's opening sits over its own ports", () => {
     const frite: Device = {
       ...PI5,
@@ -303,6 +320,15 @@ describe("the print list", () => {
     expect(list.print[1].hardware![2].note).toMatch(/self-tapping .*Ø2\.5 pilot holes, no inserts/);
     expect(list.print[2]).toMatchObject({ label: "Carrier plate, Raspberry Pi Model B layout", note: "Raspberry Pi 5" });
     expect(hardwareOf(list.print[2])).toEqual(standoffHardware(4));
+  });
+
+  it("lists M3 × 8mm screws and no board inserts for a LattePanda 3 Delta: its standoffs have plain pilots", () => {
+    expect(plateHardware("lattepanda-3-delta").map((l) => [l.label, l.count])).toEqual([
+      ["M3 heat-set inserts (M3 × 5 × 4mm)", PLATE_SCREWS],
+      ["M3 × 6mm button-head screws", PLATE_SCREWS],
+      ["M3 × 8mm button-head screws", 4],
+    ]);
+    expect(plateHardware("lattepanda-3-delta")[2].note).toMatch(/self-tapping into the standoffs' Ø2\.5 pilot holes, no inserts/);
   });
 
   it("counts each layout's own holes: an ODROID-M1S", () => {

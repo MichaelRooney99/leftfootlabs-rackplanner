@@ -15,10 +15,12 @@ import { BOARDS, carrierPlateDownloadPath, generateCarrierPlate, generateStandIn
 const here = dirname(fileURLToPath(import.meta.url));
 
 for (const board of BOARDS) {
-  for (const [part, path, title] of [
+  const parts: [Awaited<ReturnType<typeof generateCarrierPlate>>, string, string][] = [
     [await generateCarrierPlate(board), carrierPlateDownloadPath(board), `leftfootLabs carrier plate, ${board.name}`],
-    [await generateStandInBoard(board), standInDownloadPath(board), `leftfootLabs stand-in, ${board.name}`],
-  ] as const) {
+  ];
+  // No stand-in for a board on its own heatsink.
+  if (board.standInPorts) parts.push([await generateStandInBoard(board), standInDownloadPath(board), `leftfootLabs stand-in, ${board.name}`]);
+  for (const [part, path, title] of parts) {
     const out = resolve(here, `../public${path}`);
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, toBinarySTL(part, undefined, title.slice(0, 80)));

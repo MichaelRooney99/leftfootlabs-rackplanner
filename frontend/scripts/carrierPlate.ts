@@ -1,6 +1,17 @@
 import type { Manifold as ManifoldT } from "manifold-3d";
 import { GRID_BOSS_DIAMETER, loadManifold } from "./trayGeometry";
-import { BOARD_LAYOUTS, LIBRE_LA_FRITE, ODROID_M1S, RASPBERRY_PI_B, carrierPlateDownloadPath, standInDownloadPath, type BoardLayout } from "../src/lib/boardLayouts";
+import {
+  BOARD_LAYOUTS,
+  LIBRE_LA_FRITE,
+  ODROID_M1S,
+  ODROID_N2_PLUS,
+  RASPBERRY_PI_B,
+  boardAbovePlateMm,
+  carrierPlateDownloadPath,
+  holeSupportRadiusMm,
+  standInDownloadPath,
+  type BoardLayout,
+} from "../src/lib/boardLayouts";
 import { BOARD_FACEPLATE_GAP_MM, PLATE_THICKNESS } from "../src/lib/boardFootprint";
 import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID_TOP_Z } from "../src/lib/trayFit";
 
@@ -27,7 +38,7 @@ import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID
 // (src/lib/boardLayouts.ts), so a plate and the board it's drawn for
 // never disagree.
 export const BOARDS = BOARD_LAYOUTS;
-export { LIBRE_LA_FRITE, ODROID_M1S, RASPBERRY_PI_B };
+export { LIBRE_LA_FRITE, ODROID_M1S, ODROID_N2_PLUS, RASPBERRY_PI_B };
 // Download paths, the plate's thickness, each layout's standoffs and the
 // faceplate gap live with the planner (src/lib/boardLayouts.ts,
 // src/lib/boardFootprint.ts), which needs them too without this file's
@@ -114,6 +125,18 @@ export function plateSlotRows(board: BoardLayout): number[] {
 // round each standoff. That stretch still
 // has to be PLATE_SLOT_LENGTH long, to be sure of a foothold; a row with
 // no stretch that long gets no slot.
+// For a board on its own heatsink, the strips its rails stand on: [from,
+// to] across the plate from its centre, each running the plate's depth.
+export function railStripRects(board: BoardLayout): [number, number][] {
+  if (board.mount.kind !== "heatsink") return [];
+  const { widthMm, insetMm } = board.mount.railStrips;
+  const half = board.widthMm / 2;
+  return [
+    [-half + insetMm, -half + insetMm + widthMm],
+    [half - insetMm - widthMm, half - insetMm],
+  ];
+}
+
 export interface PlateSlot {
   y: number;
   from: number;
@@ -122,7 +145,7 @@ export interface PlateSlot {
 export function plateSlots(board: BoardLayout): PlateSlot[] {
   const r = PLATE_SLOT_WIDTH / 2;
   const travel = plateSlotHalfTravel(board);
-  const keepOff = board.standoffDiameterMm / 2 + WINDOW_MARGIN + r;
+  const keepOff = holeSupportRadiusMm(board) + WINDOW_MARGIN + r;
   const slots: PlateSlot[] = [];
   for (const y of plateSlotRows(board)) {
     const blocked: [number, number][] = [];
@@ -133,6 +156,8 @@ export function plateSlots(board: BoardLayout): PlateSlot[] {
         blocked.push([x - dx, x + dx]);
       }
     }
+    // and no slot under the strips (they'd print over it)
+    for (const [x0, x1] of railStripRects(board)) blocked.push([x0 - r - WINDOW_MARGIN, x1 + r + WINDOW_MARGIN]);
     let best: [number, number] | null = null;
     let from = -travel;
     for (const [lo, hi] of [...blocked.sort((a, b) => a[0] - b[0]), [travel, Infinity] as [number, number]]) {
@@ -163,7 +188,7 @@ export function footholdUnder(trayX: number): number {
 
 // Height of the board's underside above the tray's underside: boss tops,
 // plate, standoffs. 13.5mm on 5mm standoffs, 18.5 on 10mm.
-export const boardBottomZ = (board: BoardLayout) => GRID_TOP_Z + PLATE_THICKNESS + board.standoffHeightMm;
+export const boardBottomZ = (board: BoardLayout) => GRID_TOP_Z + PLATE_THICKNESS + boardAbovePlateMm(board);
 
 const holeCentres = (board: BoardLayout): [number, number][] => board.holes.map(([x, y]) => [x - board.widthMm / 2, y]);
 
@@ -208,14 +233,15 @@ function notchCutter(board: BoardLayout, notch: Notch, thickness: number, Manifo
 // rectangles grown by WINDOW_MARGIN: standoffs and slots.
 export async function keepOuts(board: BoardLayout) {
   const { CrossSection } = await loadManifold();
-  const standoffs = holeCentres(board).map(([x, y]) => CrossSection.circle(board.standoffDiameterMm / 2, SEGMENTS).translate([x, y]));
+  const standoffs = holeCentres(board).map(([x, y]) => CrossSection.circle(holeSupportRadiusMm(board), SEGMENTS).translate([x, y]));
   const slots = plateSlots(board).map(({ y, from, to }) =>
     CrossSection.hull([
       CrossSection.circle(PLATE_SLOT_WIDTH / 2, SEGMENTS).translate([from, y]),
       CrossSection.circle(PLATE_SLOT_WIDTH / 2, SEGMENTS).translate([to, y]),
     ])
   );
-  return CrossSection.union([...standoffs, ...slots]).offset(WINDOW_MARGIN, "Round", 2, SEGMENTS);
+  const strips = railStripRects(board).map(([x0, x1]) => CrossSection.square([x1 - x0, board.depthMm]).translate([x0, 0]));
+  return CrossSection.union([...standoffs, ...slots, ...strips]).offset(WINDOW_MARGIN, "Round", 2, SEGMENTS);
 }
 
 // The honeycomb: cells on a lattice centred on the plate, clipped to the
@@ -244,13 +270,23 @@ export async function plateHoneycomb(board: BoardLayout) {
 
 export async function generateCarrierPlate(board: BoardLayout): Promise<ManifoldT> {
   const { Manifold } = await loadManifold();
-  const top = PLATE_THICKNESS + board.standoffHeightMm;
-  const r = board.standoffDiameterMm / 2;
-  const standoffs = holeCentres(board).map(([x, y]) => Manifold.cylinder(top, r, r, SEGMENTS).translate([x, y, 0]));
-  const body = Manifold.union([await outline(board, PLATE_THICKNESS), ...standoffs]);
+  const mount = board.mount;
+  // Standoffs up to the board, each with an M2.5 insert's pilot; or posts
+  // up to a heatsink's base, each with a plain pilot an M3 screw cuts its
+  // own thread in, the whole post deep.
+  const [top, pilotDiameter, pilotDepth] =
+    mount.kind === "standoffs"
+      ? [PLATE_THICKNESS + mount.heightMm, BOARD_PILOT_DIAMETER, BOARD_PILOT_DEPTH]
+      : [PLATE_THICKNESS + mount.postHeightMm, mount.pilotDiameterMm, mount.postHeightMm];
+  const r = holeSupportRadiusMm(board);
+  const supports = holeCentres(board).map(([x, y]) => Manifold.cylinder(top, r, r, SEGMENTS).translate([x, y, 0]));
+  const strips = railStripRects(board).map(([x0, x1]) =>
+    Manifold.cube([x1 - x0, board.depthMm, PLATE_THICKNESS + (mount.kind === "heatsink" ? mount.railStrips.heightMm : 0)]).translate([x0, 0, 0])
+  );
+  const body = Manifold.union([await outline(board, PLATE_THICKNESS), ...supports, ...strips]);
 
   const pilots = holeCentres(board).map(([x, y]) =>
-    Manifold.cylinder(BOARD_PILOT_DEPTH + OVERCUT, BOARD_PILOT_DIAMETER / 2, BOARD_PILOT_DIAMETER / 2, SEGMENTS).translate([x, y, top - BOARD_PILOT_DEPTH])
+    Manifold.cylinder(pilotDepth + OVERCUT, pilotDiameter / 2, pilotDiameter / 2, SEGMENTS).translate([x, y, top - pilotDepth])
   );
   const slotEnd = (x: number, y: number) =>
     Manifold.cylinder(PLATE_THICKNESS + 2 * OVERCUT, PLATE_SLOT_WIDTH / 2, PLATE_SLOT_WIDTH / 2, SEGMENTS).translate([x, y, -OVERCUT]);
@@ -297,6 +333,7 @@ export async function generateStandInBoard(board: BoardLayout): Promise<Manifold
   // Plate x runs left to right as seen from the front, so the ports'
   // "right of centre" is +x; y runs back from the port edge.
   const p = board.standInPorts;
+  if (!p) throw new Error(`${board.id} has no stand-in.`);
   const [w, d, h] = [p.toMm - p.fromMm, p.overhangMm + STAND_IN_PORT_DEPTH, p.topMm - t];
   const wall = STAND_IN_PORT_WALL;
   const outer = Manifold.cube([w, d, h]).translate([p.fromMm, -p.overhangMm, t]);

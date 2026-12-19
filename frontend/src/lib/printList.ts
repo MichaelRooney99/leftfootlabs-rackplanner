@@ -14,6 +14,10 @@ import { trayDownloadPath, type TrayDepth } from "./trayFit";
 //   only needed where a plate bolts down.
 // - Each board screws to its plate with M2.5 screws into M2.5 heat-set
 //   inserts in the plate's standoffs, one per mounting hole.
+// - A board on its own heatsink (the ODROID-N2+) needs no inserts: longer
+//   M3 screws, in place of the board's own, go through the board and the
+//   heatsink's threaded holes into the plate's posts (the layout names
+//   the screw).
 // Screw lengths: an M3 × 6mm screw passes the 3mm plate and takes 3mm of
 // the 4mm insert; an M2.5 × 6mm screw passes a 1.2–1.6mm board and takes
 // about 4mm of insert, inside the standoff's 4.8mm pilot hole.
@@ -58,7 +62,8 @@ export function printListFor(placement: PlacedShelf, devicesById: Map<string, De
   }
 
   let plateCount = 0;
-  let boardHoles = 0;
+  let boardHoles = 0; // on standoffs: an M2.5 insert and screw each
+  const heatsinkScrews = new Map<string, number>(); // on a heatsink: a longer M3 each, by label
   for (const [layoutId, entry] of plates) {
     const layout = boardLayoutById(layoutId)!;
     print.push({
@@ -68,15 +73,21 @@ export function printListFor(placement: PlacedShelf, devicesById: Map<string, De
       note: entry.boards.join(", "),
     });
     plateCount += entry.count;
-    boardHoles += entry.holes;
+    if (layout.mount.kind === "standoffs") boardHoles += entry.holes;
+    else heatsinkScrews.set(layout.mount.screw, (heatsinkScrews.get(layout.mount.screw) ?? 0) + entry.holes);
   }
 
   const hardware: PrintLine[] = [];
   if (plateCount > 0) {
     hardware.push({ label: M3_INSERT, count: plateCount * PLATE_SCREWS, note: "in the tray's footholds under each plate" });
     hardware.push({ label: M3_SCREW, count: plateCount * PLATE_SCREWS, note: "plate to tray" });
-    hardware.push({ label: M25_INSERT, count: boardHoles, note: "in the plates' standoffs" });
-    hardware.push({ label: M25_SCREW, count: boardHoles, note: "board to plate" });
+    if (boardHoles > 0) {
+      hardware.push({ label: M25_INSERT, count: boardHoles, note: "in the plates' standoffs" });
+      hardware.push({ label: M25_SCREW, count: boardHoles, note: "board to plate" });
+    }
+    for (const [label, count] of heatsinkScrews) {
+      hardware.push({ label, count, note: "in place of the board's own screws: through board and heatsink into the plate's posts" });
+    }
   }
   return { print, hardware };
 }

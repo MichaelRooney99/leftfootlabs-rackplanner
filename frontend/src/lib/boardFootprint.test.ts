@@ -15,7 +15,7 @@ import { validateLayoutClient } from "./validate";
 import { boardOpening, generateFaceplateGeometry } from "./faceplateGeneration";
 import { printListFor, PLATE_SCREWS } from "./printList";
 import { PLATE_THICKNESS, boardUndersideOnFaceplate } from "./boardFootprint";
-import { ODROID_M1S, RASPBERRY_PI_B, STANDOFF_HEIGHTS } from "./boardLayouts";
+import { ODROID_M1S, ODROID_N2_PLUS, RASPBERRY_PI_B, STANDOFF_HEIGHTS } from "./boardLayouts";
 import { FACEPLATE_HEIGHT, GRID_TOP_Z, FLOOR_THICKNESS } from "./trayFit";
 import { measurements } from "@jscad/modeling";
 import type { Device, RackProfile, Shelf } from "./api";
@@ -174,7 +174,21 @@ describe("a board's faceplate opening", () => {
     expect(boardUndersideOnFaceplate(RASPBERRY_PI_B)).toBe(11);
     expect(boardUndersideOnFaceplate(ODROID_M1S)).toBe(16);
     // The same height measured from the tray's underside: boss tops 5.5, plate, standoffs = 13.5.
-    expect(GRID_TOP_Z + PLATE_THICKNESS + RASPBERRY_PI_B.standoffHeightMm - FLOOR_THICKNESS).toBe(boardUndersideOnFaceplate(RASPBERRY_PI_B));
+    expect(GRID_TOP_Z + PLATE_THICKNESS + RASPBERRY_PI_B.mount.heightMm - FLOOR_THICKNESS).toBe(boardUndersideOnFaceplate(RASPBERRY_PI_B));
+  });
+
+  it("lifts an ODROID-N2+ by its heatsink and strips: its opening starts 19.5mm up, its top held 3mm under the faceplate's edge", () => {
+    const n2: Device = {
+      ...PI5,
+      widthMm: 100,
+      depthMm: 91,
+      board: { layoutId: "odroid-n2-plus", cableSide: "none", partsAboveMm: 16.15, partsBelowMm: 12, ports: { fromMm: -42.65, toMm: 42.65, bottomMm: 1.7, topMm: 17.85 } },
+    };
+    expect(boardUndersideOnFaceplate(ODROID_N2_PLUS)).toBe(19.5);
+    const o = boardOpening(n2, 0, FACEPLATE_HEIGHT)!;
+    expect(o.bottom).toBeCloseTo(19.5 + 1.7 - 0.5, 9);
+    expect(o.top).toBeCloseTo(FACEPLATE_HEIGHT - 3, 9); // 38.7: 1.35mm over the USB stacks, not the usual 2
+    expect(o.x0).toBeCloseTo(50 - 42.65 - 0.5, 9);
   });
 
   it("centres a board with no cable side in its footprint: La Frite's opening sits over its own ports", () => {
@@ -284,6 +298,17 @@ describe("the print list", () => {
       ["Carrier plate, ODROID-M1S layout", 1, "/downloads/leftfootlabs-carrier-plate-odroid-m1s.stl"],
     ]);
     expect(list.hardware.map((l) => l.count)).toEqual([4, 4, 8, 8]);
+  });
+
+  it("lists longer M3 screws, not M2.5 inserts, for a board on its own heatsink", () => {
+    const n2: Device = { ...PI5, id: "n2", name: "Hardkernel ODROID-N2+", widthMm: 100, depthMm: 91, board: { ...PI5.board!, layoutId: "odroid-n2-plus", cableSide: "none" } };
+    const list = printListFor({ shelfId: TRAY_125.id, startU: 1, placedDevices: [{ deviceId: n2.id, xPositionMm: 0 }] }, new Map([[n2.id, n2]]), 125);
+    expect(list.print[1]).toMatchObject({ label: "Carrier plate, ODROID-N2+ layout", count: 1, href: "/downloads/leftfootlabs-carrier-plate-odroid-n2-plus.stl" });
+    expect(list.hardware.map((l) => [l.label, l.count])).toEqual([
+      ["M3 heat-set inserts (M3 × 5 × 4mm)", PLATE_SCREWS],
+      ["M3 × 6mm button-head screws", PLATE_SCREWS],
+      ["M3 × 12mm button-head screws", 4],
+    ]);
   });
 
   it("has no plates or hardware for a shelf without boards", () => {

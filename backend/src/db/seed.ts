@@ -67,22 +67,27 @@ export function assertFitsATray(id: string, depthMm: number, heightMm: number | 
 // frontend/src/lib/boardLayouts.ts; the catalog only names a layout by
 // id. These are those ids. Keep the two lists in step (the tests on each
 // side check them).
-export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite"] as const;
+export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus"] as const;
 export type BoardLayoutId = (typeof BOARD_LAYOUT_IDS)[number];
 
-// Each layout's board thickness and standoff height (the frontend
-// layout's pcbThicknessMm and standoffHeightMm), for the height check
-// below.
+// Each layout's board thickness and how high the board's underside sits
+// above the plate (the frontend layout's pcbThicknessMm and
+// mount.heightMm), for the height check below. That's the standoffs, 5mm
+// or 10mm, or for a board on its own heatsink (HEATSINK_LAYOUTS), the
+// heatsink, which stands on the plate itself.
 const BOARD_LAYOUT_PCB_THICKNESS_MM: Record<BoardLayoutId, number> = {
   "raspberry-pi-model-b": 1.6,
   "odroid-m1s": 1.22,
   "libre-la-frite": 1.2,
+  "odroid-n2-plus": 1.7,
 };
-export const BOARD_LAYOUT_STANDOFF_MM: Record<BoardLayoutId, 5 | 10> = {
+export const BOARD_LAYOUT_STANDOFF_MM: Record<BoardLayoutId, number> = {
   "raspberry-pi-model-b": 5,
   "odroid-m1s": 10,
   "libre-la-frite": 5,
+  "odroid-n2-plus": 13.5, // a 12mm heatsink on 1.5mm strips
 };
+const HEATSINK_LAYOUTS: BoardLayoutId[] = ["odroid-n2-plus"];
 
 // A board sits on a 3mm plate on its layout's standoffs (5mm or 10mm),
 // so its underside is 8 or 13mm above the grid bosses. Its parts get
@@ -130,7 +135,12 @@ export function assertBoardFits(board: SeedBoard): void {
     throw new Error(`${board.id}'s parts stand ${board.partsAboveMm}mm above the board — more than the ${room.toFixed(1)}mm a 1U tray leaves.`);
   }
   const standoffs = BOARD_LAYOUT_STANDOFF_MM[layoutId];
-  if (board.partsBelowMm !== null && board.partsBelowMm >= standoffs) {
+  if (HEATSINK_LAYOUTS.includes(layoutId)) {
+    // Its heatsink is what's below, standing on the plate's strips.
+    if (board.partsBelowMm === null || board.partsBelowMm > standoffs) {
+      throw new Error(`${board.id}'s heatsink reaches ${board.partsBelowMm}mm below the board, past the ${standoffs}mm its layout stands it at.`);
+    }
+  } else if (board.partsBelowMm !== null && board.partsBelowMm >= standoffs) {
     throw new Error(`${board.id}'s parts reach ${board.partsBelowMm}mm below the board — the ${standoffs}mm standoffs would put them on the plate.`);
   }
   assertFitsTheFace(board.id, board.widthMm);
@@ -177,6 +187,30 @@ const BOARDS: SeedBoard[] = [
     ports: [-25.58, 26.41, 1.6, 17.24],
   },
   // ── Hardkernel ──
+  {
+    // Hardkernel ODROID-N2+, on its own heatsink, which stands on the
+    // plate: 100 x 91mm with the heatsink (the board is 90 x 90), weight
+    // not given. 6.2W CPU stress at 2.4GHz, Hardkernel's highest figure.
+    // Heights from the SBC Model Framework's verified model, its heatsink
+    // matching Hardkernel's drawing: the stacked USB ports 16.15mm above
+    // the 1.7mm board, the heatsink's feet 12mm below it. Ports along the
+    // whole front edge, centred: DC power, two stacked USB 3.0 pairs,
+    // HDMI, Ethernet; nothing comes out the sides. On the plate its rails
+    // stand on 1.5mm strips, so the board sits 13.5mm up.
+    id: "hardkernel-odroid-n2-plus",
+    name: "Hardkernel ODROID-N2+",
+    manufacturerId: "hardkernel",
+    widthMm: 100,
+    depthMm: 91,
+    weightKg: null,
+    wattage: 6.2,
+    sourceUrl: "https://www.hardkernel.com/shop/odroid-n2-with-4gbyte-ram-2",
+    boardLayoutId: "odroid-n2-plus",
+    cableSide: "none",
+    partsAboveMm: 16.15,
+    partsBelowMm: 12,
+    ports: [-42.65, 42.65, 1.7, 17.85],
+  },
   {
     // Hardkernel: 90 x 65mm board, 52g with its heatsink; 3.7W peak while
     // booting with Ethernet and HDMI connected, the highest it publishes

@@ -17,12 +17,49 @@
 export const STANDOFF_HEIGHTS = [5, 10] as const;
 export type StandoffHeight = (typeof STANDOFF_HEIGHTS)[number];
 
+// How a board stands on its plate.
+// - standoffs: the plate's own standoffs hold the bare board, 5mm or 10mm
+//   high (only two heights, so a stack is one of two sizes whatever the
+//   board), with an M2.5 insert in each. The diameter is wide enough for a
+//   wall round the insert, small enough to clear the board's edge and the
+//   parts under it near each hole.
+// - heatsink: the board comes on a heatsink that stands on the plate by
+//   itself (its rails), so the layout's outline is the heatsink's. The
+//   plate has posts under the board's holes; longer M3 screws go down
+//   through the board and the heatsink's threaded holes and cut their own
+//   thread in a plain pilot in each post. The rails stand on two raised
+//   strips along the plate's sides, so the heatsink's fins clear the heads
+//   of the plate's own screws in the slots below. heightMm is the board's
+//   underside above the plate.
+export interface RailStrips {
+  heightMm: number;
+  widthMm: number;
+  insetMm: number; // from the plate's side edge
+}
+export type PlateMount =
+  | { kind: "standoffs"; heightMm: StandoffHeight; diameterMm: number }
+  | {
+      kind: "heatsink";
+      heightMm: number;
+      railStrips: RailStrips;
+      postHeightMm: number;
+      postDiameterMm: number;
+      pilotDiameterMm: number;
+      screw: string;
+    };
+
+// The board's underside above the plate, either way.
+export const boardAbovePlateMm = (layout: BoardLayout) => layout.mount.heightMm;
+// The radius of what stands under each hole: a standoff or a post.
+export const holeSupportRadiusMm = (layout: BoardLayout) =>
+  (layout.mount.kind === "standoffs" ? layout.mount.diameterMm : layout.mount.postDiameterMm) / 2;
+
 export interface BoardLayout {
   id: string;
   name: string;
   widthMm: number; // along the port edge
   depthMm: number; // port edge to back edge
-  holes: [number, number][]; // from the port edge's left corner: across, back
+  holes: [number, number][]; // from the port edge's left corner (the heatsink's, if any): across, back
   holeDiameterMm: number;
   pcbThicknessMm: number;
   cornerRadiusMm: number;
@@ -31,14 +68,7 @@ export interface BoardLayout {
   // printed stand-in follows them; the plate doesn't need to, a
   // standoff's height below the board.
   notches: [number, number, number, number][];
-  // How high the plate's standoffs hold the board above it: 5mm, or 10mm
-  // when a board's underside needs more (STANDOFF_HEIGHTS). Only two
-  // heights, so a stack is one of two sizes whatever the board.
-  standoffHeightMm: StandoffHeight;
-  // Across, at the top: wide enough for a wall round an M2.5 insert,
-  // small enough to stay clear of the board's edge and the parts under
-  // it near each hole.
-  standoffDiameterMm: number;
+  mount: PlateMount;
   sources: string[];
   // The port cluster the printed stand-in carries, copied from one real
   // board on this layout, so a stand-in on its plate can be test-fitted
@@ -46,7 +76,8 @@ export interface BoardLayout {
   // face from the board's centre (right positive, seen from the front),
   // its top above the board's underside, and how far it reaches past the
   // port edge. Its bottom is the board's top, like a real connector's.
-  standInPorts: { boardName: string; fromMm: number; toMm: number; topMm: number; overhangMm: number };
+  // Null for a layout with no stand-in (a board on its own heatsink).
+  standInPorts: { boardName: string; fromMm: number; toMm: number; topMm: number; overhangMm: number } | null;
 }
 
 // Raspberry Pi Model B layout. From the Pi 5 mechanical drawing: 85 × 56mm,
@@ -74,10 +105,9 @@ export const RASPBERRY_PI_B: BoardLayout = {
   pcbThicknessMm: 1.6,
   cornerRadiusMm: 3,
   notches: [],
-  standoffHeightMm: 5,
-  // 6.4mm: a 7mm standoff would run exactly to the board's edge (holes
-  // 3.5mm in); 6.4 stays 0.3mm inside it.
-  standoffDiameterMm: 6.4,
+  // 6.4mm across: a 7mm standoff would run exactly to the board's edge
+  // (holes 3.5mm in); 6.4 stays 0.3mm inside it.
+  mount: { kind: "standoffs", heightMm: 5, diameterMm: 6.4 },
   sources: ["https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf"],
   // From Raspberry Pi's own Pi 5 model, the same numbers the catalog's
   // Raspberry Pi 5 carries.
@@ -113,8 +143,7 @@ export const ODROID_M1S: BoardLayout = {
   pcbThicknessMm: 1.22,
   cornerRadiusMm: 2,
   notches: [[3.2, 0, 16.8, 7.9]],
-  standoffHeightMm: 10,
-  standoffDiameterMm: 6,
+  mount: { kind: "standoffs", heightMm: 10, diameterMm: 6 },
   sources: ["https://wiki.odroid.com/odroid-m1s/hardware/start"],
   // The whole port edge, Ethernet to USB 3.0, from Hardkernel's model.
   standInPorts: { boardName: "Hardkernel ODROID-M1S", fromMm: -44.07, toMm: 44.85, topMm: 9.86, overhangMm: 3.92 },
@@ -154,14 +183,64 @@ export const LIBRE_LA_FRITE: BoardLayout = {
     [15.47, 0, 32.25, 3.5],
     [16.71, 3.5, 31.04, 10.54],
   ],
-  standoffHeightMm: 5,
-  standoffDiameterMm: 5.6,
+  mount: { kind: "standoffs", heightMm: 5, diameterMm: 5.6 },
   sources: ["https://libre.computer/products/aml-s805x-ac/"],
   // micro-USB, Ethernet and HDMI, from Libre's model.
   standInPorts: { boardName: "Libre Computer La Frite", fromMm: -21.33, toMm: 20.88, topMm: 8.07, overhangMm: 1.89 },
 };
 
-export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S, LIBRE_LA_FRITE];
+// Hardkernel ODROID-N2+, on its own heatsink. The layout's outline is the
+// heatsink: 100 × 91mm, the 90 × 90mm board inside it 5mm in from each
+// side and 0.5mm back from its front. Hardkernel's heatsink drawing
+// (N2_BODY, 2020-07-07): 19mm tall, its two side rails standing 6mm below
+// a 3mm base, eight M3 tapped holes through it: four the board screws
+// into (83.5 × 58mm apart) and four of its own (a 71.5mm square, unused).
+// The board's underside sits 12mm above the heatsink's feet, whose fins
+// end only 1mm above them: less than an M3 button head (1.65mm), so the
+// rails stand on 1.5mm strips along the plate's sides (x 1 to 5mm in, under
+// the rail feet at 2.3 to 4mm), leaving 0.85mm over a plate screw's head
+// anywhere along a slot. The board's underside is 13.5mm above the plate.
+//
+// The board's holes and ports, from the SBC Model Framework (hominoids),
+// marked verified there and built from Hardkernel's drawings and a
+// measured board; its heatsink matches Hardkernel's drawing. Holes 3mm in
+// from the left edge and 3.5mm from the right, 28.5 and 86.5mm back from
+// the port edge.
+//
+// The plate's posts are 7.5mm tall, filling the space from the plate to
+// the heatsink's base, and 6mm across: 1mm clear of the rail on the near
+// side, against the strip, so the rails can't slide sideways. M3 × 12mm button heads replace the board's own screws: through the
+// 1.7mm board, the 3mm gap under it and the 3mm base, about 4mm into the
+// post, cutting their own thread in its Ø2.5 pilot.
+export const ODROID_N2_PLUS: BoardLayout = {
+  id: "odroid-n2-plus",
+  name: "ODROID-N2+ layout",
+  widthMm: 100,
+  depthMm: 91,
+  holes: [
+    [8, 29],
+    [91.5, 29],
+    [8, 87],
+    [91.5, 87],
+  ],
+  holeDiameterMm: 3,
+  pcbThicknessMm: 1.7,
+  cornerRadiusMm: 1,
+  notches: [],
+  mount: {
+    kind: "heatsink",
+    heightMm: 13.5,
+    railStrips: { heightMm: 1.5, widthMm: 4, insetMm: 1 },
+    postHeightMm: 7.5,
+    postDiameterMm: 6,
+    pilotDiameterMm: 2.5,
+    screw: "M3 × 12mm button-head screws",
+  },
+  sources: ["https://wiki.odroid.com/odroid-n2/odroid-n2", "https://www.hardkernel.com/shop/odroid-n2-with-4gbyte-ram-2", "https://github.com/hominoids/SBC_Model_Framework"],
+  standInPorts: null,
+};
+
+export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S, LIBRE_LA_FRITE, ODROID_N2_PLUS];
 
 // Where each layout's printed parts are served from (public/downloads →
 // site root); scripts/generate-carrier-plates.ts writes them there.

@@ -1,5 +1,5 @@
 import type { Device } from "./api";
-import type { BoardLayout } from "./boardLayouts";
+import { boardAbovePlateMm, type BoardLayout } from "./boardLayouts";
 import { DEVICE_LIFT, trayDepthOf } from "./trayFit";
 
 // How much of a tray a bare board takes. A board sits on a carrier plate,
@@ -31,9 +31,9 @@ export const BOARD_FACEPLATE_GAP_MM = 0.5;
 export const PLATE_THICKNESS = 3;
 // The board's underside, measured up from the bottom edge of the
 // faceplate (which stands on the tray floor): the bosses' lift, the
-// plate, the standoffs. 11mm on 5mm standoffs, 16mm on 10mm.
+// plate, the standoffs (or heatsink). 11mm on 5mm standoffs, 16mm on 10mm.
 export function boardUndersideOnFaceplate(layout: BoardLayout): number {
-  return DEVICE_LIFT + PLATE_THICKNESS + layout.standoffHeightMm;
+  return DEVICE_LIFT + PLATE_THICKNESS + boardAbovePlateMm(layout);
 }
 
 export function isBoard(device: Device): boolean {

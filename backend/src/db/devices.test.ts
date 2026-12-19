@@ -239,7 +239,7 @@ describe("device row -> Device shape", () => {
 
     it("names the same layouts the plate generator has (frontend/src/lib/boardLayouts.ts)", () => {
       // The same list as the frontend's own test. Change both together.
-      expect([...BOARD_LAYOUT_IDS]).toEqual(["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite"]);
+      expect([...BOARD_LAYOUT_IDS]).toEqual(["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus"]);
     });
 
     it("seeds the boards that share the Raspberry Pi plate, all from the makers' own models and pages", () => {
@@ -306,6 +306,24 @@ describe("device row -> Device shape", () => {
       });
     });
 
+    it("seeds the ODROID-N2+ on its own heatsink: the heatsink's 100 x 91mm footprint, standing 12mm under the board", () => {
+      expect(getDevice("hardkernel-odroid-n2-plus")).toMatchObject({
+        category: "sbc",
+        widthMm: 100,
+        depthMm: 91,
+        wattage: 6.2,
+        board: {
+          layoutId: "odroid-n2-plus",
+          cableSide: "none",
+          partsAboveMm: 16.15,
+          partsBelowMm: 12,
+          ports: { fromMm: -42.65, toMm: 42.65, bottomMm: 1.7, topMm: 17.85 },
+        },
+      });
+      // 38.7 above the bosses, less the plate, the strips and heatsink, and the board
+      expect(roomAboveBoardMm("odroid-n2-plus")).toBeCloseTo(20.5, 9);
+    });
+
     it("keeps boards out of the Catalog until the planner can place them (seeded as pending)", () => {
       expect(getAllApprovedDevices().some((d) => d.category === "sbc")).toBe(false);
       expect(getDevice("raspberry-pi-5")!.status).toBe("pending");
@@ -351,7 +369,9 @@ describe("device row -> Device shape", () => {
       for (const id of boardIds()) {
         const { partsAboveMm: above, partsBelowMm: below, layoutId } = getDevice(id)!.board!;
         if (above !== null) expect(above).toBeLessThanOrEqual(roomAboveBoardMm(layoutId as "raspberry-pi-model-b"));
-        if (below !== null) expect(below).toBeLessThan(BOARD_LAYOUT_STANDOFF_MM[layoutId as "raspberry-pi-model-b"]);
+        // standoffs: clear of the plate; a heatsink: standing right on it
+        if (below !== null && layoutId === "odroid-n2-plus") expect(below).toBeLessThanOrEqual(BOARD_LAYOUT_STANDOFF_MM[layoutId]);
+        else if (below !== null) expect(below).toBeLessThan(BOARD_LAYOUT_STANDOFF_MM[layoutId as "raspberry-pi-model-b"]);
       }
     });
 
@@ -380,6 +400,10 @@ describe("device row -> Device shape", () => {
       const m1s = { ...pi, widthMm: 90, depthMm: 65, boardLayoutId: "odroid-m1s" };
       expect(() => assertBoardFits({ ...m1s, partsBelowMm: 5.52 })).not.toThrow();
       expect(() => assertBoardFits({ ...m1s, partsBelowMm: 10 })).toThrow(/10mm standoffs/);
+      // A board on its own heatsink: what's below is the heatsink, exactly its height.
+      const n2 = { ...pi, widthMm: 100, depthMm: 91, boardLayoutId: "odroid-n2-plus" };
+      expect(() => assertBoardFits({ ...n2, partsBelowMm: 12 })).not.toThrow();
+      expect(() => assertBoardFits({ ...n2, partsBelowMm: 14 })).toThrow(/heatsink/);
       expect(() => assertBoardFits({ ...pi, partsAboveMm: null, partsBelowMm: null })).not.toThrow();
     });
   });

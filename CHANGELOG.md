@@ -1,5 +1,48 @@
 # Changelog
 
+## 2026-12-19 (afternoon) — ODROID-N2+ on Its Own Heatsink
+
+### Summary
+The first board that comes on its own heatsink. The ODROID-N2+'s heatsink
+stands on the plate by itself, so its plate has posts instead of
+standoffs, and raised strips for the heatsink's rails. Boards stay pending.
+
+### Added
+- **A second way to mount a board.** A layout now says how its board
+  stands on the plate: on the plate's standoffs (every board so far), or
+  on its own heatsink. For a heatsink, the layout's outline is the
+  heatsink's, and the plate gets a post under each board hole with a plain
+  Ø2.5 pilot instead of an insert, and no stand-in.
+- **ODROID-N2+ layout** (`odroid-n2-plus`): the heatsink's 100 × 91mm,
+  the 90 × 90mm board 5mm in from each side and 0.5mm back from its front.
+  Posts 7.5mm tall, 6mm across, up to the heatsink's base; M3 × 12mm
+  button heads replace the board's own screws, going through the board and
+  the heatsink's threaded holes and cutting their own thread in the post.
+  The rails stand on two 1.5mm strips along the plate's sides.
+- **Hardkernel ODROID-N2+** in the catalog data (pending): 6.2W (CPU stress
+  at 2.4GHz, Hardkernel's figure); ports along the whole front edge, no
+  cable room at the sides; USB stacks 16.15mm above the board.
+- **Print list:** a heatsink-mounted board lists its longer M3 screws
+  instead of M2.5 inserts and screws.
+
+### Investigated
+- **Sources.** The heatsink: Hardkernel's N2_BODY drawing (2020-07-07),
+  19mm tall, all eight holes M3 tapped through. The board's holes, ports
+  and heights: the SBC Model Framework (hominoids), marked verified there,
+  rendered with OpenSCAD and measured; its heatsink matches Hardkernel's
+  drawing. The original N2 (25mm heatsink, community models only) is
+  parked.
+- **Why not M3 inserts in the posts.** The screw is already threaded into
+  the heatsink, so an insert below would need its thread to line up with
+  the heatsink's to a fraction of the 0.5mm pitch, at four posts at once.
+  A plain pilot lets the screw cut a thread that lines up by itself.
+- **Why the strips.** The heatsink's fins end 1.0mm above its rails' feet,
+  less than an M3 button head (1.65mm), and the plate's own screws sit in
+  slots under the fins. On 1.5mm strips the fins clear a head by 0.85mm;
+  the strips also keep the rails from sliding sideways. The board sits
+  13.5mm above the plate, so its opening's top is held 3mm under the
+  faceplate's edge: 1.35mm above the USB stacks, not the usual 2mm.
+
 ## 2026-12-19 — La Frite
 
 ### Summary

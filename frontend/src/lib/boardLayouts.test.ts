@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { BOARD_LAYOUTS, LIBRE_LA_FRITE, ODROID_M1S, RASPBERRY_PI_B, STANDOFF_HEIGHTS, boardLayoutById } from "./boardLayouts";
+import { BOARD_LAYOUTS, LIBRE_LA_FRITE, ODROID_M1S, ODROID_N2_PLUS, RASPBERRY_PI_B, STANDOFF_HEIGHTS, boardLayoutById } from "./boardLayouts";
 
 describe("board layouts", () => {
   it("are the ones the backend's catalog names (BOARD_LAYOUT_IDS in backend/src/db/seed.ts)", () => {
     // The same list as the backend's own test. Change both together.
-    expect(BOARD_LAYOUTS.map((layout) => layout.id)).toEqual(["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite"]);
+    expect(BOARD_LAYOUTS.map((layout) => layout.id)).toEqual(["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus"]);
   });
 
   it("have unique ids, and every hole inside its board", () => {
@@ -18,7 +18,8 @@ describe("board layouts", () => {
         expect(y + r).toBeLessThan(layout.depthMm);
       }
       expect(layout.sources.length).toBeGreaterThan(0);
-      expect(STANDOFF_HEIGHTS).toContain(layout.standoffHeightMm);
+      if (layout.mount.kind === "standoffs") expect(STANDOFF_HEIGHTS).toContain(layout.mount.heightMm);
+      else expect(layout.standInPorts).toBeNull(); // no stand-in for a board on its own heatsink
       // no hole inside a notch
       for (const [x0, y0, x1, y1] of layout.notches) {
         for (const [x, y] of layout.holes) expect(x > x0 && x < x1 && y > y0 && y < y1).toBe(false);
@@ -30,6 +31,7 @@ describe("board layouts", () => {
     expect(boardLayoutById("raspberry-pi-model-b")).toBe(RASPBERRY_PI_B);
     expect(boardLayoutById("odroid-m1s")).toBe(ODROID_M1S);
     expect(boardLayoutById("libre-la-frite")).toBe(LIBRE_LA_FRITE);
+    expect(boardLayoutById("odroid-n2-plus")).toBe(ODROID_N2_PLUS);
     expect(boardLayoutById("no-such-layout")).toBeUndefined();
   });
 

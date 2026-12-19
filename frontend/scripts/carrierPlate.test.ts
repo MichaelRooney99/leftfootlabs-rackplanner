@@ -12,6 +12,8 @@ import {
   PLATE_THICKNESS,
   RASPBERRY_PI_B,
   LIBRE_LA_FRITE,
+  ODROID_N2_PLUS,
+  railStripRects,
   ODROID_M1S,
   PLATE_FRAME,
   WINDOW_MARGIN,
@@ -35,6 +37,7 @@ let m1sPlate: ManifoldT;
 let m1sBoard: ManifoldT;
 let fritePlate: ManifoldT;
 let friteBoard: ManifoldT;
+let n2Plate: ManifoldT;
 let solidAt: (part: ManifoldT, x: number, y: number, z: number) => boolean;
 
 beforeAll(async () => {
@@ -45,6 +48,7 @@ beforeAll(async () => {
   m1sBoard = await generateStandInBoard(ODROID_M1S);
   fritePlate = await generateCarrierPlate(LIBRE_LA_FRITE);
   friteBoard = await generateStandInBoard(LIBRE_LA_FRITE);
+  n2Plate = await generateCarrierPlate(ODROID_N2_PLUS);
   solidAt = (part, x, y, z) => part.intersect(Manifold.cube([0.1, 0.1, 0.1], true).translate([x, y, z])).volume() > 0;
 });
 
@@ -83,12 +87,12 @@ describe("carrier plate", () => {
     expect(box.min[0]).toBeCloseTo(-28, 6);
     expect(box.max[0]).toBeCloseTo(28, 6);
     expect(box.max[1]).toBeCloseTo(85, 6);
-    expect(box.max[2]).toBeCloseTo(PLATE_THICKNESS + pi.standoffHeightMm, 6);
+    expect(box.max[2]).toBeCloseTo(PLATE_THICKNESS + pi.mount.heightMm, 6);
   });
 
   it("puts a standoff under every board hole, each with a blind pilot for an M2.5 insert", () => {
-    const top = PLATE_THICKNESS + pi.standoffHeightMm;
-    const wall = (BOARD_PILOT_DIAMETER / 2 + pi.standoffDiameterMm / 2) / 2;
+    const top = PLATE_THICKNESS + pi.mount.heightMm;
+    const wall = (BOARD_PILOT_DIAMETER / 2 + (pi.mount as { diameterMm: number }).diameterMm / 2) / 2;
     for (const [hx, hy] of pi.holes) {
       const x = hx - pi.widthMm / 2;
       expect(solidAt(plate, x + wall, hy, top - 0.2)).toBe(true);
@@ -219,7 +223,7 @@ describe("ODROID-M1S plate", () => {
   });
 
   it("stands the board on 10mm standoffs, 6mm across, each with a pilot for an M2.5 insert", () => {
-    expect([m1s.standoffHeightMm, m1s.standoffDiameterMm]).toEqual([10, 6]);
+    expect(m1s.mount).toEqual({ kind: "standoffs", heightMm: 10, diameterMm: 6 });
     const top = PLATE_THICKNESS + 10;
     expect(m1sPlate.boundingBox().max[2]).toBeCloseTo(top, 6);
     for (const hole of m1s.holes) {
@@ -256,7 +260,7 @@ describe("ODROID-M1S plate", () => {
   });
 
   it("carries the whole port edge on its stand-in, Ethernet to USB 3.0, 9.86mm above the board's underside", () => {
-    const p = m1s.standInPorts;
+    const p = m1s.standInPorts!;
     expect([p.fromMm, p.toMm, p.topMm]).toEqual([-44.07, 44.85, 9.86]);
     expect(m1sBoard.boundingBox().max[2]).toBeCloseTo(9.86, 6);
     expect(solidAt(m1sBoard, 0, -p.overhangMm + 0.5, 9.5)).toBe(true);
@@ -267,7 +271,8 @@ describe("La Frite plate", () => {
   const frite = LIBRE_LA_FRITE;
 
   it("takes Libre's published spacing, 58 × 49mm, 3.5mm in from every edge, on 5mm standoffs 5.6mm across", () => {
-    expect([frite.widthMm, frite.depthMm, frite.pcbThicknessMm, frite.standoffHeightMm, frite.standoffDiameterMm]).toEqual([56, 65, 1.2, 5, 5.6]);
+    expect([frite.widthMm, frite.depthMm, frite.pcbThicknessMm]).toEqual([56, 65, 1.2]);
+    expect(frite.mount).toEqual({ kind: "standoffs", heightMm: 5, diameterMm: 5.6 });
     const xs = [...new Set(frite.holes.map(([x]) => x))];
     const ys = [...new Set(frite.holes.map(([, y]) => y))];
     expect(xs[1] - xs[0]).toBeCloseTo(49, 9);
@@ -296,6 +301,68 @@ describe("La Frite plate", () => {
   });
 });
 
+describe("ODROID-N2+ plate (a board on its own heatsink)", () => {
+  const n2 = ODROID_N2_PLUS;
+  const mount = n2.mount as Extract<typeof n2.mount, { kind: "heatsink" }>;
+  const centred = ([x, y]: [number, number]): [number, number] => [x - n2.widthMm / 2, y];
+
+  it("is the heatsink's 100 × 91mm, with the board's holes 83.5 × 58mm apart, 29mm back", () => {
+    expect([n2.widthMm, n2.depthMm]).toEqual([100, 91]);
+    expect(mount.kind).toBe("heatsink");
+    expect(n2.standInPorts).toBeNull();
+    const xs = [...new Set(n2.holes.map(([x]) => x))];
+    const ys = [...new Set(n2.holes.map(([, y]) => y))];
+    expect(xs[1] - xs[0]).toBeCloseTo(83.5, 9);
+    expect(ys).toEqual([29, 87]);
+  });
+
+  it("stands the rails on 1.5mm strips along both sides, so the fins (1mm above the rails' feet) clear a button head by 0.85mm", () => {
+    expect(mount.railStrips).toEqual({ heightMm: 1.5, widthMm: 4, insetMm: 1 });
+    expect(1 + mount.railStrips.heightMm - 1.65).toBeCloseTo(0.85, 9);
+    const stripTop = PLATE_THICKNESS + mount.railStrips.heightMm;
+    for (const [x0, x1] of railStripRects(n2)) {
+      for (const y of [2, 45, 89]) {
+        expect(solidAt(n2Plate, (x0 + x1) / 2, y, stripTop - 0.2)).toBe(true);
+        expect(solidAt(n2Plate, (x0 + x1) / 2, y, stripTop + 0.2)).toBe(false);
+      }
+    }
+    // the rail feet (2.3 to 4mm in from each side) land on them
+    expect(railStripRects(n2)).toEqual([
+      [-49, -45],
+      [45, 49],
+    ]);
+    // between the strips, just the plate
+    expect(solidAt(n2Plate, 0, 60, PLATE_THICKNESS + 0.2)).toBe(false);
+  });
+
+  it("puts a 7.5mm post under each board hole, up to the heatsink's base, with a plain Ø2.5 pilot the whole post deep", () => {
+    expect(mount.heightMm).toBe(13.5); // 12mm of heatsink on 1.5mm strips
+    const top = PLATE_THICKNESS + mount.postHeightMm;
+    expect(n2Plate.boundingBox().max[2]).toBeCloseTo(top, 6);
+    for (const hole of n2.holes) {
+      const [x, y] = centred(hole);
+      expect(solidAt(n2Plate, x + 2.8, y, top - 0.2)).toBe(true);
+      expect(solidAt(n2Plate, x + 1.0, y, top - 0.2)).toBe(false); // the pilot
+      expect(solidAt(n2Plate, x + 1.0, y, PLATE_THICKNESS + 0.5)).toBe(false); // all the way down the post
+      expect(solidAt(n2Plate, x, y, PLATE_THICKNESS - 0.5)).toBe(true); // but not through the plate
+    }
+  });
+
+  it("gets slots in all three rows, stopping short of the strips", () => {
+    const slots = plateSlots(n2);
+    expect(slots.map((slot) => slot.y)).toHaveLength(3);
+    for (const slot of slots) {
+      expect(slot.to - slot.from + PLATE_SLOT_WIDTH).toBeGreaterThan(PLATE_SLOT_LENGTH);
+      expect(slot.from - PLATE_SLOT_WIDTH / 2).toBeGreaterThan(-45);
+      expect(slot.to + PLATE_SLOT_WIDTH / 2).toBeLessThan(45);
+    }
+  });
+
+  it("keeps its honeycomb off the strips, posts and slots", async () => {
+    expect((await plateHoneycomb(n2)).intersect(await keepOuts(n2)).area()).toBeLessThan(1e-6);
+  });
+});
+
 describe("stand-in board", () => {
   it("has the board's outline and holes", () => {
     // four holes, plus one through the port block: in at its open back,
@@ -313,7 +380,7 @@ describe("stand-in board", () => {
   });
 
   it("carries the Pi 5's port cluster as a shell: 52.2mm across, up to 18.74mm, 3.89mm past the port edge", () => {
-    const p = pi.standInPorts;
+    const p = pi.standInPorts!;
     const box = board.boundingBox();
     expect(solidAt(board, p.fromMm + 0.5, -p.overhangMm + 0.5, 10)).toBe(true); // the block's left and right edges
     expect(solidAt(board, p.fromMm - 0.5, -p.overhangMm + 0.5, 10)).toBe(false);

@@ -1177,16 +1177,6 @@ export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, a
                       <PrintListItem key={line.label} line={line} />
                     ))}
                   </ul>
-                  {generatedPrintList.hardware.length > 0 && (
-                    <>
-                      <h4 className="print-list-heading print-list-heading--minor">Hardware</h4>
-                      <ul>
-                        {generatedPrintList.hardware.map((line) => (
-                          <PrintListItem key={line.label} line={line} />
-                        ))}
-                      </ul>
-                    </>
-                  )}
                 </section>
               )}
               <p className="faceplate-fit-note">
@@ -1269,7 +1259,8 @@ export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, a
 }
 
 // One line of the print list: a count, the part (a download link when
-// it's a file), and what it's for.
+// it's a file), and what it's for. A carrier plate lists its own
+// hardware beneath it.
 function PrintListItem({ line }: { line: PrintLine }) {
   return (
     <li>
@@ -1282,6 +1273,13 @@ function PrintListItem({ line }: { line: PrintLine }) {
         line.label
       )}
       {line.note && <span className="print-list-note"> — {line.note}</span>}
+      {line.hardware && line.hardware.length > 0 && (
+        <ul className="print-list-hardware" aria-label={`Hardware for ${line.note ?? line.label}`}>
+          {line.hardware.map((item) => (
+            <PrintListItem key={item.label} line={item} />
+          ))}
+        </ul>
+      )}
     </li>
   );
 }

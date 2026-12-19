@@ -13,7 +13,7 @@ import { BOARD_FACEPLATE_GAP } from "../../scripts/carrierPlate";
 import { previewDrop } from "./dropPreview";
 import { validateLayoutClient } from "./validate";
 import { boardOpening, generateFaceplateGeometry } from "./faceplateGeneration";
-import { printListFor, PLATE_SCREWS } from "./printList";
+import { plateHardware, printListFor, PLATE_SCREWS } from "./printList";
 import { PLATE_THICKNESS, boardUndersideOnFaceplate } from "./boardFootprint";
 import { ODROID_M1S, ODROID_N2_PLUS, RASPBERRY_PI_B, STANDOFF_HEIGHTS } from "./boardLayouts";
 import { FACEPLATE_HEIGHT, GRID_TOP_Z, FLOOR_THICKNESS } from "./trayFit";
@@ -254,8 +254,15 @@ describe("the print list", () => {
     ["sweet-potato", { ...PI5, id: "sweet-potato", name: "Libre Computer Sweet Potato" }],
     [PLAIN.id, PLAIN],
   ]);
+  const standoffHardware = (holes: number) => [
+    ["M3 heat-set inserts (M3 × 5 × 4mm)", PLATE_SCREWS],
+    ["M3 × 6mm button-head screws", PLATE_SCREWS],
+    ["M2.5 heat-set inserts", holes],
+    ["M2.5 × 6mm screws", holes],
+  ];
+  const hardwareOf = (line: { hardware?: { label: string; count: number }[] }) => (line.hardware ?? []).map((l) => [l.label, l.count]);
 
-  it("lists the tray, one carrier plate per board, and the inserts and screws for both", () => {
+  it("lists the tray, then a carrier plate for each board with that plate's own inserts and screws", () => {
     const list = printListFor(
       {
         shelfId: TRAY_125.id,
@@ -269,51 +276,45 @@ describe("the print list", () => {
       devices,
       125
     );
-    expect(list.print).toEqual([
-      { label: "leftfootLabs tray, 125mm", count: 1, href: "/downloads/leftfootlabs-tray-10in-1u-125mm.stl", note: "print once; faceplates swap" },
-      {
-        label: "Carrier plate, Raspberry Pi Model B layout",
-        count: 2,
-        href: "/downloads/leftfootlabs-carrier-plate-raspberry-pi-model-b.stl",
-        note: "Raspberry Pi 5, Libre Computer Sweet Potato",
-      },
+    expect(list.print[0]).toEqual({ label: "leftfootLabs tray, 125mm", count: 1, href: "/downloads/leftfootlabs-tray-10in-1u-125mm.stl", note: "print once; faceplates swap" });
+    // Two boards on the same layout still get a line each.
+    expect(list.print.slice(1).map((l) => [l.label, l.count, l.href, l.note])).toEqual([
+      ["Carrier plate, Raspberry Pi Model B layout", 1, "/downloads/leftfootlabs-carrier-plate-raspberry-pi-model-b.stl", "Raspberry Pi 5"],
+      ["Carrier plate, Raspberry Pi Model B layout", 1, "/downloads/leftfootlabs-carrier-plate-raspberry-pi-model-b.stl", "Libre Computer Sweet Potato"],
     ]);
-    expect(list.hardware.map((l) => [l.label, l.count])).toEqual([
-      ["M3 heat-set inserts (M3 × 5 × 4mm)", 2 * PLATE_SCREWS],
-      ["M3 × 6mm button-head screws", 2 * PLATE_SCREWS],
-      ["M2.5 heat-set inserts", 8],
-      ["M2.5 × 6mm screws", 8],
-    ]);
+    expect(hardwareOf(list.print[1])).toEqual(standoffHardware(4));
+    expect(hardwareOf(list.print[2])).toEqual(standoffHardware(4));
   });
 
-  it("lists a plate per layout, and counts each layout's own holes: an ODROID-M1S beside a Pi", () => {
-    const m1s: Device = { ...PI5, id: "m1s", name: "Hardkernel ODROID-M1S", widthMm: 90, depthMm: 65, board: { ...PI5.board!, layoutId: "odroid-m1s", cableSide: "right" } };
+  it("keeps each board's mounting under its own plate: an ODROID-N2+ beside a Pi", () => {
+    const n2: Device = { ...PI5, id: "n2", name: "Hardkernel ODROID-N2+", widthMm: 100, depthMm: 91, board: { ...PI5.board!, layoutId: "odroid-n2-plus", cableSide: "none" } };
     const list = printListFor(
-      { shelfId: TRAY_125.id, startU: 1, placedDevices: [{ deviceId: PI5.id, xPositionMm: 2.5 }, { deviceId: m1s.id, xPositionMm: 90 }] },
-      new Map([...devices, [m1s.id, m1s]]),
+      { shelfId: TRAY_125.id, startU: 1, placedDevices: [{ deviceId: n2.id, xPositionMm: 0 }, { deviceId: PI5.id, xPositionMm: 110 }] },
+      new Map([...devices, [n2.id, n2]]),
       125
     );
-    expect(list.print.slice(1).map((l) => [l.label, l.count, l.href])).toEqual([
-      ["Carrier plate, Raspberry Pi Model B layout", 1, "/downloads/leftfootlabs-carrier-plate-raspberry-pi-model-b.stl"],
-      ["Carrier plate, ODROID-M1S layout", 1, "/downloads/leftfootlabs-carrier-plate-odroid-m1s.stl"],
-    ]);
-    expect(list.hardware.map((l) => l.count)).toEqual([4, 4, 8, 8]);
-  });
-
-  it("lists longer M3 screws, not M2.5 inserts, for a board on its own heatsink", () => {
-    const n2: Device = { ...PI5, id: "n2", name: "Hardkernel ODROID-N2+", widthMm: 100, depthMm: 91, board: { ...PI5.board!, layoutId: "odroid-n2-plus", cableSide: "none" } };
-    const list = printListFor({ shelfId: TRAY_125.id, startU: 1, placedDevices: [{ deviceId: n2.id, xPositionMm: 0 }] }, new Map([[n2.id, n2]]), 125);
-    expect(list.print[1]).toMatchObject({ label: "Carrier plate, ODROID-N2+ layout", count: 1, href: "/downloads/leftfootlabs-carrier-plate-odroid-n2-plus.stl" });
-    expect(list.hardware.map((l) => [l.label, l.count])).toEqual([
+    expect(list.print[1]).toMatchObject({ label: "Carrier plate, ODROID-N2+ layout", count: 1, href: "/downloads/leftfootlabs-carrier-plate-odroid-n2-plus.stl", note: "Hardkernel ODROID-N2+" });
+    expect(hardwareOf(list.print[1])).toEqual([
       ["M3 heat-set inserts (M3 × 5 × 4mm)", PLATE_SCREWS],
       ["M3 × 6mm button-head screws", PLATE_SCREWS],
       ["M3 × 12mm button-head screws", 4],
     ]);
+    // The N2+'s screws cut their own thread: no inserts in its posts.
+    expect(list.print[1].hardware![2].note).toMatch(/self-tapping .*Ø2\.5 pilot holes, no inserts/);
+    expect(list.print[2]).toMatchObject({ label: "Carrier plate, Raspberry Pi Model B layout", note: "Raspberry Pi 5" });
+    expect(hardwareOf(list.print[2])).toEqual(standoffHardware(4));
+  });
+
+  it("counts each layout's own holes: an ODROID-M1S", () => {
+    const m1s: Device = { ...PI5, id: "m1s", name: "Hardkernel ODROID-M1S", widthMm: 90, depthMm: 65, board: { ...PI5.board!, layoutId: "odroid-m1s", cableSide: "right" } };
+    expect(plateHardware("odroid-m1s").map((l) => l.count)).toEqual([PLATE_SCREWS, PLATE_SCREWS, 4, 4]);
+    const list = printListFor({ shelfId: TRAY_125.id, startU: 1, placedDevices: [{ deviceId: m1s.id, xPositionMm: 0 }] }, new Map([[m1s.id, m1s]]), 125);
+    expect(list.print[1]).toMatchObject({ label: "Carrier plate, ODROID-M1S layout", href: "/downloads/leftfootlabs-carrier-plate-odroid-m1s.stl" });
   });
 
   it("has no plates or hardware for a shelf without boards", () => {
     const list = printListFor({ shelfId: TRAY_125.id, startU: 1, placedDevices: [{ deviceId: PLAIN.id, xPositionMm: 10 }] }, devices, 125);
     expect(list.print).toHaveLength(1);
-    expect(list.hardware).toEqual([]);
+    expect(list.print[0].hardware).toBeUndefined();
   });
 });

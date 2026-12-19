@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-19 (evening) — Hardware Under Each Plate
+
+### Summary
+The print list now puts each carrier plate's inserts and screws under that
+plate, so each board's mounting can be settled on its own. A faceplate
+holding an ODROID-N2+ and a Le Potato used to show one pile of hardware.
+
+### Changed
+- **Print list:** a carrier plate line for each board (two boards on the
+  same layout get a line each), with that plate's hardware listed beneath
+  it: 2 M3 inserts and 2 M3 × 6mm screws for the plate, then the board's
+  own: M2.5 inserts and screws on standoffs, or the layout's longer screws
+  on a heatsink. The separate Hardware list is gone.
+
+### Fixed
+- **The N2+'s screw line** read as if the M3 × 12mm screws went into
+  inserts. It now says they self-tap into the posts' Ø2.5 pilot holes, no
+  inserts.
+
 ## 2026-12-19 (afternoon) — ODROID-N2+ on Its Own Heatsink
 
 ### Summary

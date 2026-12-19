@@ -912,7 +912,8 @@ a {
 
 /* The print list under a generated faceplate: every file and part the
    shelf needs, one per line with its count, so the tray, plates and
-   hardware aren't lost in the paragraph below it. */
+   hardware aren't lost in the paragraph below it. Each carrier plate
+   lists its own hardware beneath it. */
 .print-list {
   margin: 0.75rem 0 1rem;
   padding: 0.75rem 1rem;
@@ -935,11 +936,6 @@ a {
   font-size: 1rem;
 }
 
-.print-list-heading--minor {
-  margin-top: 0.5rem;
-  font-size: 0.9rem;
-}
-
 .print-list-count {
   display: inline-block;
   min-width: 2.5rem;
@@ -949,4 +945,13 @@ a {
 
 .print-list-note {
   opacity: 0.75;
+}
+
+/* A carrier plate's own inserts and screws, indented under it so each
+   board's mounting reads on its own. */
+.print-list ul.print-list-hardware {
+  margin: 0.15rem 0 0.35rem 2.5rem;
+  padding-left: 0.75rem;
+  border-left: 1px solid var(--accent-amber);
+  font-size: 0.92rem;
 }

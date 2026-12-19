@@ -4,8 +4,8 @@ import { trayDownloadPath, type TrayDepth } from "./trayFit";
 
 // Everything a shelf needs besides its faceplate, in one list, so the
 // extra parts don't get lost in the text around the download button:
-// the tray to print, a carrier plate for each bare board, and the
-// hardware that holds them together.
+// the tray to print, and a carrier plate for each bare board with the
+// hardware that holds that plate and its board, listed under it.
 //
 // The hardware:
 // - Each carrier plate bolts to the tray with M3 screws into M3 heat-set
@@ -16,8 +16,8 @@ import { trayDownloadPath, type TrayDepth } from "./trayFit";
 //   inserts in the plate's standoffs, one per mounting hole.
 // - A board on its own heatsink (the ODROID-N2+) needs no inserts: longer
 //   M3 screws, in place of the board's own, go through the board and the
-//   heatsink's threaded holes into the plate's posts (the layout names
-//   the screw).
+//   heatsink's threaded holes and cut their own thread in the plate's
+//   posts' plain pilot holes (the layout names the screw).
 // Screw lengths: an M3 × 6mm screw passes the 3mm plate and takes 3mm of
 // the 4mm insert; an M2.5 × 6mm screw passes a 1.2–1.6mm board and takes
 // about 4mm of insert, inside the standoff's 4.8mm pilot hole.
@@ -35,11 +35,33 @@ export interface PrintLine {
   count: number;
   href?: string; // a file to download
   note?: string;
+  hardware?: PrintLine[]; // a carrier plate's own inserts and screws
 }
 
 export interface PrintList {
-  print: PrintLine[]; // printed parts besides the faceplate
-  hardware: PrintLine[];
+  print: PrintLine[]; // printed parts besides the faceplate; each carrier plate carries its hardware
+}
+
+// The inserts and screws for one plate and the board on it.
+export function plateHardware(layoutId: string): PrintLine[] {
+  const layout = boardLayoutById(layoutId);
+  if (!layout) return [];
+  const holes = layout.holes.length;
+  const hardware: PrintLine[] = [
+    { label: M3_INSERT, count: PLATE_SCREWS, note: "in the tray's footholds under this plate" },
+    { label: M3_SCREW, count: PLATE_SCREWS, note: "plate to tray" },
+  ];
+  if (layout.mount.kind === "standoffs") {
+    hardware.push({ label: M25_INSERT, count: holes, note: "in the plate's standoffs" });
+    hardware.push({ label: M25_SCREW, count: holes, note: "board to plate" });
+  } else {
+    hardware.push({
+      label: layout.mount.screw,
+      count: holes,
+      note: `self-tapping into the posts' Ø${layout.mount.pilotDiameterMm} pilot holes, no inserts; in place of the board's own screws, through board and heatsink`,
+    });
+  }
+  return hardware;
 }
 
 export function printListFor(placement: PlacedShelf, devicesById: Map<string, Device>, trayDepth: TrayDepth | null): PrintList {
@@ -48,46 +70,20 @@ export function printListFor(placement: PlacedShelf, devicesById: Map<string, De
     print.push({ label: `leftfootLabs tray, ${trayDepth}mm`, count: 1, href: trayDownloadPath(trayDepth), note: "print once; faceplates swap" });
   }
 
-  // Plates by layout, with the boards on each, in the order they're placed.
-  const plates = new Map<string, { count: number; holes: number; boards: string[] }>();
+  // A carrier plate for each board, in the order they're placed, each with
+  // its own hardware, so each board's mounting can be settled on its own
+  // (a faceplate can hold boards that mount in different ways).
   for (const placed of placement.placedDevices) {
     const device = devicesById.get(placed.deviceId);
     const layout = device?.board ? boardLayoutById(device.board.layoutId) : undefined;
     if (!device || !layout) continue;
-    const entry = plates.get(layout.id) ?? { count: 0, holes: 0, boards: [] };
-    entry.count++;
-    entry.holes += layout.holes.length;
-    entry.boards.push(device.name);
-    plates.set(layout.id, entry);
-  }
-
-  let plateCount = 0;
-  let boardHoles = 0; // on standoffs: an M2.5 insert and screw each
-  const heatsinkScrews = new Map<string, number>(); // on a heatsink: a longer M3 each, by label
-  for (const [layoutId, entry] of plates) {
-    const layout = boardLayoutById(layoutId)!;
     print.push({
       label: `Carrier plate, ${layout.name}`,
-      count: entry.count,
+      count: 1,
       href: carrierPlateDownloadPath(layout),
-      note: entry.boards.join(", "),
+      note: device.name,
+      hardware: plateHardware(layout.id),
     });
-    plateCount += entry.count;
-    if (layout.mount.kind === "standoffs") boardHoles += entry.holes;
-    else heatsinkScrews.set(layout.mount.screw, (heatsinkScrews.get(layout.mount.screw) ?? 0) + entry.holes);
   }
-
-  const hardware: PrintLine[] = [];
-  if (plateCount > 0) {
-    hardware.push({ label: M3_INSERT, count: plateCount * PLATE_SCREWS, note: "in the tray's footholds under each plate" });
-    hardware.push({ label: M3_SCREW, count: plateCount * PLATE_SCREWS, note: "plate to tray" });
-    if (boardHoles > 0) {
-      hardware.push({ label: M25_INSERT, count: boardHoles, note: "in the plates' standoffs" });
-      hardware.push({ label: M25_SCREW, count: boardHoles, note: "board to plate" });
-    }
-    for (const [label, count] of heatsinkScrews) {
-      hardware.push({ label, count, note: "in place of the board's own screws: through board and heatsink into the plate's posts" });
-    }
-  }
-  return { print, hardware };
+  return { print };
 }

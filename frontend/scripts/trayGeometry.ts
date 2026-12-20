@@ -1,6 +1,7 @@
 import Module, { type Manifold as ManifoldT, type ManifoldToplevel } from "manifold-3d";
 import {
   FACE_WIDTH,
+  FACEPLATE_KEY_HEIGHT,
   FLOOR_THICKNESS,
   GRID_BOSS_RISE,
   SLOT_BOTTOM_Z,
@@ -75,6 +76,12 @@ const GRID_EVERY_ROWS = 4; // even, so every grid row is an unshifted honeycomb 
 export const GRID_BOSS_DIAMETER = 9;
 export const GRID_PILOT_DIAMETER = 4.5;
 export const GRID_PILOT_DEPTH = 4.8;
+// A shallow lead-in at the top of each pilot hole, 0.1mm wider all round
+// and 0.25mm deep: it starts the insert straight and takes the plastic
+// it pushes up, so the inserts don't stand proud by different amounts.
+// The boss keeps its 9mm.
+export const GRID_PILOT_LEAD_IN_DIAMETER = GRID_PILOT_DIAMETER + 0.2;
+export const GRID_PILOT_LEAD_IN_DEPTH = 0.25;
 // Solid floor kept around each boss before the honeycomb starts again.
 const GRID_BOSS_MARGIN = 1.5;
 
@@ -253,12 +260,22 @@ export async function generateTray(depth: TrayDepth): Promise<ManifoldT> {
       bossHeight - GRID_PILOT_DEPTH,
     ])
   );
+  const leadIns = gridPoints(depth).map(([x, y]) =>
+    Manifold.cylinder(GRID_PILOT_LEAD_IN_DEPTH + OVERCUT, GRID_PILOT_LEAD_IN_DIAMETER / 2, GRID_PILOT_LEAD_IN_DIAMETER / 2, 48).translate([
+      x,
+      y,
+      bossHeight - GRID_PILOT_LEAD_IN_DEPTH,
+    ])
+  );
 
   const body = Manifold.union([floor, wall, mirrored(wall), cornerBlock, mirrored(cornerBlock), ear, mirrored(ear), ...bosses]);
 
   // Faceplate slots: open at the top and toward the face, so the plate's
   // tabs drop straight down into them.
   const slot = box(FACE_WIDTH / 2 - OVERCUT, SLOT_OUTER_X, SLOT_FRONT_Y, SLOT_FRONT_Y + SLOT_WIDTH, SLOT_BOTTOM_Z, H + OVERCUT);
+  // Key cuts: the top of the flange in front of each slot, from the face
+  // edge to the slot's end, where the faceplate's keys sit.
+  const keyCut = box(FACE_WIDTH / 2 - OVERCUT, SLOT_OUTER_X, -OVERCUT, SLOT_FRONT_Y + OVERCUT, H - FACEPLATE_KEY_HEIGHT, H + OVERCUT);
 
   // Ear slots: a stadium drawn in the X–Z plane, extruded through the ear
   // (rotating the extrusion so it runs along Y).
@@ -291,7 +308,7 @@ export async function generateTray(depth: TrayDepth): Promise<ManifoldT> {
   const inside = (side: 1 | -1) => markShape(side).translate([WALL_INNER_X - OVERCUT, 0, 0]);
   const marks = [outside(1), mirrored(outside(-1)), inside(1), mirrored(inside(-1))];
 
-  const tray = body.subtract(Manifold.union([slot, mirrored(slot), ...earSlots, ...vents, ...pilots, ...marks]));
+  const tray = body.subtract(Manifold.union([slot, mirrored(slot), keyCut, mirrored(keyCut), ...earSlots, ...vents, ...pilots, ...leadIns, ...marks]));
   if (tray.status() !== "NoError") throw new Error(`Tray geometry is invalid: ${tray.status()}`);
   return tray;
 }

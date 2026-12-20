@@ -67,6 +67,13 @@ export const SLOT_WIDTH = TAB_THICKNESS + FIT_CLEARANCE; // 2.3mm, front to back
 // Centre the slot on the tab so the clearance splits evenly in front of
 // and behind it. The plate's front face is flush with the tray's front.
 export const SLOT_FRONT_Y = FACEPLATE_THICKNESS - TAB_THICKNESS - FIT_CLEARANCE / 2; // 2.85
+// The faceplate is keyed so it only goes in one way up and facing
+// forward: the top 5mm of the tray's flange in front of each slot is cut
+// away, and the faceplate carries that block instead, in front of each tab
+// (FIT_CLEARANCE shorter, so it clears the cut's floor). Upside down, the
+// keys meet the flanges' intact lower part and the plate can't drop in. A
+// faceplate made before the key still fits the keyed tray.
+export const FACEPLATE_KEY_HEIGHT = 5;
 // The slots stop at the floor surface — the same surface the plate
 // stands on — so nothing is cut into the floor.
 export const SLOT_BOTTOM_Z = FLOOR_THICKNESS; // 2.5

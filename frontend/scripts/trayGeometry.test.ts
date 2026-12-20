@@ -10,6 +10,8 @@ import {
   GRID_BOSS_DIAMETER,
   GRID_PILOT_DEPTH,
   GRID_PILOT_DIAMETER,
+  GRID_PILOT_LEAD_IN_DEPTH,
+  GRID_PILOT_LEAD_IN_DIAMETER,
   floorHoles,
   generateTray,
   gridPoints,
@@ -24,6 +26,7 @@ import type { Keystone, PlacedShelf, Shelf } from "../src/lib/api";
 import {
   FACE_WIDTH,
   FACEPLATE_HEIGHT,
+  FACEPLATE_KEY_HEIGHT,
   FACEPLATE_THICKNESS,
   FIT_CLEARANCE,
   FLOOR_THICKNESS,
@@ -110,6 +113,16 @@ describe.each(TRAY_DEPTHS)("tray geometry, %imm deep", (depth) => {
     }
   });
 
+  it("cuts the top 5mm of the flange in front of each slot away for the faceplate's key, and keeps the flange below it", () => {
+    const flangeX = (FACE_WIDTH / 2 + SLOT_OUTER_X) / 2;
+    for (const side of [-1, 1]) {
+      expect(solidAt(side * flangeX, SLOT_FRONT_Y / 2, TRAY_HEIGHT - 0.3)).toBe(false); // key cut, at the top
+      expect(solidAt(side * flangeX, SLOT_FRONT_Y / 2, TRAY_HEIGHT - FACEPLATE_KEY_HEIGHT + 0.3)).toBe(false); // ...5mm down
+      expect(solidAt(side * flangeX, SLOT_FRONT_Y / 2, TRAY_HEIGHT - FACEPLATE_KEY_HEIGHT - 0.3)).toBe(true); // flange below it
+      expect(solidAt(side * (SLOT_OUTER_X + 0.5), SLOT_FRONT_Y / 2, TRAY_HEIGHT - 0.3)).toBe(true); // stops at the slot's end
+    }
+  });
+
   it("matches the planned floor exactly: open at every hole centre, solid around the grid bosses", () => {
     // Every cell centre is either a hole in the 2D plan — and then the
     // real floor is open there — or under a grid boss's solid margin (or
@@ -156,6 +169,20 @@ describe.each(TRAY_DEPTHS)("tray geometry, %imm deep", (depth) => {
       expect(solidAt(x, y, top - 0.5)).toBe(false); // pilot hole, open at the top
       expect(solidAt(x, y, top - GRID_PILOT_DEPTH + 0.2)).toBe(false); // ...4.8mm deep
       expect(solidAt(x, y, top - GRID_PILOT_DEPTH - 0.3)).toBe(true); // blind: solid floor under it
+    }
+  });
+
+  it("gives each pilot hole a lead-in 0.1mm wider all round and 0.25mm deep, inside the 9mm boss", async () => {
+    // The lead-in is a 0.1mm ring: probed with a 0.02mm cube.
+    const wasm = await loadManifold();
+    const fineAt = (x: number, y: number, z: number) => tray.intersect(wasm.Manifold.cube([0.02, 0.02, 0.02], true).translate([x, y, z])).volume() > 0;
+    const top = FLOOR_THICKNESS + GRID_BOSS_RISE;
+    expect([GRID_PILOT_LEAD_IN_DIAMETER, GRID_PILOT_LEAD_IN_DEPTH]).toEqual([GRID_PILOT_DIAMETER + 0.2, 0.25]);
+    const ring = (GRID_PILOT_DIAMETER + GRID_PILOT_LEAD_IN_DIAMETER) / 4; // between the hole's edge and the lead-in's
+    for (const [x, y] of gridPoints(depth)) {
+      expect(fineAt(x + ring, y, top - 0.1)).toBe(false); // lead-in, at the top
+      expect(fineAt(x + ring, y, top - GRID_PILOT_LEAD_IN_DEPTH - 0.1)).toBe(true); // the hole's own wall below it
+      expect(solidAt(x + GRID_BOSS_DIAMETER / 2 - 0.2, y, top - 0.1)).toBe(true); // the boss's outside untouched
     }
   });
 
@@ -288,6 +315,13 @@ describe("faceplate + tray, assembled", () => {
     expect(min[1]).toBeCloseTo(0, 3); // front faces flush (STL stores 32-bit floats)
     expect(max[2]).toBeCloseTo(TRAY_HEIGHT, 3); // tops flush
     expect(trays.get(depth)!.intersect(plate).volume()).toBeLessThan(1e-6);
+  });
+
+  it.each(TRAY_DEPTHS)("won't go into the %imm tray upside down: the keys meet the flanges", (depth) => {
+    // Turned over about its front-to-back axis, in place.
+    const mid = SLOT_BOTTOM_Z + FACEPLATE_HEIGHT / 2;
+    const upsideDown = plate.translate([0, 0, -mid]).rotate([0, 180, 0]).translate([0, 0, mid]);
+    expect(trays.get(depth)!.intersect(upsideDown).volume()).toBeGreaterThan(1);
   });
 
   it.each(TRAY_DEPTHS)("is held by the %imm tray's slots: shifted 0.6mm any way it would collide", (depth) => {

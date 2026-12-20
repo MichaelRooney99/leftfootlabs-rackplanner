@@ -9,7 +9,7 @@ import {
   DEVICE_CUTOUT_CLEARANCE,
   KEYSTONE_CAGE_DEPTH,
 } from "./faceplateGeneration";
-import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_THICKNESS, FIT_CLEARANCE, TAB_THICKNESS } from "./trayFit";
+import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_KEY_HEIGHT, FACEPLATE_THICKNESS, FIT_CLEARANCE, TAB_THICKNESS } from "./trayFit";
 import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
 
 const { cuboid } = primitives;
@@ -111,9 +111,12 @@ function openEdges(geometry: Geom3): number {
 
 // The plain plate, worked out by hand: the 5mm body between the flanges
 // (less the fit play), plus a 2mm-thick tab at each end reaching 4.5mm
-// past the face.
+// past the face, and a key in front of each tab at the top, 3mm thick and
+// FIT_CLEARANCE short of the tray's 5mm key cut.
 const play = FIT_CLEARANCE / 2;
-const plainVolume = (FACE_WIDTH - 2 * play) * H * FACEPLATE_THICKNESS + 2 * (4.5 + play) * H * TAB_THICKNESS;
+const KEY_HEIGHT = FACEPLATE_KEY_HEIGHT - FIT_CLEARANCE; // 4.7
+const keyVolume = (4.5 + play) * KEY_HEIGHT * (FACEPLATE_THICKNESS - TAB_THICKNESS);
+const plainVolume = (FACE_WIDTH - 2 * play) * H * FACEPLATE_THICKNESS + 2 * (4.5 + play) * H * TAB_THICKNESS + 2 * keyVolume;
 
 describe("generateFaceplateGeometry — the plate", () => {
   it("throws for a shelf with no measured usable width, rather than guessing one", () => {
@@ -186,7 +189,7 @@ describe("keystone cages", () => {
   it("never cuts into the tab, even for a pair at the keystone edge margin", () => {
     const plate = generate(placement([[PAIR, 1.3]]));
     const tabOnly = booleans.intersect(plate, cuboid({ size: [10, 100, 100], center: [-5 + play, 0, 0] }));
-    expect(measurements.measureVolume(tabOnly)).toBeCloseTo((4.5 + play) * H * TAB_THICKNESS, 3);
+    expect(measurements.measureVolume(tabOnly)).toBeCloseTo((4.5 + play) * H * TAB_THICKNESS + keyVolume, 3);
   });
 
   it("merges neighbouring keystones' cages into one block with a shared wall", () => {

@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-20 (evening) — Keyed faceplate and insert lead-ins
+
+### Summary
+The faceplate now only goes into the tray one way up, and each grid
+boss's insert hole gets a shallow lead-in. Both come from a fit test where
+a faceplate went in upside down.
+
+### Added
+- **Faceplate key**: the top 5mm of the tray's flange in front of each
+  slot is cut away, and the faceplate carries that block instead, in
+  front of each tab (4.7mm tall, the fit clearance short of the cut).
+  Upside down, the keys meet the flanges and the plate can't drop in.
+- **Insert lead-ins**: every grid boss's pilot hole opens to a Ø4.7 ×
+  0.25mm lead-in at the top (0.1mm wider all round), to start the insert
+  straight and take the plastic it pushes up, so the inserts stand proud
+  by less varying amounts. The boss stays Ø9.
+
+### Changed
+- All four tray STLs regenerated. Faceplates made before the key still fit
+  the new trays; new, keyed faceplates don't fit trays printed before
+  this change.
+
 ## 2026-12-20 — LattePanda IOTA, V1, 2 Alpha, 2 Delta, Sigma and Sigma 2
 
 ### Summary

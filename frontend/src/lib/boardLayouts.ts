@@ -425,7 +425,114 @@ export const RADXA_ROCK_5B: BoardLayout = {
   standInPorts: { boardName: "Radxa ROCK 5B", fromMm: -46.88, toMm: 47.92, topMm: 18.2, overhangMm: 3.81 },
 };
 
-export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S, LIBRE_LA_FRITE, ODROID_N2_PLUS, LATTEPANDA_3_DELTA, ORANGE_PI_ZERO_3, ORANGE_PI_5, ORANGE_PI_5_PLUS, RADXA_ROCK_5B];
+// LattePanda IOTA and V1, ports to the front at their RJ45 end. One plate
+// for both: the IOTA keeps the V1's board and the positions of its
+// connectors. From LattePanda's own 3D models (IOTA 2025-09, V1 2019) and
+// KiCad footprint: 88 × 70mm, 1.0mm thick, corners 1.5mm round, Ø3.3 holes
+// 63 × 81mm apart, 3.5mm in from every edge. 10mm standoffs: parts under
+// the boards reach 4.09mm (IOTA) and 3.91 (V1). 6.4mm across, like the
+// Pi's, 0.3mm inside the edge; the nearest part underneath is 4.0mm from
+// a hole's centre.
+//
+// The stand-in's ports are the IOTA's, seen from the front, left to right:
+// indicator LEDs, the TF card slot, the audio jack, USB-C power, the RJ45,
+// which is the tallest, 14.23mm above the underside; the USB-C reaches
+// 2.2mm past the port edge. The USB stack, USB-A and HDMI face the back.
+export const LATTEPANDA_IOTA: BoardLayout = {
+  id: "lattepanda-iota",
+  name: "LattePanda IOTA / V1 layout",
+  widthMm: 70,
+  depthMm: 88,
+  holes: [
+    [3.5, 3.5],
+    [66.5, 3.5],
+    [3.5, 84.5],
+    [66.5, 84.5],
+  ],
+  holeDiameterMm: 3.3,
+  pcbThicknessMm: 1,
+  cornerRadiusMm: 1.5,
+  notches: [],
+  mount: { kind: "standoffs", heightMm: 10, diameterMm: 6.4 },
+  sources: ["https://github.com/LattePandaTeam/LattePanda-3D-Models", "https://docs.lattepanda.com/content/iota_edition/specification/"],
+  standInPorts: { boardName: "LattePanda IOTA", fromMm: -26.73, toMm: 26.74, topMm: 14.23, overhangMm: 2.2 },
+};
+
+// LattePanda 2 Alpha and 2 Delta, ports to the front at their RJ45/HDMI
+// end. One plate for both: LattePanda's KiCad library gives them a single
+// footprint, and its 3D models (Alpha 2026-11, 2 Delta 2018) agree: 115 ×
+// 78mm, 1.2mm thick, corners 3mm round, Ø3.2 holes 71 × 108mm apart, 3.5mm
+// in from every edge. The RJ45 sits down through a notch in the port edge,
+// 15mm across and 10.4mm deep, as on the 3 Delta. 10mm standoffs: parts
+// under the boards reach 3.93mm (Alpha) and 4.78 (2 Delta). 5.6mm across;
+// the nearest part underneath is 3.22mm from a hole's centre (an M.2
+// socket on the Alpha).
+//
+// The stand-in's ports are the Alpha's, seen from the front, left to
+// right: USB-C, the audio jack (the 2 Delta has none), the RJ45, HDMI. The
+// RJ45 is the tallest, 9.75mm above the underside; the audio jack reaches
+// 1.99mm past the port edge. Three USB-A face the back.
+export const LATTEPANDA_ALPHA: BoardLayout = {
+  id: "lattepanda-alpha",
+  name: "LattePanda 2 Alpha / 2 Delta layout",
+  widthMm: 78,
+  depthMm: 115,
+  holes: [
+    [3.5, 3.5],
+    [74.5, 3.5],
+    [3.5, 111.5],
+    [74.5, 111.5],
+  ],
+  holeDiameterMm: 3.2,
+  pcbThicknessMm: 1.2,
+  cornerRadiusMm: 3,
+  notches: [
+    [33.31, 0, 48.29, 2.79],
+    [34.14, 2.79, 47.45, 10.37],
+  ],
+  mount: { kind: "standoffs", heightMm: 10, diameterMm: 5.6 },
+  sources: ["https://github.com/LattePandaTeam/LattePanda-3D-Models", "https://docs.lattepanda.com/content/alpha_edition/powering/"],
+  standInPorts: { boardName: "LattePanda 2 Alpha", fromMm: -29.5, toMm: 29.5, topMm: 9.75, overhangMm: 1.99 },
+};
+
+// LattePanda Sigma and Sigma 2, ports to the front along one 146mm edge
+// (the RJ45s'). One plate for both: the Sigma 2 keeps the Sigma's board,
+// and LattePanda's 3D models (Sigma 2023, Sigma 2 2026) agree: 146.07 ×
+// 101.62mm, 1.6mm thick, corners 2mm round, a notch 10.5mm across and 2mm
+// deep in the back edge. The Ø3.5 holes aren't square: from the RJ45 edge's
+// left corner, 3.34 and 3.85mm in on the left, 142.89 on the right, 3.19 to
+// 3.37mm back from the port edge and 98.32 to 98.43 at the back. The metal
+// plate drawing LattePanda ships with the Sigma has the same spacing.
+// 10mm standoffs: parts under the boards reach 6.0mm (Sigma 2) and 6.64
+// (the Sigma's RJ45s, which sit down through the board). 5.6mm across, so
+// they stay 0.39mm inside the port edge at the hole nearest it; the nearest
+// part underneath is 3.13mm from a hole's centre.
+//
+// The stand-in's ports are the Sigma 2's, seen from the front, left to
+// right: the audio jack, a USB stack, the two RJ45s, HDMI, USB-C, the DC
+// jack and a power connector. The USB stack is the tallest, 17.84mm above
+// the underside; the audio jack reaches 3.34mm past the port edge.
+export const LATTEPANDA_SIGMA: BoardLayout = {
+  id: "lattepanda-sigma",
+  name: "LattePanda Sigma / Sigma 2 layout",
+  widthMm: 146.07,
+  depthMm: 101.62,
+  holes: [
+    [3.34, 3.37],
+    [142.89, 3.19],
+    [3.85, 98.32],
+    [142.89, 98.43],
+  ],
+  holeDiameterMm: 3.5,
+  pcbThicknessMm: 1.6,
+  cornerRadiusMm: 2,
+  notches: [[8.93, 99.62, 19.46, 101.62]],
+  mount: { kind: "standoffs", heightMm: 10, diameterMm: 5.6 },
+  sources: ["https://github.com/LattePandaTeam/LattePanda-3D-Models", "https://docs.lattepanda.com/content/sigma2_edition/specification/"],
+  standInPorts: { boardName: "LattePanda Sigma 2", fromMm: -65.85, toMm: 64.58, topMm: 17.84, overhangMm: 3.34 },
+};
+
+export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S, LIBRE_LA_FRITE, ODROID_N2_PLUS, LATTEPANDA_3_DELTA, ORANGE_PI_ZERO_3, ORANGE_PI_5, ORANGE_PI_5_PLUS, RADXA_ROCK_5B, LATTEPANDA_IOTA, LATTEPANDA_ALPHA, LATTEPANDA_SIGMA];
 
 // Where each layout's printed parts are served from (public/downloads →
 // site root); scripts/generate-carrier-plates.ts writes them there.

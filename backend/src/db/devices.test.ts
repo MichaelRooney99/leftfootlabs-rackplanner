@@ -239,7 +239,7 @@ describe("device row -> Device shape", () => {
 
     it("names the same layouts the plate generator has (frontend/src/lib/boardLayouts.ts)", () => {
       // The same list as the frontend's own test. Change both together.
-      expect([...BOARD_LAYOUT_IDS]).toEqual(["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3", "orange-pi-5", "orange-pi-5-plus", "radxa-rock-5b"]);
+      expect([...BOARD_LAYOUT_IDS]).toEqual(["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3", "orange-pi-5", "orange-pi-5-plus", "radxa-rock-5b", "lattepanda-iota", "lattepanda-alpha", "lattepanda-sigma"]);
     });
 
     it("seeds the boards that share the Raspberry Pi plate, all from the makers' own models and pages", () => {
@@ -414,6 +414,40 @@ describe("device row -> Device shape", () => {
         board: { layoutId: "radxa-rock-5b", cableSide: "none", partsAboveMm: 16.45, partsBelowMm: 3.93, ports: { fromMm: -46.95, toMm: 48.06, bottomMm: -2.11, topMm: 18.05 } },
       });
       expect(roomAboveBoardMm("radxa-rock-5b")).toBeCloseTo(24.1, 9);
+    });
+
+    it("seeds the LattePanda IOTA and V1 on one plate, and the 2 Alpha and 2 Delta on another", () => {
+      expect(getDevice("lattepanda-iota")).toMatchObject({
+        manufacturer: "LattePanda", widthMm: 70, depthMm: 88, wattage: 15,
+        board: { layoutId: "lattepanda-iota", cableSide: "none", partsAboveMm: 15.57, partsBelowMm: 4.09, ports: { fromMm: -26.73, toMm: 26.74, bottomMm: -0.16, topMm: 14.23 } },
+      });
+      expect(getDevice("lattepanda-v1")).toMatchObject({
+        widthMm: 70, depthMm: 88, wattage: 6,
+        board: { layoutId: "lattepanda-iota", partsAboveMm: 16.56, partsBelowMm: 3.91 },
+      });
+      expect(getDevice("lattepanda-alpha")).toMatchObject({
+        widthMm: 78, depthMm: 115, wattage: 36,
+        board: { layoutId: "lattepanda-alpha", cableSide: "none", partsAboveMm: 9.47, partsBelowMm: 3.93, ports: { fromMm: -29.5, toMm: 29.5, bottomMm: -1.75, topMm: 9.75 } },
+      });
+      expect(getDevice("lattepanda-delta-2")).toMatchObject({
+        widthMm: 78, depthMm: 115, wattage: 24,
+        board: { layoutId: "lattepanda-alpha", partsAboveMm: 8.49, partsBelowMm: 4.78 },
+      });
+      expect(roomAboveBoardMm("lattepanda-iota")).toBeCloseTo(24.7, 9);
+      expect(roomAboveBoardMm("lattepanda-alpha")).toBeCloseTo(24.5, 9);
+    });
+
+    it("seeds the LattePanda Sigma and Sigma 2 on one plate", () => {
+      expect(getDevice("lattepanda-sigma")).toMatchObject({
+        manufacturer: "LattePanda", widthMm: 146, depthMm: 101.6, wattage: 60,
+        board: { layoutId: "lattepanda-sigma", cableSide: "none", partsAboveMm: 22.6, partsBelowMm: 6.64, ports: { fromMm: -66.22, toMm: 73.99, bottomMm: -6.64, topMm: 18 } },
+      });
+      expect(getDevice("lattepanda-sigma-2")).toMatchObject({
+        widthMm: 146, depthMm: 101.6, wattage: 95,
+        board: { layoutId: "lattepanda-sigma", cableSide: "none", partsAboveMm: 19.76, partsBelowMm: 6, ports: { fromMm: -65.85, toMm: 64.58, bottomMm: -1.75, topMm: 17.84 } },
+      });
+      // 38.7 - (3 + 10) - 1.6: the Sigma's cooler (22.6) fits with 1.5mm to spare
+      expect(roomAboveBoardMm("lattepanda-sigma")).toBeCloseTo(24.1, 9);
     });
 
     it("keeps boards out of the Catalog until the planner can place them (seeded as pending)", () => {

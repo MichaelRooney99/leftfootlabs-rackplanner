@@ -110,7 +110,7 @@ describe("GET /api/devices — real request through the actual Express app", () 
     process.env.RACKPLANNER_SHOW_PENDING_BOARDS = "1";
     try {
       const shown = boards((await request(app).get("/api/devices")).body);
-      expect(shown).toHaveLength(22);
+      expect(shown).toHaveLength(28);
       expect(shown.every((d: any) => d.category === "sbc" && d.status === "pending")).toBe(true);
       expect((await request(app).get("/api/devices/raspberry-pi-5")).body.board.layoutId).toBe("raspberry-pi-model-b");
     } finally {

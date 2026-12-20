@@ -67,7 +67,7 @@ export function assertFitsATray(id: string, depthMm: number, heightMm: number | 
 // frontend/src/lib/boardLayouts.ts; the catalog only names a layout by
 // id. These are those ids. Keep the two lists in step (the tests on each
 // side check them).
-export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3", "orange-pi-5", "orange-pi-5-plus", "radxa-rock-5b"] as const;
+export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3", "orange-pi-5", "orange-pi-5-plus", "radxa-rock-5b", "lattepanda-iota", "lattepanda-alpha", "lattepanda-sigma"] as const;
 export type BoardLayoutId = (typeof BOARD_LAYOUT_IDS)[number];
 
 // Each layout's board thickness and how high the board's underside sits
@@ -85,6 +85,9 @@ const BOARD_LAYOUT_PCB_THICKNESS_MM: Record<BoardLayoutId, number> = {
   "orange-pi-5": 1.2,
   "orange-pi-5-plus": 1.6,
   "radxa-rock-5b": 1.6,
+  "lattepanda-iota": 1,
+  "lattepanda-alpha": 1.2,
+  "lattepanda-sigma": 1.6,
 };
 export const BOARD_LAYOUT_STANDOFF_MM: Record<BoardLayoutId, number> = {
   "raspberry-pi-model-b": 5,
@@ -96,6 +99,9 @@ export const BOARD_LAYOUT_STANDOFF_MM: Record<BoardLayoutId, number> = {
   "orange-pi-5": 10,
   "orange-pi-5-plus": 10,
   "radxa-rock-5b": 10,
+  "lattepanda-iota": 10,
+  "lattepanda-alpha": 10,
+  "lattepanda-sigma": 10,
 };
 const HEATSINK_LAYOUTS: BoardLayoutId[] = ["odroid-n2-plus"];
 
@@ -290,7 +296,138 @@ const BOARDS: SeedBoard[] = [
     partsAboveMm: 11.65,
     partsBelowMm: 5.7,
     ports: [-30.42, 29.42, -1.69, 9.69],
+  },  {
+    // LattePanda IOTA: 88 x 70mm, no weight given. 15W: LattePanda's own
+    // full-load figure (4W idle, BIOS defaults). From LattePanda's model:
+    // parts 15.57mm above (the USB stack) and 4.09 below (the RJ45's pins).
+    // Ports out of the RJ45 end: LEDs, TF card, audio, USB-C power, RJ45;
+    // the USB stack, USB-A and HDMI out the back, so no cable room at the
+    // sides.
+    id: "lattepanda-iota",
+    name: "LattePanda IOTA",
+    manufacturerId: "lattepanda",
+    widthMm: 70,
+    depthMm: 88,
+    weightKg: null,
+    wattage: 15,
+    sourceUrl: "https://docs.lattepanda.com/content/iota_edition/specification/",
+    boardLayoutId: "lattepanda-iota",
+    cableSide: "none",
+    partsAboveMm: 15.57,
+    partsBelowMm: 4.09,
+    ports: [-26.73, 26.74, -0.16, 14.23],
   },
+  {
+    // LattePanda V1, the original: 88 x 70mm, no weight from LattePanda. 6W:
+    // LattePanda's own full-load figure (2.5W idle). From LattePanda's model
+    // (2019): parts 16.56mm above (the USB stack) and 3.91 below. Ports out
+    // of the RJ45 end: micro-USB power, the audio jack, RJ45; the USB stack,
+    // USB-A and HDMI out the back. Same board and holes as the IOTA.
+    id: "lattepanda-v1",
+    name: "LattePanda V1",
+    manufacturerId: "lattepanda",
+    widthMm: 70,
+    depthMm: 88,
+    weightKg: null,
+    wattage: 6,
+    sourceUrl: "https://www.lattepanda.com/lattepanda-v1",
+    boardLayoutId: "lattepanda-iota",
+    cableSide: "none",
+    partsAboveMm: 16.56,
+    partsBelowMm: 3.91,
+    ports: [-26, 26.75, 0.1, 13.93],
+  },
+  {
+    // LattePanda 2 Alpha: 115 x 78mm, no weight given. 36W: the supply
+    // LattePanda specifies (12V at 3A; about 5W when lightly loaded). From
+    // LattePanda's model (2026-11): parts 9.47mm above (its fan's cover) and
+    // 3.93 below (M.2 sockets). Ports out of the RJ45/HDMI end: USB-C, audio,
+    // RJ45, HDMI; the RJ45 drops 1.75mm below the board through a notch.
+    // Three USB-A out the back, so no cable room at the sides.
+    id: "lattepanda-alpha",
+    name: "LattePanda 2 Alpha",
+    manufacturerId: "lattepanda",
+    widthMm: 78,
+    depthMm: 115,
+    weightKg: null,
+    wattage: 36,
+    sourceUrl: "https://docs.lattepanda.com/content/alpha_edition/powering/",
+    boardLayoutId: "lattepanda-alpha",
+    cableSide: "none",
+    partsAboveMm: 9.47,
+    partsBelowMm: 3.93,
+    ports: [-29.5, 29.5, -1.75, 9.75],
+  },
+  {
+    // LattePanda 2 Delta: 115 x 78mm, no weight given. 24W: the supply
+    // LattePanda specifies (12V at 2A; about 3W lightly loaded). From
+    // LattePanda's model (2018): parts 8.49mm above and 4.78 below. Ports out
+    // of the RJ45/HDMI end: USB-C, RJ45, HDMI; the RJ45 drops 1.66mm below
+    // the board. Three USB-A out the back. The Alpha's board and holes.
+    id: "lattepanda-delta-2",
+    name: "LattePanda 2 Delta",
+    manufacturerId: "lattepanda",
+    widthMm: 78,
+    depthMm: 115,
+    weightKg: null,
+    wattage: 24,
+    sourceUrl: "https://docs.lattepanda.com/content/delta_edition/powering/",
+    boardLayoutId: "lattepanda-alpha",
+    cableSide: "none",
+    partsAboveMm: 8.49,
+    partsBelowMm: 4.78,
+    ports: [-29.5, 29.5, -1.66, 9.69],
+  },
+  {
+    // LattePanda Sigma: 146 x 102mm, no bare-board weight given. 60W:
+    // LattePanda's own test with the CPU at full load (spikes higher; a 90W
+    // supply ships with it). From LattePanda's model (2023): parts 22.6mm
+    // above (its cooler) and 6.64 below (the RJ45s, which sit down through
+    // the board). Ports out of the RJ45 edge: audio, a USB stack, two RJ45s,
+    // HDMI, USB-C, the DC jack and a power connector. The cooler reaches
+    // 3.53mm past that edge and 1.04mm past the right-hand side (74.07 from
+    // the centre). Its cluster stops at 73.99, inside the 1mm every board's
+    // ports may run past its side, and the opening, 0.5mm beyond that, still
+    // clears the cooler by 0.42. Behind, the cooler reaches 10.3mm past the
+    // back edge, into the tray's rear allowance.
+    id: "lattepanda-sigma",
+    name: "LattePanda Sigma",
+    manufacturerId: "lattepanda",
+    widthMm: 146,
+    depthMm: 101.6,
+    weightKg: null,
+    wattage: 60,
+    sourceUrl: "https://www.lattepanda.com/forum/topic/329004",
+    boardLayoutId: "lattepanda-sigma",
+    cableSide: "none",
+    partsAboveMm: 22.6,
+    partsBelowMm: 6.64,
+    ports: [-66.22, 73.99, -6.64, 18],
+  },
+  {
+    // LattePanda Sigma 2: 146 x 102mm, no weight given. 95W: the burst
+    // limit LattePanda's BIOS sets when it's powered from the DC jack (lower
+    // on USB-C; it scales the processor's power limits to the supply).
+    // Reviews measure 4.5-5.2W idle and peaks from 38 to 79W. From LattePanda's model (2026):
+    // parts 19.76mm above (its cooler) and 6.0 below. Ports out of the RJ45
+    // edge: audio, a USB stack, two RJ45s, HDMI, USB-C, the DC jack and a
+    // power connector. The Sigma's board and holes.
+    id: "lattepanda-sigma-2",
+    name: "LattePanda Sigma 2",
+    manufacturerId: "lattepanda",
+    widthMm: 146,
+    depthMm: 101.6,
+    weightKg: null,
+    wattage: 95,
+    sourceUrl: "https://docs.lattepanda.com/content/sigma2_edition/faq/",
+    boardLayoutId: "lattepanda-sigma",
+    cableSide: "none",
+    partsAboveMm: 19.76,
+    partsBelowMm: 6,
+    ports: [-65.85, 64.58, -1.75, 17.84],
+  },
+
+
   // ── Libre Computer ── (each page: 85 x 56mm, holes 58 x 49mm; full-load power)
   {
     // AML-A311D-CC: 10W full load. Libre's model: parts 16.5mm above, 2.6 below.

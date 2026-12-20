@@ -1,5 +1,66 @@
 # Changelog
 
+## 2026-12-20 — LattePanda IOTA, V1, 2 Alpha, 2 Delta, Sigma and Sigma 2
+
+### Summary
+Six more LattePanda boards on three shared plates, from LattePanda's own
+3D models and KiCad footprints: the IOTA and the original V1 on one, the
+2 Alpha and 2 Delta on another, the Sigma and Sigma 2 on a third. All
+seeded pending.
+
+### Added
+- **LattePanda IOTA / V1 layout** (`lattepanda-iota`): 88 × 70 × 1.0mm,
+  corners 1.5mm round, Ø3.3 holes 63 × 81mm apart, 3.5mm in (LattePanda's
+  IOTA and V1 models and its KiCad footprint agree; LattePanda says the
+  IOTA keeps the V1's connector positions). 10mm standoffs, 6.4mm across
+  with M2.5 inserts. Plate 15.1g, three slots; stand-in 11.2g (the IOTA's
+  ports).
+- **LattePanda 2 Alpha / 2 Delta layout** (`lattepanda-alpha`): 115 × 78 ×
+  1.2mm, corners 3mm round, Ø3.2 holes 71 × 108mm apart, 3.5mm in (one
+  KiCad footprint for both; both models agree). The RJ45's notch, 15 ×
+  10.4mm, as on the 3 Delta. 10mm standoffs, 5.6mm across (an M.2 socket
+  3.22mm from a hole). Plate 20.5g, four slots; stand-in 16.2g (the
+  Alpha's ports).
+- **LattePanda IOTA** (pending): RJ45 end to the front (LEDs, TF card,
+  audio, USB-C power, RJ45), USB stack, USB-A and HDMI out the back; parts
+  15.57mm above, 4.09 below; 15W, LattePanda's full-load figure.
+- **LattePanda V1** (pending): RJ45 end to the front (micro-USB, audio,
+  RJ45); parts 16.56mm above, 3.91 below; 6W, LattePanda's full-load
+  figure.
+- **LattePanda 2 Alpha** (pending): RJ45/HDMI end to the front (USB-C,
+  audio, RJ45, HDMI), three USB-A out the back; parts 9.47mm above, 3.93
+  below; 36W, the supply LattePanda specifies.
+- **LattePanda 2 Delta** (pending): the same end to the front (USB-C,
+  RJ45, HDMI); parts 8.49mm above, 4.78 below; 24W, the supply LattePanda
+  specifies. Both need the 150mm tray (125.5mm on the tray).
+- **LattePanda Sigma / Sigma 2 layout** (`lattepanda-sigma`): 146.07 ×
+  101.62 × 1.6mm, corners 2mm round, a 10.5 × 2mm notch in the back edge.
+  Ø3.5 holes, deliberately off-square (both models and LattePanda's metal
+  plate drawing agree). 10mm standoffs, 5.6mm across (0.39mm inside the
+  port edge at the nearest hole). Plate 35.6g, three slots; stand-in 38.8g
+  (the Sigma 2's ports).
+- **LattePanda Sigma** (pending): the RJ45 long side to the front (audio,
+  USB stack, two RJ45s, HDMI, USB-C, DC jack, power connector); parts
+  22.6mm above (the cooler), 6.64 below (the RJ45s sit down through the
+  board); 60W, LattePanda's own full-load test. 112.1mm on the tray, so
+  the 125mm tray works.
+- **LattePanda Sigma 2** (pending): the same edge to the front; parts
+  19.76mm above, 6.0 below; 95W, the burst limit LattePanda's BIOS sets
+  on the DC jack (lower on USB-C).
+
+### Investigated
+- Some of these models build connectors as bare surface shells, not
+  solids; reading only solids dropped the IOTA's USB and HDMI shells and
+  the Alpha's RJ45, USB-A and HDMI. Measurements include them.
+- The Sigma's cooler reaches 3.53mm past the port edge and 1.04mm past
+  the right side. Its opening is cut to the 1mm past the side that every
+  board's ports may use, which still clears the cooler by 0.42mm. Behind
+  the board, the cooler reaches 10.3mm into the rear allowance.
+- The Sigma 2's draw depends on its supply: its BIOS scales the power
+  limits to how it's powered. Reviews put idle at 4.5-5.2W and peaks
+  anywhere from 38 to 79W; the 95W DC-jack burst limit is the one figure
+  from LattePanda itself.
+
 ## 2026-12-19 (late night, 4) — ROCK 5B and 5B+
 
 ### Summary

@@ -18,6 +18,9 @@ import {
   ORANGE_PI_5,
   ORANGE_PI_5_PLUS,
   RADXA_ROCK_5B,
+  LATTEPANDA_IOTA,
+  LATTEPANDA_ALPHA,
+  LATTEPANDA_SIGMA,
   railStripRects,
   ODROID_M1S,
   PLATE_FRAME,
@@ -50,6 +53,11 @@ let opi5Plate: ManifoldT;
 let opi5PlusPlate: ManifoldT;
 let opi5PlusBoard: ManifoldT;
 let rock5bPlate: ManifoldT;
+let iotaPlate: ManifoldT;
+let alphaPlate: ManifoldT;
+let alphaBoard: ManifoldT;
+let sigmaPlate: ManifoldT;
+let sigmaBoard: ManifoldT;
 let solidAt: (part: ManifoldT, x: number, y: number, z: number) => boolean;
 
 beforeAll(async () => {
@@ -68,6 +76,11 @@ beforeAll(async () => {
   opi5PlusPlate = await generateCarrierPlate(ORANGE_PI_5_PLUS);
   opi5PlusBoard = await generateStandInBoard(ORANGE_PI_5_PLUS);
   rock5bPlate = await generateCarrierPlate(RADXA_ROCK_5B);
+  iotaPlate = await generateCarrierPlate(LATTEPANDA_IOTA);
+  alphaPlate = await generateCarrierPlate(LATTEPANDA_ALPHA);
+  alphaBoard = await generateStandInBoard(LATTEPANDA_ALPHA);
+  sigmaPlate = await generateCarrierPlate(LATTEPANDA_SIGMA);
+  sigmaBoard = await generateStandInBoard(LATTEPANDA_SIGMA);
   solidAt = (part, x, y, z) => part.intersect(Manifold.cube([0.1, 0.1, 0.1], true).translate([x, y, z])).volume() > 0;
 });
 
@@ -584,6 +597,97 @@ describe("ROCK 5B / 5B+ plate", () => {
 
   it("keeps its honeycomb off the standoffs and slots", async () => {
     expect((await plateHoneycomb(rock)).intersect(await keepOuts(rock)).area()).toBeLessThan(1e-6);
+  });
+});
+
+describe("LattePanda IOTA / V1 plate", () => {
+  const iota = LATTEPANDA_IOTA;
+  const centred = ([x, y]: [number, number]): [number, number] => [x - iota.widthMm / 2, y];
+
+  it("matches LattePanda's models and footprint: 70 × 88mm, Ø3.3 holes 63 × 81mm apart, 3.5mm in", () => {
+    expect([iota.widthMm, iota.depthMm, iota.pcbThicknessMm, iota.cornerRadiusMm]).toEqual([70, 88, 1, 1.5]);
+    expect(iota.holes).toEqual([[3.5, 3.5], [66.5, 3.5], [3.5, 84.5], [66.5, 84.5]]);
+    const box = iotaPlate.boundingBox();
+    expect(box.max[0] - box.min[0]).toBeCloseTo(70, 6); // 6.4mm standoffs stay inside the edge
+    expect(box.max[1] - box.min[1]).toBeCloseTo(88, 6);
+  });
+
+  it("stands the boards on 10mm standoffs, 6.4mm across with an M2.5 insert's pilot", () => {
+    expect(iota.mount).toEqual({ kind: "standoffs", heightMm: 10, diameterMm: 6.4 });
+    const top = PLATE_THICKNESS + 10;
+    for (const hole of iota.holes) {
+      const [x, y] = centred(hole);
+      expect(solidAt(iotaPlate, x, y + 3.0, top - 0.2)).toBe(true);
+      expect(solidAt(iotaPlate, x + 1.0, y, top - 0.2)).toBe(false);
+    }
+  });
+
+  it("gets a slot in each of its three rows and keeps its honeycomb clear", async () => {
+    expect(plateSlots(iota)).toHaveLength(3);
+    expect((await plateHoneycomb(iota)).intersect(await keepOuts(iota)).area()).toBeLessThan(1e-6);
+  });
+});
+
+describe("LattePanda 2 Alpha / 2 Delta plate", () => {
+  const alpha = LATTEPANDA_ALPHA;
+  const centred = ([x, y]: [number, number]): [number, number] => [x - alpha.widthMm / 2, y];
+
+  it("matches LattePanda's footprint for both: 78 × 115mm, Ø3.2 holes 71 × 108mm apart, 3.5mm in", () => {
+    expect([alpha.widthMm, alpha.depthMm, alpha.pcbThicknessMm, alpha.cornerRadiusMm]).toEqual([78, 115, 1.2, 3]);
+    expect(alpha.holes).toEqual([[3.5, 3.5], [74.5, 3.5], [3.5, 111.5], [74.5, 111.5]]);
+  });
+
+  it("stands the boards on 10mm standoffs, 5.6mm across with an M2.5 insert's pilot", () => {
+    expect(alpha.mount).toEqual({ kind: "standoffs", heightMm: 10, diameterMm: 5.6 });
+    const top = PLATE_THICKNESS + 10;
+    for (const hole of alpha.holes) {
+      const [x, y] = centred(hole);
+      expect(solidAt(alphaPlate, x, y + 2.2, top - 0.2)).toBe(true);
+      expect(solidAt(alphaPlate, x + 1.0, y, top - 0.2)).toBe(false);
+    }
+  });
+
+  it("gets slots in its rows and keeps its honeycomb clear", async () => {
+    expect(plateSlots(alpha).length).toBeGreaterThanOrEqual(3);
+    expect((await plateHoneycomb(alpha)).intersect(await keepOuts(alpha)).area()).toBeLessThan(1e-6);
+  });
+
+  it("has a stand-in with the RJ45's notch", () => {
+    expect(solidAt(alphaBoard, 40.8 - 39, 5, 0.6)).toBe(false);
+    expect(solidAt(alphaBoard, 20 - 39, 5, 0.6)).toBe(true);
+  });
+});
+
+describe("LattePanda Sigma / Sigma 2 plate", () => {
+  const sigma = LATTEPANDA_SIGMA;
+  const centred = ([x, y]: [number, number]): [number, number] => [x - sigma.widthMm / 2, y];
+
+  it("matches LattePanda's models for both: 146.07 × 101.62mm, Ø3.5 holes where the boards have them", () => {
+    expect([sigma.widthMm, sigma.depthMm, sigma.pcbThicknessMm, sigma.cornerRadiusMm]).toEqual([146.07, 101.62, 1.6, 2]);
+    expect(sigma.holes).toEqual([[3.34, 3.37], [142.89, 3.19], [3.85, 98.32], [142.89, 98.43]]);
+    const box = sigmaPlate.boundingBox();
+    expect(box.max[0] - box.min[0]).toBeCloseTo(146.07, 6); // the standoffs stay inside the edge
+    expect(box.max[1] - box.min[1]).toBeCloseTo(101.62, 6);
+  });
+
+  it("stands the boards on 10mm standoffs, 5.6mm across with an M2.5 insert's pilot", () => {
+    expect(sigma.mount).toEqual({ kind: "standoffs", heightMm: 10, diameterMm: 5.6 });
+    const top = PLATE_THICKNESS + 10;
+    for (const hole of sigma.holes) {
+      const [x, y] = centred(hole);
+      expect(solidAt(sigmaPlate, x, y + 2.2, top - 0.2)).toBe(true);
+      expect(solidAt(sigmaPlate, x + 1.0, y, top - 0.2)).toBe(false);
+    }
+  });
+
+  it("gets a slot in each of its three rows and keeps its honeycomb clear", async () => {
+    expect(plateSlots(sigma).length).toBeGreaterThanOrEqual(3);
+    expect((await plateHoneycomb(sigma)).intersect(await keepOuts(sigma)).area()).toBeLessThan(1e-6);
+  });
+
+  it("has a stand-in with the notch in the back edge", () => {
+    expect(solidAt(sigmaBoard, 14 - 73.035, 100.8, 0.6)).toBe(false);
+    expect(solidAt(sigmaBoard, 30 - 73.035, 100.8, 0.6)).toBe(true);
   });
 });
 

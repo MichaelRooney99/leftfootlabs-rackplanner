@@ -15,7 +15,7 @@ import { validateLayoutClient } from "./validate";
 import { boardOpening, generateFaceplateGeometry } from "./faceplateGeneration";
 import { plateHardware, printListFor, PLATE_SCREWS } from "./printList";
 import { PLATE_THICKNESS, boardUndersideOnFaceplate } from "./boardFootprint";
-import { LATTEPANDA_3_DELTA, ODROID_M1S, ORANGE_PI_5, ORANGE_PI_5_PLUS, ORANGE_PI_ZERO_3, RADXA_ROCK_5B, ODROID_N2_PLUS, RASPBERRY_PI_B, STANDOFF_HEIGHTS } from "./boardLayouts";
+import { LATTEPANDA_3_DELTA, ODROID_M1S, ORANGE_PI_5, ORANGE_PI_5_PLUS, ORANGE_PI_ZERO_3, RADXA_ROCK_5B, LATTEPANDA_IOTA, LATTEPANDA_ALPHA, LATTEPANDA_SIGMA, ODROID_N2_PLUS, RASPBERRY_PI_B, STANDOFF_HEIGHTS } from "./boardLayouts";
 import { FACEPLATE_HEIGHT, GRID_TOP_Z, FLOOR_THICKNESS } from "./trayFit";
 import { measurements } from "@jscad/modeling";
 import type { Device, RackProfile, Shelf } from "./api";
@@ -274,6 +274,48 @@ describe("a board's faceplate opening", () => {
     const fiveBPlus = boardOpening(board(3.93, { fromMm: -46.95, toMm: 48.06, bottomMm: -2.11, topMm: 18.05 }), 0, FACEPLATE_HEIGHT)!;
     expect(fiveBPlus.bottom).toBeCloseTo(16 - 2.11 - 0.5, 9); // its RJ45 drops below the board
     expect(fiveBPlus.x1).toBeCloseTo(50.1 + 48.06 + 0.5, 9);
+  });
+
+  it("opens the LattePanda IOTA's, V1's, 2 Alpha's and 2 Delta's faceplates over their own ports on their shared plates", () => {
+    const on = (layoutId: string, widthMm: number, depthMm: number, ports: { fromMm: number; toMm: number; bottomMm: number; topMm: number }): Device => ({
+      ...PI5,
+      widthMm,
+      depthMm,
+      board: { layoutId, cableSide: "none", partsAboveMm: 15, partsBelowMm: 4, ports },
+    });
+    expect(boardUndersideOnFaceplate(LATTEPANDA_IOTA)).toBe(16);
+    expect(boardUndersideOnFaceplate(LATTEPANDA_ALPHA)).toBe(16);
+    const iota = boardOpening(on("lattepanda-iota", 70, 88, { fromMm: -26.73, toMm: 26.74, bottomMm: -0.16, topMm: 14.23 }), 0, FACEPLATE_HEIGHT)!;
+    expect(iota.bottom).toBeCloseTo(16 - 0.16 - 0.5, 9);
+    expect(iota.top).toBeCloseTo(16 + 14.23 + 2, 9);
+    expect(iota.x0).toBeCloseTo(35 - 26.73 - 0.5, 9);
+    const v1 = boardOpening(on("lattepanda-iota", 70, 88, { fromMm: -26, toMm: 26.75, bottomMm: 0.1, topMm: 13.93 }), 0, FACEPLATE_HEIGHT)!;
+    expect(v1.top).toBeCloseTo(16 + 13.93 + 2, 9);
+    const alpha = boardOpening(on("lattepanda-alpha", 78, 115, { fromMm: -29.5, toMm: 29.5, bottomMm: -1.75, topMm: 9.75 }), 0, FACEPLATE_HEIGHT)!;
+    expect(alpha.bottom).toBeCloseTo(16 - 1.75 - 0.5, 9);
+    expect(alpha.x1).toBeCloseTo(39 + 29.5 + 0.5, 9);
+    // 0.5 + 115 + 10: past the 125mm tray's 117, inside the 150mm tray's 142
+    expect(depthOnTrayOf(on("lattepanda-alpha", 78, 115, { fromMm: -29.5, toMm: 29.5, bottomMm: -1.75, topMm: 9.75 }))).toBe(125.5);
+  });
+
+  it("opens the LattePanda Sigma's and Sigma 2's faceplates over their own ports, the Sigma's cooler included", () => {
+    const on = (ports: { fromMm: number; toMm: number; bottomMm: number; topMm: number }): Device => ({
+      ...PI5,
+      widthMm: 146,
+      depthMm: 101.6,
+      board: { layoutId: "lattepanda-sigma", cableSide: "none", partsAboveMm: 20, partsBelowMm: 6, ports },
+    });
+    expect(boardUndersideOnFaceplate(LATTEPANDA_SIGMA)).toBe(16);
+    const sigma = boardOpening(on({ fromMm: -66.22, toMm: 73.99, bottomMm: -6.64, topMm: 18 }), 0, FACEPLATE_HEIGHT)!;
+    expect(sigma.bottom).toBeCloseTo(16 - 6.64 - 0.5, 9);
+    expect(sigma.top).toBeCloseTo(16 + 18 + 2, 9);
+    expect(sigma.x1).toBeCloseTo(73 + 73.99 + 0.5, 9);
+    expect(sigma.x1 - (73 + 74.07)).toBeCloseTo(0.42, 9); // clear of the cooler's corner
+    const sigma2 = boardOpening(on({ fromMm: -65.85, toMm: 64.58, bottomMm: -1.75, topMm: 17.84 }), 0, FACEPLATE_HEIGHT)!;
+    expect(sigma2.x0).toBeCloseTo(73 - 65.85 - 0.5, 9);
+    expect(sigma2.top).toBeCloseTo(16 + 17.84 + 2, 9);
+    // 0.5 + 101.6 + 10: inside the 125mm tray's 117
+    expect(depthOnTrayOf(on({ fromMm: -65.85, toMm: 64.58, bottomMm: -1.75, topMm: 17.84 }))).toBeCloseTo(112.1, 9);
   });
 
   it("centres a board with no cable side in its footprint: La Frite's opening sits over its own ports", () => {

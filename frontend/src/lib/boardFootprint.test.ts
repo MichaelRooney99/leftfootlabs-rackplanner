@@ -15,7 +15,7 @@ import { validateLayoutClient } from "./validate";
 import { boardOpening, generateFaceplateGeometry } from "./faceplateGeneration";
 import { plateHardware, printListFor, PLATE_SCREWS } from "./printList";
 import { PLATE_THICKNESS, boardUndersideOnFaceplate } from "./boardFootprint";
-import { LATTEPANDA_3_DELTA, ODROID_M1S, ORANGE_PI_5, ORANGE_PI_5_PLUS, ORANGE_PI_ZERO_3, ODROID_N2_PLUS, RASPBERRY_PI_B, STANDOFF_HEIGHTS } from "./boardLayouts";
+import { LATTEPANDA_3_DELTA, ODROID_M1S, ORANGE_PI_5, ORANGE_PI_5_PLUS, ORANGE_PI_ZERO_3, RADXA_ROCK_5B, ODROID_N2_PLUS, RASPBERRY_PI_B, STANDOFF_HEIGHTS } from "./boardLayouts";
 import { FACEPLATE_HEIGHT, GRID_TOP_Z, FLOOR_THICKNESS } from "./trayFit";
 import { measurements } from "@jscad/modeling";
 import type { Device, RackProfile, Shelf } from "./api";
@@ -257,6 +257,23 @@ describe("a board's faceplate opening", () => {
     expect(o.x0).toBeCloseTo(50 - 48.15 - 0.5, 9);
     expect(o.x1).toBeCloseTo(50 + 47.38 + 0.5, 9);
     expect(depthOnTrayOf(plus)).toBeCloseTo(85.5, 9);
+  });
+
+  it("opens a ROCK 5B's and a 5B+'s faceplates over their own ports on the shared plate", () => {
+    const board = (partsBelowMm: number, ports: { fromMm: number; toMm: number; bottomMm: number; topMm: number }): Device => ({
+      ...PI5,
+      widthMm: 100.2,
+      depthMm: 74.24,
+      board: { layoutId: "radxa-rock-5b", cableSide: "none", partsAboveMm: 16.6, partsBelowMm, ports },
+    });
+    expect(boardUndersideOnFaceplate(RADXA_ROCK_5B)).toBe(16);
+    const fiveB = boardOpening(board(5.72, { fromMm: -46.88, toMm: 47.92, bottomMm: 0, topMm: 18.2 }), 0, FACEPLATE_HEIGHT)!;
+    expect(fiveB.bottom).toBeCloseTo(16 - 0.5, 9);
+    expect(fiveB.top).toBeCloseTo(16 + 18.2 + 2, 9);
+    expect(fiveB.x0).toBeCloseTo(50.1 - 46.88 - 0.5, 9);
+    const fiveBPlus = boardOpening(board(3.93, { fromMm: -46.95, toMm: 48.06, bottomMm: -2.11, topMm: 18.05 }), 0, FACEPLATE_HEIGHT)!;
+    expect(fiveBPlus.bottom).toBeCloseTo(16 - 2.11 - 0.5, 9); // its RJ45 drops below the board
+    expect(fiveBPlus.x1).toBeCloseTo(50.1 + 48.06 + 0.5, 9);
   });
 
   it("centres a board with no cable side in its footprint: La Frite's opening sits over its own ports", () => {

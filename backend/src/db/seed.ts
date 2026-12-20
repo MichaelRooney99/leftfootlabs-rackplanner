@@ -67,7 +67,7 @@ export function assertFitsATray(id: string, depthMm: number, heightMm: number | 
 // frontend/src/lib/boardLayouts.ts; the catalog only names a layout by
 // id. These are those ids. Keep the two lists in step (the tests on each
 // side check them).
-export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3", "orange-pi-5", "orange-pi-5-plus"] as const;
+export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3", "orange-pi-5", "orange-pi-5-plus", "radxa-rock-5b"] as const;
 export type BoardLayoutId = (typeof BOARD_LAYOUT_IDS)[number];
 
 // Each layout's board thickness and how high the board's underside sits
@@ -84,6 +84,7 @@ const BOARD_LAYOUT_PCB_THICKNESS_MM: Record<BoardLayoutId, number> = {
   "orange-pi-zero-3": 1.2,
   "orange-pi-5": 1.2,
   "orange-pi-5-plus": 1.6,
+  "radxa-rock-5b": 1.6,
 };
 export const BOARD_LAYOUT_STANDOFF_MM: Record<BoardLayoutId, number> = {
   "raspberry-pi-model-b": 5,
@@ -94,6 +95,7 @@ export const BOARD_LAYOUT_STANDOFF_MM: Record<BoardLayoutId, number> = {
   "orange-pi-zero-3": 5,
   "orange-pi-5": 10,
   "orange-pi-5-plus": 10,
+  "radxa-rock-5b": 10,
 };
 const HEATSINK_LAYOUTS: BoardLayoutId[] = ["odroid-n2-plus"];
 
@@ -500,7 +502,49 @@ const BOARDS: SeedBoard[] = [
     partsAboveMm: 16.2,
     partsBelowMm: 2.0,
     ports: [-26.4, 25.82, 1.6, 17.8],
+  },  {
+    // Radxa: more than 30W for the ROCK 5B (its PD 30W adapter recommended).
+    // Wattage: the supply. No weight given. Board, holes and heights from
+    // Radxa's own models (v1.42, v1.46): 100.2 x 74.24mm (published as
+    // 100 x 72), parts 16.6mm above (the HDMI) and 5.72 below. Every port
+    // on one long edge, left to right from the front: audio, USB-C, two
+    // HDMI, two USB stacks, RJ45; micro-HDMI in, buttons and microSD at
+    // the back, so no cable room at the sides.
+    id: "radxa-rock-5b",
+    name: "Radxa ROCK 5B",
+    manufacturerId: "radxa",
+    widthMm: 100.2,
+    depthMm: 74.24,
+    weightKg: null,
+    wattage: 30,
+    sourceUrl: "https://docs.radxa.com/en/rock5/rock5b/getting-started/power-supply",
+    boardLayoutId: "radxa-rock-5b",
+    cableSide: "none",
+    partsAboveMm: 16.6,
+    partsBelowMm: 5.72,
+    ports: [-46.88, 47.92, 0, 18.2],
   },
+  {
+    // Radxa: at least 40W for the ROCK 5B+ (its PD 65W adapter recommended).
+    // Wattage: the minimum supply. No weight given. Radxa's own model
+    // (v1.2): the 5B's board and holes, parts 16.45mm above and 3.93 below;
+    // the same ports in the same order, the RJ45 dropping 2.11mm below the
+    // board where it overhangs.
+    id: "radxa-rock-5b-plus",
+    name: "Radxa ROCK 5B+",
+    manufacturerId: "radxa",
+    widthMm: 100.2,
+    depthMm: 74.24,
+    weightKg: null,
+    wattage: 40,
+    sourceUrl: "https://docs.radxa.com/en/rock5/rock5b/getting-started/power-supply",
+    boardLayoutId: "radxa-rock-5b",
+    cableSide: "none",
+    partsAboveMm: 16.45,
+    partsBelowMm: 3.93,
+    ports: [-46.95, 48.06, -2.11, 18.05],
+  },
+
   {
     // Radxa product brief: the supply should give at least 10W without
     // power-hungry USB 3 devices (25W with every port and PCIe loaded).

@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-12-19 (late night, 4) — ROCK 5B and 5B+
+
+### Summary
+The Radxa ROCK 5B and 5B+ share one layout and plate (same holes, same
+port edge), each with its own catalog entry (pending), from Radxa's own
+models.
+
+### Added
+- **ROCK 5B layout** (`radxa-rock-5b`): 100.2 × 74.24 × 1.6mm, corners
+  3mm round; holes 93.15 × 49.0mm apart, 3.5mm in from the sides and back,
+  21.67mm back from the port edge: the same in Radxa's 5B v1.42 and v1.46
+  models, its v1.3 drawing, and (21.64) its 5B+ v1.2 model. 10mm
+  standoffs, 5.6mm across with M2.5 inserts. Plate 17.7g, two slots;
+  stand-in 21.8g, with the 5B's ports.
+- **Radxa ROCK 5B** (pending): ports along one long edge (audio, USB-C,
+  two HDMI, two USB stacks, RJ45); parts 16.6mm above, 5.72mm below; 30W,
+  the supply Radxa specifies.
+- **Radxa ROCK 5B+** (pending): the same plate; parts 16.45mm above,
+  3.93mm below; its RJ45 drops 2.11mm below the board where it overhangs;
+  40W, the supply Radxa specifies.
+
+### Investigated
+- Earlier research put the 5B's holes about 19.4mm back from the port
+  edge, from a community mount. Radxa's models give 21.67mm.
+
 ## 2026-12-19 (late night, 3) — Orange Pi 5 Plus
 
 ### Summary

@@ -17,6 +17,7 @@ import {
   ORANGE_PI_ZERO_3,
   ORANGE_PI_5,
   ORANGE_PI_5_PLUS,
+  RADXA_ROCK_5B,
   railStripRects,
   ODROID_M1S,
   PLATE_FRAME,
@@ -48,6 +49,7 @@ let zero3Plate: ManifoldT;
 let opi5Plate: ManifoldT;
 let opi5PlusPlate: ManifoldT;
 let opi5PlusBoard: ManifoldT;
+let rock5bPlate: ManifoldT;
 let solidAt: (part: ManifoldT, x: number, y: number, z: number) => boolean;
 
 beforeAll(async () => {
@@ -65,6 +67,7 @@ beforeAll(async () => {
   opi5Plate = await generateCarrierPlate(ORANGE_PI_5);
   opi5PlusPlate = await generateCarrierPlate(ORANGE_PI_5_PLUS);
   opi5PlusBoard = await generateStandInBoard(ORANGE_PI_5_PLUS);
+  rock5bPlate = await generateCarrierPlate(RADXA_ROCK_5B);
   solidAt = (part, x, y, z) => part.intersect(Manifold.cube([0.1, 0.1, 0.1], true).translate([x, y, z])).volume() > 0;
 });
 
@@ -545,6 +548,42 @@ describe("Orange Pi 5 Plus plate (holes set inboard)", () => {
   it("has a stand-in with the 0.8mm notch in its back edge", () => {
     expect(solidAt(opi5PlusBoard, 55 - 50, 74.6, 0.8)).toBe(false);
     expect(solidAt(opi5PlusBoard, 45 - 50, 74.6, 0.8)).toBe(true);
+  });
+});
+
+describe("ROCK 5B / 5B+ plate", () => {
+  const rock = RADXA_ROCK_5B;
+  const centred = ([x, y]: [number, number]): [number, number] => [x - rock.widthMm / 2, y];
+
+  it("matches Radxa's models: 100.2 × 74.24mm, holes 93.15 × 49.0mm apart, 21.67mm back from the port edge", () => {
+    expect([rock.widthMm, rock.depthMm, rock.pcbThicknessMm, rock.cornerRadiusMm]).toEqual([100.2, 74.24, 1.6, 3]);
+    const xs = [...new Set(rock.holes.map(([x]) => x))];
+    const ys = [...new Set(rock.holes.map(([, y]) => y))];
+    expect(xs[1] - xs[0]).toBeCloseTo(93.15, 9);
+    expect(ys[1] - ys[0]).toBeCloseTo(49.02, 9);
+    expect(ys[0]).toBe(21.67);
+    expect(rock.depthMm - ys[1]).toBeCloseTo(3.55, 9);
+  });
+
+  it("stands the board on 10mm standoffs, 5.6mm across with an M2.5 insert's pilot", () => {
+    expect(rock.mount).toEqual({ kind: "standoffs", heightMm: 10, diameterMm: 5.6 });
+    const top = PLATE_THICKNESS + 10;
+    expect(rock5bPlate.boundingBox().max[2]).toBeCloseTo(top, 6);
+    for (const hole of rock.holes) {
+      const [x, y] = centred(hole);
+      expect(solidAt(rock5bPlate, x, y + 2.2, top - 0.2)).toBe(true);
+      expect(solidAt(rock5bPlate, x + 1.0, y, top - 0.2)).toBe(false);
+    }
+  });
+
+  it("gets full-width slots in its first two rows", () => {
+    const slots = plateSlots(rock);
+    expect(slots).toHaveLength(2);
+    for (const slot of slots) expect(slot.to - slot.from + PLATE_SLOT_WIDTH).toBeGreaterThan(PLATE_SLOT_LENGTH);
+  });
+
+  it("keeps its honeycomb off the standoffs and slots", async () => {
+    expect((await plateHoneycomb(rock)).intersect(await keepOuts(rock)).area()).toBeLessThan(1e-6);
   });
 });
 

@@ -392,7 +392,40 @@ export const ORANGE_PI_5_PLUS: BoardLayout = {
   standInPorts: { boardName: "Orange Pi 5 Plus", fromMm: -48.15, toMm: 47.38, topMm: 18.05, overhangMm: 4.12 },
 };
 
-export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S, LIBRE_LA_FRITE, ODROID_N2_PLUS, LATTEPANDA_3_DELTA, ORANGE_PI_ZERO_3, ORANGE_PI_5, ORANGE_PI_5_PLUS];
+// Radxa ROCK 5B and 5B+, ports to the front along one 100mm edge. One
+// plate for both: Radxa's own models (ROCK 5B v1.42 and v1.46, ROCK 5B+
+// v1.2) put the same holes in the same place, Radxa's v1.3 drawing too:
+// 93.15 × 49.0mm apart, 3.5mm in from the sides and the back, 21.67mm
+// back from the port edge (21.64 on the 5B+). Both boards 100.2 × 74.24 ×
+// 1.6mm, corners 3mm round. The 5B's holes are Ø3.5, the 5B+'s Ø2.7.
+// 10mm standoffs: parts under the 5B reach 5.72mm (3.93 under the 5B+);
+// 5.6mm across, the nearest part underneath 3.14mm from a hole's centre.
+//
+// The stand-in's ports are the 5B's (v1.46), seen from the front, left
+// to right: audio, USB-C (standing on end), two HDMI, two USB stacks, the
+// RJ45. The HDMI are the tallest, 18.2mm above the underside; they reach
+// 3.81mm past the port edge.
+export const RADXA_ROCK_5B: BoardLayout = {
+  id: "radxa-rock-5b",
+  name: "ROCK 5B layout",
+  widthMm: 100.2,
+  depthMm: 74.24,
+  holes: [
+    [3.54, 21.67],
+    [96.69, 21.67],
+    [3.54, 70.69],
+    [96.69, 70.69],
+  ],
+  holeDiameterMm: 3.5,
+  pcbThicknessMm: 1.6,
+  cornerRadiusMm: 3,
+  notches: [],
+  mount: { kind: "standoffs", heightMm: 10, diameterMm: 5.6 },
+  sources: ["https://docs.radxa.com/en/rock5/rock5b/getting-started/power-supply", "https://docs.radxa.com/en/rock5/rock5b"],
+  standInPorts: { boardName: "Radxa ROCK 5B", fromMm: -46.88, toMm: 47.92, topMm: 18.2, overhangMm: 3.81 },
+};
+
+export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S, LIBRE_LA_FRITE, ODROID_N2_PLUS, LATTEPANDA_3_DELTA, ORANGE_PI_ZERO_3, ORANGE_PI_5, ORANGE_PI_5_PLUS, RADXA_ROCK_5B];
 
 // Where each layout's printed parts are served from (public/downloads →
 // site root); scripts/generate-carrier-plates.ts writes them there.

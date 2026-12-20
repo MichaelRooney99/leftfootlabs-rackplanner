@@ -239,7 +239,7 @@ describe("device row -> Device shape", () => {
 
     it("names the same layouts the plate generator has (frontend/src/lib/boardLayouts.ts)", () => {
       // The same list as the frontend's own test. Change both together.
-      expect([...BOARD_LAYOUT_IDS]).toEqual(["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3", "orange-pi-5", "orange-pi-5-plus"]);
+      expect([...BOARD_LAYOUT_IDS]).toEqual(["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3", "orange-pi-5", "orange-pi-5-plus", "radxa-rock-5b"]);
     });
 
     it("seeds the boards that share the Raspberry Pi plate, all from the makers' own models and pages", () => {
@@ -396,6 +396,24 @@ describe("device row -> Device shape", () => {
         },
       });
       expect(roomAboveBoardMm("orange-pi-5-plus")).toBeCloseTo(24.1, 9);
+    });
+
+    it("seeds the ROCK 5B and 5B+ on one shared plate, each with its own ports and heights", () => {
+      expect(getDevice("radxa-rock-5b")).toMatchObject({
+        category: "sbc",
+        manufacturer: "Radxa",
+        widthMm: 100.2,
+        depthMm: 74.24,
+        wattage: 30,
+        board: { layoutId: "radxa-rock-5b", cableSide: "none", partsAboveMm: 16.6, partsBelowMm: 5.72, ports: { fromMm: -46.88, toMm: 47.92, bottomMm: 0, topMm: 18.2 } },
+      });
+      expect(getDevice("radxa-rock-5b-plus")).toMatchObject({
+        widthMm: 100.2,
+        depthMm: 74.24,
+        wattage: 40,
+        board: { layoutId: "radxa-rock-5b", cableSide: "none", partsAboveMm: 16.45, partsBelowMm: 3.93, ports: { fromMm: -46.95, toMm: 48.06, bottomMm: -2.11, topMm: 18.05 } },
+      });
+      expect(roomAboveBoardMm("radxa-rock-5b")).toBeCloseTo(24.1, 9);
     });
 
     it("keeps boards out of the Catalog until the planner can place them (seeded as pending)", () => {

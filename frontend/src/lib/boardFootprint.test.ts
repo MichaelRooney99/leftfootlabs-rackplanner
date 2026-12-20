@@ -15,7 +15,7 @@ import { validateLayoutClient } from "./validate";
 import { boardOpening, generateFaceplateGeometry } from "./faceplateGeneration";
 import { plateHardware, printListFor, PLATE_SCREWS } from "./printList";
 import { PLATE_THICKNESS, boardUndersideOnFaceplate } from "./boardFootprint";
-import { LATTEPANDA_3_DELTA, ODROID_M1S, ODROID_N2_PLUS, RASPBERRY_PI_B, STANDOFF_HEIGHTS } from "./boardLayouts";
+import { LATTEPANDA_3_DELTA, ODROID_M1S, ORANGE_PI_ZERO_3, ODROID_N2_PLUS, RASPBERRY_PI_B, STANDOFF_HEIGHTS } from "./boardLayouts";
 import { FACEPLATE_HEIGHT, GRID_TOP_Z, FLOOR_THICKNESS } from "./trayFit";
 import { measurements } from "@jscad/modeling";
 import type { Device, RackProfile, Shelf } from "./api";
@@ -206,6 +206,23 @@ describe("a board's faceplate opening", () => {
     expect(o.x1).toBeCloseTo(39 + 29.42 + 0.5, 9);
     // 0.5 + 125 + 10mm: past the 125mm tray's 117, inside the 150mm tray's 142
     expect(depthOnTrayOf(delta)).toBe(135.5);
+  });
+
+  it("opens an Orange Pi Zero 3's faceplate from 11.7mm up to 27.9mm, and fits the 125mm tray", () => {
+    const zero3: Device = {
+      ...PI5,
+      widthMm: 55,
+      depthMm: 50.2,
+      board: { layoutId: "orange-pi-zero-3", cableSide: "none", partsAboveMm: 13.7, partsBelowMm: 2.57, ports: { fromMm: -21.37, toMm: 21.5, bottomMm: 1.2, topMm: 14.9 } },
+    };
+    expect(boardUndersideOnFaceplate(ORANGE_PI_ZERO_3)).toBe(11);
+    const o = boardOpening(zero3, 0, FACEPLATE_HEIGHT)!;
+    expect(o.bottom).toBeCloseTo(11 + 1.2 - 0.5, 9);
+    expect(o.top).toBeCloseTo(11 + 14.9 + 2, 9);
+    expect(o.x0).toBeCloseTo(27.5 - 21.37 - 0.5, 9);
+    expect(o.x1).toBeCloseTo(27.5 + 21.5 + 0.5, 9);
+    expect(depthOnTrayOf(zero3)).toBeCloseTo(60.7, 9);
+    expect(plateHardware("orange-pi-zero-3").map((l) => l.count)).toEqual([PLATE_SCREWS, PLATE_SCREWS, 4, 4]);
   });
 
   it("centres a board with no cable side in its footprint: La Frite's opening sits over its own ports", () => {

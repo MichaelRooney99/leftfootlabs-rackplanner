@@ -14,6 +14,7 @@ import {
   LIBRE_LA_FRITE,
   ODROID_N2_PLUS,
   LATTEPANDA_3_DELTA,
+  ORANGE_PI_ZERO_3,
   railStripRects,
   ODROID_M1S,
   PLATE_FRAME,
@@ -41,6 +42,7 @@ let friteBoard: ManifoldT;
 let n2Plate: ManifoldT;
 let deltaPlate: ManifoldT;
 let deltaBoard: ManifoldT;
+let zero3Plate: ManifoldT;
 let solidAt: (part: ManifoldT, x: number, y: number, z: number) => boolean;
 
 beforeAll(async () => {
@@ -54,6 +56,7 @@ beforeAll(async () => {
   n2Plate = await generateCarrierPlate(ODROID_N2_PLUS);
   deltaPlate = await generateCarrierPlate(LATTEPANDA_3_DELTA);
   deltaBoard = await generateStandInBoard(LATTEPANDA_3_DELTA);
+  zero3Plate = await generateCarrierPlate(ORANGE_PI_ZERO_3);
   solidAt = (part, x, y, z) => part.intersect(Manifold.cube([0.1, 0.1, 0.1], true).translate([x, y, z])).volume() > 0;
 });
 
@@ -415,6 +418,46 @@ describe("LattePanda 3 Delta plate (standoffs too close to the M.2 sockets for i
     // the notch: no board behind the RJ45 between the front holes, 5mm back
     expect(solidAt(deltaBoard, 40.5 - 39, 5, 0.6)).toBe(false);
     expect(solidAt(deltaBoard, 20 - 39, 5, 0.6)).toBe(true);
+  });
+});
+
+describe("Orange Pi Zero 3 plate", () => {
+  const zero3 = ORANGE_PI_ZERO_3;
+  const centred = ([x, y]: [number, number]): [number, number] => [x - zero3.widthMm / 2, y];
+
+  it("matches Orange Pi's model and artwork: 55 × 50.2mm, Ø3 holes 49.9 × 45.1mm apart, 2.55mm in", () => {
+    expect([zero3.widthMm, zero3.depthMm, zero3.pcbThicknessMm, zero3.cornerRadiusMm]).toEqual([55, 50.2, 1.2, 2]);
+    const xs = [...new Set(zero3.holes.map(([x]) => x))];
+    const ys = [...new Set(zero3.holes.map(([, y]) => y))];
+    expect(xs[1] - xs[0]).toBeCloseTo(49.9, 9);
+    expect(ys[1] - ys[0]).toBeCloseTo(45.1, 9);
+    expect(xs[0]).toBe(2.55);
+    expect(ys[0]).toBe(2.55);
+  });
+
+  it("stands the board on 5mm standoffs, 5.6mm across with an M2.5 insert's pilot, reaching just past the board's edge", () => {
+    expect(zero3.mount).toEqual({ kind: "standoffs", heightMm: 5, diameterMm: 5.6 });
+    const top = PLATE_THICKNESS + 5;
+    const box = zero3Plate.boundingBox();
+    expect(box.max[2]).toBeCloseTo(top, 6);
+    expect(box.max[0] - box.min[0]).toBeCloseTo(55 + 2 * (2.8 - 2.55), 6); // 0.25mm past each side
+    for (const hole of zero3.holes) {
+      const [x, y] = centred(hole);
+      expect(solidAt(zero3Plate, x, y + 2.2, top - 0.2)).toBe(true); // the wall
+      expect(solidAt(zero3Plate, x + 1.0, y, top - 0.2)).toBe(false); // the pilot
+      expect(solidAt(zero3Plate, x + 1.0, y, top - BOARD_PILOT_DEPTH + 0.2)).toBe(false);
+    }
+  });
+
+  it("gets a slot in both its rows, the back one short of the standoffs", () => {
+    const slots = plateSlots(zero3);
+    expect(slots).toHaveLength(2);
+    for (const slot of slots) expect(slot.to - slot.from + PLATE_SLOT_WIDTH).toBeGreaterThan(PLATE_SLOT_LENGTH);
+    expect(plateScrewRows(zero3)).toHaveLength(2);
+  });
+
+  it("keeps its honeycomb off the standoffs and slots", async () => {
+    expect((await plateHoneycomb(zero3)).intersect(await keepOuts(zero3)).area()).toBeLessThan(1e-6);
   });
 });
 

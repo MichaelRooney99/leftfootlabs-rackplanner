@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-19 (late night) — Orange Pi Zero 3
+
+### Summary
+The Orange Pi Zero 3 gets its layout, plate, stand-in and catalog entry
+(pending), all from Orange Pi's own model and PCB artwork.
+
+### Added
+- **Orange Pi Zero 3 layout** (`orange-pi-zero-3`): 55 × 50.2 × 1.2mm,
+  corners 2mm round, Ø3 holes 49.9 × 45.1mm apart, 2.55mm in from every
+  edge (Orange Pi's model; its PCB artwork's pads agree to 0.06mm). 5mm
+  standoffs, 5.6mm across with M2.5 inserts; with the holes so near the
+  edge they reach 0.25mm past it. Plate 7.1g, two slots; stand-in 6.9g.
+- **Orange Pi Zero 3** in the catalog data (pending): ports along one
+  55mm edge (USB-C, micro-HDMI, USB-A, RJ45), no cable room at the sides,
+  parts 13.7mm above and 2.57mm below; 15W, the 5V/3A supply.
+
+### Investigated
+- Earlier research had the Zero 3 at 56.1 × 51.2mm: that was the model's
+  PCB part with its small outside tabs. The outline itself is 55 × 50.2.
+- Orange Pi's 89mm boards (5 Pro, 5 Max, 5 Ultra, 4A, 3B V2.1) share the
+  Pi's holes from the port edge (58 × 49mm, 23.5mm back) and the Pi's
+  port layout; most have M.2 underneath. Parked until models with heights
+  turn up.
+
 ## 2026-12-19 (night) — LattePanda 3 Delta
 
 ### Summary

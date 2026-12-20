@@ -290,7 +290,41 @@ export const LATTEPANDA_3_DELTA: BoardLayout = {
   standInPorts: { boardName: "LattePanda 3 Delta", fromMm: -30.42, toMm: 29.42, topMm: 9.69, overhangMm: 4.3 },
 };
 
-export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S, LIBRE_LA_FRITE, ODROID_N2_PLUS, LATTEPANDA_3_DELTA];
+// Orange Pi Zero 3, ports to the front along one 55mm edge. From Orange
+// Pi's own 3D model (OrangePiZero3, 2023-07-15) and PCB artwork (ZERO3
+// V1.3 panel): a 55 × 50.2mm board, 1.2mm thick, corners 2mm round, Ø3
+// holes 49.9 × 45.1mm apart, 2.55mm in from every edge (the artwork's
+// pads: 49.94 × 45.06). Parts under the board reach 2.57mm (the header
+// pins), so 5mm standoffs. They're 5.6mm across, like La Frite's: wide
+// enough for an M2.5 insert's wall, and with the holes so near the edge
+// they reach 0.25mm past it; the nearest part underneath, the GPIO
+// header's pins, is 4.3mm from a hole's centre. The model's expansion
+// board, plugged in underneath, isn't counted.
+//
+// The stand-in's ports, seen from the front, left to right: USB-C,
+// micro-HDMI, USB-A, RJ45; the USB-A is the tallest, 13.7mm above the
+// board, and reaches 1.1mm past the port edge.
+export const ORANGE_PI_ZERO_3: BoardLayout = {
+  id: "orange-pi-zero-3",
+  name: "Orange Pi Zero 3 layout",
+  widthMm: 55,
+  depthMm: 50.2,
+  holes: [
+    [2.55, 2.55],
+    [52.45, 2.55],
+    [2.55, 47.65],
+    [52.45, 47.65],
+  ],
+  holeDiameterMm: 3,
+  pcbThicknessMm: 1.2,
+  cornerRadiusMm: 2,
+  notches: [],
+  mount: { kind: "standoffs", heightMm: 5, diameterMm: 5.6 },
+  sources: ["http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-Zero-3.html", "http://www.orangepi.org/html/serviceAndSupport/index.html"],
+  standInPorts: { boardName: "Orange Pi Zero 3", fromMm: -21.37, toMm: 21.5, topMm: 14.9, overhangMm: 1.1 },
+};
+
+export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S, LIBRE_LA_FRITE, ODROID_N2_PLUS, LATTEPANDA_3_DELTA, ORANGE_PI_ZERO_3];
 
 // Where each layout's printed parts are served from (public/downloads →
 // site root); scripts/generate-carrier-plates.ts writes them there.

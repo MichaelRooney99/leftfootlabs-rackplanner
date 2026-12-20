@@ -67,7 +67,7 @@ export function assertFitsATray(id: string, depthMm: number, heightMm: number | 
 // frontend/src/lib/boardLayouts.ts; the catalog only names a layout by
 // id. These are those ids. Keep the two lists in step (the tests on each
 // side check them).
-export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta"] as const;
+export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3"] as const;
 export type BoardLayoutId = (typeof BOARD_LAYOUT_IDS)[number];
 
 // Each layout's board thickness and how high the board's underside sits
@@ -81,6 +81,7 @@ const BOARD_LAYOUT_PCB_THICKNESS_MM: Record<BoardLayoutId, number> = {
   "libre-la-frite": 1.2,
   "odroid-n2-plus": 1.7,
   "lattepanda-3-delta": 1.2,
+  "orange-pi-zero-3": 1.2,
 };
 export const BOARD_LAYOUT_STANDOFF_MM: Record<BoardLayoutId, number> = {
   "raspberry-pi-model-b": 5,
@@ -88,6 +89,7 @@ export const BOARD_LAYOUT_STANDOFF_MM: Record<BoardLayoutId, number> = {
   "libre-la-frite": 5,
   "odroid-n2-plus": 13.5, // a 12mm heatsink on 1.5mm strips
   "lattepanda-3-delta": 10,
+  "orange-pi-zero-3": 5,
 };
 const HEATSINK_LAYOUTS: BoardLayoutId[] = ["odroid-n2-plus"];
 
@@ -393,7 +395,28 @@ const BOARDS: SeedBoard[] = [
     // No model: the envelope of every port cluster measured on this
     // layout, which takes in the community case's front openings.
     ports: [-27.56, 26.45, 1.15, 18.74],
+  },  {
+    // Orange Pi: 55 x 50mm, 5V/3A over USB-C, no weight given. Wattage: the
+    // supply. Board, holes and heights from Orange Pi's own model and PCB
+    // artwork: 55 x 50.2mm, parts 13.7mm above (the USB-A) and 2.57 below
+    // (header pins; the model's expansion board isn't counted). Ports on
+    // one edge, left to right from the front: USB-C, micro-HDMI, USB-A,
+    // RJ45, so no cable room at the sides.
+    id: "orange-pi-zero-3",
+    name: "Orange Pi Zero 3",
+    manufacturerId: "orange-pi",
+    widthMm: 55,
+    depthMm: 50.2,
+    weightKg: null,
+    wattage: 15,
+    sourceUrl: "http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-Zero-3.html",
+    boardLayoutId: "orange-pi-zero-3",
+    cableSide: "none",
+    partsAboveMm: 13.7,
+    partsBelowMm: 2.57,
+    ports: [-21.37, 21.5, 1.2, 14.9],
   },
+
   // ── Radxa ──
   {
     // Radxa product brief: USB-C 5V/3A. Wattage: the supply. Radxa's

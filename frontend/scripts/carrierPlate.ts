@@ -6,6 +6,7 @@ import {
   LIBRE_LA_FRITE,
   ODROID_M1S,
   ODROID_N2_PLUS,
+  ORANGE_PI_5,
   ORANGE_PI_ZERO_3,
   RASPBERRY_PI_B,
   boardAbovePlateMm,
@@ -41,7 +42,7 @@ import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID
 // (src/lib/boardLayouts.ts), so a plate and the board it's drawn for
 // never disagree.
 export const BOARDS = BOARD_LAYOUTS;
-export { LATTEPANDA_3_DELTA, LIBRE_LA_FRITE, ODROID_M1S, ODROID_N2_PLUS, ORANGE_PI_ZERO_3, RASPBERRY_PI_B };
+export { LATTEPANDA_3_DELTA, LIBRE_LA_FRITE, ODROID_M1S, ODROID_N2_PLUS, ORANGE_PI_5, ORANGE_PI_ZERO_3, RASPBERRY_PI_B };
 // Download paths, the plate's thickness, each layout's standoffs and the
 // faceplate gap live with the planner (src/lib/boardLayouts.ts,
 // src/lib/boardFootprint.ts), which needs them too without this file's

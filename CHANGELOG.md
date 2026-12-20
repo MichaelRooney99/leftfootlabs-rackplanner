@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-19 (late night, 2) — Orange Pi 5
+
+### Summary
+The Orange Pi 5 gets its layout, plate, stand-in and catalog entry
+(pending), from Orange Pi's own model.
+
+### Added
+- **Orange Pi 5 layout** (`orange-pi-5`): 100 × 61.8 × 1.2mm, corners
+  1.27mm round, Ø2.9 holes 55.89 × 93.86mm apart, about 3mm in (matching
+  three community designs to 0.15mm). 10mm standoffs for the M.2 drive
+  underneath, 5.6mm across with M2.5 inserts. Plate 14.8g, three slots;
+  stand-in 12.9g.
+- **Orange Pi 5** in the catalog data (pending): ports out of the RJ45/USB
+  end (USB 3.0, RJ45, stacked USB 2.0), USB-C, HDMI and audio on the left
+  side; parts 16.21mm above and 4.9mm below; the RJ45 drops 2.6mm below
+  the board where it overhangs the edge. 46g; 20W, the 5V/4A supply.
+
 ## 2026-12-19 (late night) — Orange Pi Zero 3
 
 ### Summary

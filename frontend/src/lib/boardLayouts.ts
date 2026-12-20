@@ -324,7 +324,40 @@ export const ORANGE_PI_ZERO_3: BoardLayout = {
   standInPorts: { boardName: "Orange Pi Zero 3", fromMm: -21.37, toMm: 21.5, topMm: 14.9, overhangMm: 1.1 },
 };
 
-export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S, LIBRE_LA_FRITE, ODROID_N2_PLUS, LATTEPANDA_3_DELTA, ORANGE_PI_ZERO_3];
+// Orange Pi 5, ports to the front at its RJ45/USB end. From Orange Pi's
+// own 3D model (OPi5_pcb_asm, 2023-08-09): a 100 × 61.8mm board, 1.2mm
+// thick, corners 1.27mm round, Ø2.9 holes 55.89 × 93.86mm apart, about
+// 3mm in from the edges (2.99 and 3.15mm from the ends, 2.86 and 3.05
+// from the sides), the same as three community designs to within
+// 0.15mm. 10mm standoffs: its M.2 socket and drive underneath reach
+// 4.9mm. 5.6mm across, inside the board's edge; the nearest part
+// underneath is 4.6mm from a hole's centre.
+//
+// The stand-in's ports, seen from the front, left to right: a vertical
+// USB 3.0, the RJ45, two stacked USB 2.0. The USB 2.0 pair is the
+// tallest, 16.21mm above the board; the RJ45 reaches 2.61mm past the
+// port edge. Its USB-C ports, HDMI and audio jack face out the left side.
+export const ORANGE_PI_5: BoardLayout = {
+  id: "orange-pi-5",
+  name: "Orange Pi 5 layout",
+  widthMm: 61.8,
+  depthMm: 100,
+  holes: [
+    [3.05, 2.99],
+    [58.94, 2.99],
+    [3.05, 96.85],
+    [58.94, 96.85],
+  ],
+  holeDiameterMm: 2.9,
+  pcbThicknessMm: 1.2,
+  cornerRadiusMm: 1.27,
+  notches: [],
+  mount: { kind: "standoffs", heightMm: 10, diameterMm: 5.6 },
+  sources: ["http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-5.html", "http://www.orangepi.org/html/serviceAndSupport/index.html"],
+  standInPorts: { boardName: "Orange Pi 5", fromMm: -22.32, toMm: 24.36, topMm: 17.41, overhangMm: 2.61 },
+};
+
+export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S, LIBRE_LA_FRITE, ODROID_N2_PLUS, LATTEPANDA_3_DELTA, ORANGE_PI_ZERO_3, ORANGE_PI_5];
 
 // Where each layout's printed parts are served from (public/downloads →
 // site root); scripts/generate-carrier-plates.ts writes them there.

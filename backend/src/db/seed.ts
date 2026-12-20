@@ -67,7 +67,7 @@ export function assertFitsATray(id: string, depthMm: number, heightMm: number | 
 // frontend/src/lib/boardLayouts.ts; the catalog only names a layout by
 // id. These are those ids. Keep the two lists in step (the tests on each
 // side check them).
-export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3"] as const;
+export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3", "orange-pi-5"] as const;
 export type BoardLayoutId = (typeof BOARD_LAYOUT_IDS)[number];
 
 // Each layout's board thickness and how high the board's underside sits
@@ -82,6 +82,7 @@ const BOARD_LAYOUT_PCB_THICKNESS_MM: Record<BoardLayoutId, number> = {
   "odroid-n2-plus": 1.7,
   "lattepanda-3-delta": 1.2,
   "orange-pi-zero-3": 1.2,
+  "orange-pi-5": 1.2,
 };
 export const BOARD_LAYOUT_STANDOFF_MM: Record<BoardLayoutId, number> = {
   "raspberry-pi-model-b": 5,
@@ -90,6 +91,7 @@ export const BOARD_LAYOUT_STANDOFF_MM: Record<BoardLayoutId, number> = {
   "odroid-n2-plus": 13.5, // a 12mm heatsink on 1.5mm strips
   "lattepanda-3-delta": 10,
   "orange-pi-zero-3": 5,
+  "orange-pi-5": 10,
 };
 const HEATSINK_LAYOUTS: BoardLayoutId[] = ["odroid-n2-plus"];
 
@@ -415,7 +417,28 @@ const BOARDS: SeedBoard[] = [
     partsAboveMm: 13.7,
     partsBelowMm: 2.57,
     ports: [-21.37, 21.5, 1.2, 14.9],
+  },  {
+    // Orange Pi: 100 x 62mm, 46g, 5V/4A over USB-C. Wattage: the supply.
+    // Board, holes and heights from Orange Pi's own model: 100 x 61.8mm,
+    // parts 16.21mm above (the stacked USB 2.0 pair) and 4.9 below (its
+    // M.2 drive). Ports out of the RJ45/USB end; its two USB-C ports,
+    // HDMI and audio jack face the left side. The RJ45 drops 2.6mm below
+    // the board where it overhangs the port edge.
+    id: "orange-pi-5",
+    name: "Orange Pi 5",
+    manufacturerId: "orange-pi",
+    widthMm: 61.8,
+    depthMm: 100,
+    weightKg: 0.046,
+    wattage: 20,
+    sourceUrl: "http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-5.html",
+    boardLayoutId: "orange-pi-5",
+    cableSide: "left",
+    partsAboveMm: 16.21,
+    partsBelowMm: 4.9,
+    ports: [-22.32, 24.36, -2.6, 17.41],
   },
+
 
   // ── Radxa ──
   {

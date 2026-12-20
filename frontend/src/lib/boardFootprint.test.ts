@@ -15,7 +15,7 @@ import { validateLayoutClient } from "./validate";
 import { boardOpening, generateFaceplateGeometry } from "./faceplateGeneration";
 import { plateHardware, printListFor, PLATE_SCREWS } from "./printList";
 import { PLATE_THICKNESS, boardUndersideOnFaceplate } from "./boardFootprint";
-import { LATTEPANDA_3_DELTA, ODROID_M1S, ORANGE_PI_ZERO_3, ODROID_N2_PLUS, RASPBERRY_PI_B, STANDOFF_HEIGHTS } from "./boardLayouts";
+import { LATTEPANDA_3_DELTA, ODROID_M1S, ORANGE_PI_5, ORANGE_PI_ZERO_3, ODROID_N2_PLUS, RASPBERRY_PI_B, STANDOFF_HEIGHTS } from "./boardLayouts";
 import { FACEPLATE_HEIGHT, GRID_TOP_Z, FLOOR_THICKNESS } from "./trayFit";
 import { measurements } from "@jscad/modeling";
 import type { Device, RackProfile, Shelf } from "./api";
@@ -223,6 +223,24 @@ describe("a board's faceplate opening", () => {
     expect(o.x1).toBeCloseTo(27.5 + 21.5 + 0.5, 9);
     expect(depthOnTrayOf(zero3)).toBeCloseTo(60.7, 9);
     expect(plateHardware("orange-pi-zero-3").map((l) => l.count)).toEqual([PLATE_SCREWS, PLATE_SCREWS, 4, 4]);
+  });
+
+  it("opens an Orange Pi 5's faceplate from 12.9mm up (its RJ45 drops below the board) to 35.41mm, with cable room on the left", () => {
+    const opi5: Device = {
+      ...PI5,
+      widthMm: 61.8,
+      depthMm: 100,
+      board: { layoutId: "orange-pi-5", cableSide: "left", partsAboveMm: 16.21, partsBelowMm: 4.9, ports: { fromMm: -22.32, toMm: 24.36, bottomMm: -2.6, topMm: 17.41 } },
+    };
+    expect(boardUndersideOnFaceplate(ORANGE_PI_5)).toBe(16);
+    const o = boardOpening(opi5, 0, FACEPLATE_HEIGHT)!;
+    expect(o.bottom).toBeCloseTo(16 - 2.6 - 0.5, 9);
+    expect(o.top).toBeCloseTo(16 + 17.41 + 2, 9);
+    const centre = boardOffsetInFootprint(opi5) + 30.9;
+    expect(o.x0).toBeCloseTo(centre - 22.32 - 0.5, 9);
+    expect(o.x1).toBeCloseTo(centre + 24.36 + 0.5, 9);
+    expect(faceWidthOf(opi5)).toBeCloseTo(61.8 + 25, 9);
+    expect(depthOnTrayOf(opi5)).toBeCloseTo(110.5, 9); // fits the 125mm tray
   });
 
   it("centres a board with no cable side in its footprint: La Frite's opening sits over its own ports", () => {

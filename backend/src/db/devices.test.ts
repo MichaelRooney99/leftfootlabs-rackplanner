@@ -239,7 +239,7 @@ describe("device row -> Device shape", () => {
 
     it("names the same layouts the plate generator has (frontend/src/lib/boardLayouts.ts)", () => {
       // The same list as the frontend's own test. Change both together.
-      expect([...BOARD_LAYOUT_IDS]).toEqual(["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3"]);
+      expect([...BOARD_LAYOUT_IDS]).toEqual(["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3", "orange-pi-5"]);
     });
 
     it("seeds the boards that share the Raspberry Pi plate, all from the makers' own models and pages", () => {
@@ -359,6 +359,25 @@ describe("device row -> Device shape", () => {
         },
       });
       expect(roomAboveBoardMm("orange-pi-zero-3")).toBeCloseTo(29.5, 9);
+    });
+
+    it("seeds the Orange Pi 5 on 10mm standoffs, its side ports on the left", () => {
+      expect(getDevice("orange-pi-5")).toMatchObject({
+        category: "sbc",
+        manufacturer: "Orange Pi",
+        widthMm: 61.8,
+        depthMm: 100,
+        weightKg: 0.046,
+        wattage: 20,
+        board: {
+          layoutId: "orange-pi-5",
+          cableSide: "left",
+          partsAboveMm: 16.21,
+          partsBelowMm: 4.9,
+          ports: { fromMm: -22.32, toMm: 24.36, bottomMm: -2.6, topMm: 17.41 },
+        },
+      });
+      expect(roomAboveBoardMm("orange-pi-5")).toBeCloseTo(24.5, 9);
     });
 
     it("keeps boards out of the Catalog until the planner can place them (seeded as pending)", () => {

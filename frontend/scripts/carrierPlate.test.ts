@@ -16,6 +16,7 @@ import {
   LATTEPANDA_3_DELTA,
   ORANGE_PI_ZERO_3,
   ORANGE_PI_5,
+  ORANGE_PI_5_PLUS,
   railStripRects,
   ODROID_M1S,
   PLATE_FRAME,
@@ -45,6 +46,8 @@ let deltaPlate: ManifoldT;
 let deltaBoard: ManifoldT;
 let zero3Plate: ManifoldT;
 let opi5Plate: ManifoldT;
+let opi5PlusPlate: ManifoldT;
+let opi5PlusBoard: ManifoldT;
 let solidAt: (part: ManifoldT, x: number, y: number, z: number) => boolean;
 
 beforeAll(async () => {
@@ -60,6 +63,8 @@ beforeAll(async () => {
   deltaBoard = await generateStandInBoard(LATTEPANDA_3_DELTA);
   zero3Plate = await generateCarrierPlate(ORANGE_PI_ZERO_3);
   opi5Plate = await generateCarrierPlate(ORANGE_PI_5);
+  opi5PlusPlate = await generateCarrierPlate(ORANGE_PI_5_PLUS);
+  opi5PlusBoard = await generateStandInBoard(ORANGE_PI_5_PLUS);
   solidAt = (part, x, y, z) => part.intersect(Manifold.cube([0.1, 0.1, 0.1], true).translate([x, y, z])).volume() > 0;
 });
 
@@ -498,6 +503,48 @@ describe("Orange Pi 5 plate", () => {
 
   it("keeps its honeycomb off the standoffs and slots", async () => {
     expect((await plateHoneycomb(opi5)).intersect(await keepOuts(opi5)).area()).toBeLessThan(1e-6);
+  });
+});
+
+describe("Orange Pi 5 Plus plate (holes set inboard)", () => {
+  const plus = ORANGE_PI_5_PLUS;
+  const centred = ([x, y]: [number, number]): [number, number] => [x - plus.widthMm / 2, y];
+
+  it("matches Orange Pi's model: 100 × 75mm, Ø3.2 holes 87.08 × 49.21mm apart, 19.63mm back from the port edge", () => {
+    expect([plus.widthMm, plus.depthMm, plus.pcbThicknessMm]).toEqual([100, 75, 1.6]);
+    const xs = [...new Set(plus.holes.map(([x]) => x))];
+    const ys = [...new Set(plus.holes.map(([, y]) => y))];
+    expect(xs[1] - xs[0]).toBeCloseTo(87.08, 9);
+    expect(ys[1] - ys[0]).toBeCloseTo(49.21, 9);
+    expect(ys[0]).toBe(19.63);
+    const box = opi5PlusPlate.boundingBox();
+    expect(box.max[0] - box.min[0]).toBeCloseTo(100, 6); // the standoffs stay inside the edge
+    expect(box.max[1] - box.min[1]).toBeCloseTo(75, 6);
+  });
+
+  it("stands the board on 10mm standoffs, 5.6mm across with an M2.5 insert's pilot, over its SSD", () => {
+    expect(plus.mount).toEqual({ kind: "standoffs", heightMm: 10, diameterMm: 5.6 });
+    const top = PLATE_THICKNESS + 10;
+    for (const hole of plus.holes) {
+      const [x, y] = centred(hole);
+      expect(solidAt(opi5PlusPlate, x, y + 2.2, top - 0.2)).toBe(true);
+      expect(solidAt(opi5PlusPlate, x + 1.0, y, top - 0.2)).toBe(false);
+    }
+  });
+
+  it("gets slots in its first two rows (the third is too near the back edge), the front one short of a standoff", () => {
+    const slots = plateSlots(plus);
+    expect(slots).toHaveLength(2);
+    for (const slot of slots) expect(slot.to - slot.from + PLATE_SLOT_WIDTH).toBeGreaterThan(PLATE_SLOT_LENGTH);
+  });
+
+  it("keeps its honeycomb off the standoffs and slots", async () => {
+    expect((await plateHoneycomb(plus)).intersect(await keepOuts(plus)).area()).toBeLessThan(1e-6);
+  });
+
+  it("has a stand-in with the 0.8mm notch in its back edge", () => {
+    expect(solidAt(opi5PlusBoard, 55 - 50, 74.6, 0.8)).toBe(false);
+    expect(solidAt(opi5PlusBoard, 45 - 50, 74.6, 0.8)).toBe(true);
   });
 });
 

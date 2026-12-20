@@ -357,7 +357,42 @@ export const ORANGE_PI_5: BoardLayout = {
   standInPorts: { boardName: "Orange Pi 5", fromMm: -22.32, toMm: 24.36, topMm: 17.41, overhangMm: 2.61 },
 };
 
-export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S, LIBRE_LA_FRITE, ODROID_N2_PLUS, LATTEPANDA_3_DELTA, ORANGE_PI_ZERO_3, ORANGE_PI_5];
+// Orange Pi 5 Plus, ports to the front along one 100mm edge. From Orange
+// Pi's own 3D model (PI_MINI_PC_ASM, 2023-07-18): a 100 × 75mm board,
+// 1.6mm thick, corners 1.5mm round, with a 0.8mm notch in the back edge.
+// Ø3.2 holes 87.08 × 49.21mm apart, set inboard: 9.81 and 3.11mm in from
+// the sides, 19.63mm back from the port edge (6.16 from the back), the
+// same as two community cases. 10mm standoffs: its M.2 2280 SSD hangs
+// 6.39mm under the board. 5.6mm across, 0.3mm inside the edge nearest
+// the holes; the nearest part underneath is 4.27mm from a hole's centre.
+//
+// The stand-in's ports, seen from the front, left to right: a USB stack,
+// three HDMI (two out, one in), the dual RJ45, a USB-C; 95.5mm of the
+// edge. The tallest are 18.05mm above the underside; the RJ45 pair drops
+// 1.75mm below the board where it overhangs, and the HDMI reach 4.12mm
+// past the port edge. The second USB stack, the power USB-C and the audio
+// jack face the back.
+export const ORANGE_PI_5_PLUS: BoardLayout = {
+  id: "orange-pi-5-plus",
+  name: "Orange Pi 5 Plus layout",
+  widthMm: 100,
+  depthMm: 75,
+  holes: [
+    [9.81, 19.63],
+    [96.89, 19.63],
+    [9.81, 68.84],
+    [96.89, 68.84],
+  ],
+  holeDiameterMm: 3.2,
+  pcbThicknessMm: 1.6,
+  cornerRadiusMm: 1.5,
+  notches: [[50.31, 74.2, 60.91, 75]],
+  mount: { kind: "standoffs", heightMm: 10, diameterMm: 5.6 },
+  sources: ["http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-5-plus.html", "http://www.orangepi.org/html/serviceAndSupport/index.html"],
+  standInPorts: { boardName: "Orange Pi 5 Plus", fromMm: -48.15, toMm: 47.38, topMm: 18.05, overhangMm: 4.12 },
+};
+
+export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S, LIBRE_LA_FRITE, ODROID_N2_PLUS, LATTEPANDA_3_DELTA, ORANGE_PI_ZERO_3, ORANGE_PI_5, ORANGE_PI_5_PLUS];
 
 // Where each layout's printed parts are served from (public/downloads →
 // site root); scripts/generate-carrier-plates.ts writes them there.

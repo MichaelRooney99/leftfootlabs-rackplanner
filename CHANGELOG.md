@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-19 (late night, 3) — Orange Pi 5 Plus
+
+### Summary
+The Orange Pi 5 Plus gets its layout, plate, stand-in and catalog entry
+(pending), from Orange Pi's own model.
+
+### Added
+- **Orange Pi 5 Plus layout** (`orange-pi-5-plus`): 100 × 75 × 1.6mm,
+  corners 1.5mm round, a 0.8mm notch in the back edge. Ø3.2 holes
+  87.08 × 49.21mm apart, set inboard (19.63mm back from the port edge,
+  9.81 and 3.11mm in from the sides), matching two community cases.
+  10mm standoffs for the M.2 2280 SSD underneath, 5.6mm across with M2.5
+  inserts. Plate 18.3g, two slots; stand-in 22.0g.
+- **Orange Pi 5 Plus** in the catalog data (pending): ports along one long
+  edge (a USB stack, three HDMI, the dual RJ45, a USB-C), the rest at the
+  back, no cable room at the sides; parts 16.45mm above and 6.39mm below;
+  the RJ45 pair drops 1.75mm below the board where it overhangs. 20W, the
+  5V/4A supply.
+
 ## 2026-12-19 (late night, 2) — Orange Pi 5
 
 ### Summary

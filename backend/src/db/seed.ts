@@ -67,7 +67,7 @@ export function assertFitsATray(id: string, depthMm: number, heightMm: number | 
 // frontend/src/lib/boardLayouts.ts; the catalog only names a layout by
 // id. These are those ids. Keep the two lists in step (the tests on each
 // side check them).
-export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3", "orange-pi-5"] as const;
+export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3", "orange-pi-5", "orange-pi-5-plus"] as const;
 export type BoardLayoutId = (typeof BOARD_LAYOUT_IDS)[number];
 
 // Each layout's board thickness and how high the board's underside sits
@@ -83,6 +83,7 @@ const BOARD_LAYOUT_PCB_THICKNESS_MM: Record<BoardLayoutId, number> = {
   "lattepanda-3-delta": 1.2,
   "orange-pi-zero-3": 1.2,
   "orange-pi-5": 1.2,
+  "orange-pi-5-plus": 1.6,
 };
 export const BOARD_LAYOUT_STANDOFF_MM: Record<BoardLayoutId, number> = {
   "raspberry-pi-model-b": 5,
@@ -92,6 +93,7 @@ export const BOARD_LAYOUT_STANDOFF_MM: Record<BoardLayoutId, number> = {
   "lattepanda-3-delta": 10,
   "orange-pi-zero-3": 5,
   "orange-pi-5": 10,
+  "orange-pi-5-plus": 10,
 };
 const HEATSINK_LAYOUTS: BoardLayoutId[] = ["odroid-n2-plus"];
 
@@ -437,7 +439,30 @@ const BOARDS: SeedBoard[] = [
     partsAboveMm: 16.21,
     partsBelowMm: 4.9,
     ports: [-22.32, 24.36, -2.6, 17.41],
+  },  {
+    // Orange Pi: 100 x 75mm, 5V/4A over USB-C. Wattage: the supply. No
+    // weight for the final board (the 86.5g first reported was for an
+    // earlier, narrower prototype). Board, holes and heights from Orange
+    // Pi's own model: parts 16.45mm above (the HDMI) and 6.39 below (its
+    // M.2 2280 SSD). Ports out of one long edge: a USB stack, three HDMI,
+    // the dual RJ45, a USB-C; the RJ45 pair drops 1.75mm below the board
+    // where it overhangs. The second USB stack, the power USB-C and the
+    // audio jack face the back, so no cable room at the sides.
+    id: "orange-pi-5-plus",
+    name: "Orange Pi 5 Plus",
+    manufacturerId: "orange-pi",
+    widthMm: 100,
+    depthMm: 75,
+    weightKg: null,
+    wattage: 20,
+    sourceUrl: "http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-5-plus.html",
+    boardLayoutId: "orange-pi-5-plus",
+    cableSide: "none",
+    partsAboveMm: 16.45,
+    partsBelowMm: 6.39,
+    ports: [-48.15, 47.38, -1.75, 18.05],
   },
+
 
 
   // ── Radxa ──

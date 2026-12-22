@@ -396,10 +396,10 @@ describe("validateLayout — collision, height, and rack-width checks against sh
     afterAll(() => showBoards(false));
     const kinds = (r: ReturnType<typeof validateLayout>) => r.errors.map((e) => e.kind);
 
-    it("a pending board isn't in the library on the live site, even by its id", () => {
+    it("an approved board is in the library on the live site, without the pending flag", () => {
       showBoards(false);
       const result = validateLayout(5, [{ shelfId: LEFTFOOTLABS_TRAY, startU: 1, placedDevices: [{ deviceId: PI5, xPositionMm: 10 }] }]);
-      expect(result.errors).toEqual([expect.objectContaining({ kind: "collision", message: `Device ${PI5} not found in library.` })]);
+      expect(result.errors).toEqual([]);
     });
 
     it("a board on the shortest leftfootLabs tray passes: 0.5 + 85 + 10 = 95.5mm of its 117", () => {

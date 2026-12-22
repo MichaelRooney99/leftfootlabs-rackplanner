@@ -1,5 +1,34 @@
 # Changelog
 
+## 2026-12-21 — Boards go live
+
+### Summary
+The M2.5 insert test passed, so all 28 boards are approved and listed in
+the Catalog. The test also set the screw length for thin boards and a
+minimum standoff size for inserts.
+
+### Changed
+- **Boards approved**: `BOARDS_STATUS` is now "approved". The pending flag
+  (`RACKPLANNER_SHOW_PENDING_BOARDS`) stays in place for future boards.
+- **Print list**: the M2.5 inserts are named by size (M2.5 × 3.5 × 4mm).
+  Boards thinner than 1.2mm (the LattePanda IOTA and V1, 1.0mm) get
+  M2.5 × 5mm screws; a 6mm screw would pass 5mm into a 4.8mm pilot and
+  bottom out before clamping. Everything else keeps M2.5 × 6mm.
+- Tests about devices that sit on the tray itself now leave the boards
+  out explicitly, instead of relying on boards being hidden.
+
+### Added
+- A test that every standoff taking an insert is at least 5.6mm across.
+
+### Investigated
+- **M2.5 insert coupon** (PETG; inserts 3.5mm across, 4mm long): pilots
+  of 3.0, 3.1, 3.2 and 3.3mm in 5.6mm standoffs, and 3.2mm in 5.0 and
+  6.4mm standoffs. 3.0 distorted the standoff's top; 3.1 drew the
+  standoff in around the insert; 3.2 drew it in only about 0.1mm; 3.3
+  let the insert slip in too easily and sink below the top. **3.2 stays.**
+  The 5.0mm standoff deformed (0.75mm of wall), which no insert standoff
+  uses. An M2.5 × 6 screw through a 1.3mm board didn't bottom out.
+
 ## 2026-12-20 (evening) — Keyed faceplate and insert lead-ins
 
 ### Summary

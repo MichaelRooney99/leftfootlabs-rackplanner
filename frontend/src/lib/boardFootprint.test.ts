@@ -15,7 +15,7 @@ import { validateLayoutClient } from "./validate";
 import { boardOpening, generateFaceplateGeometry } from "./faceplateGeneration";
 import { plateHardware, printListFor, PLATE_SCREWS } from "./printList";
 import { PLATE_THICKNESS, boardUndersideOnFaceplate } from "./boardFootprint";
-import { LATTEPANDA_3_DELTA, ODROID_M1S, ORANGE_PI_5, ORANGE_PI_5_PLUS, ORANGE_PI_ZERO_3, RADXA_ROCK_5B, LATTEPANDA_IOTA, LATTEPANDA_ALPHA, LATTEPANDA_SIGMA, ODROID_N2_PLUS, RASPBERRY_PI_B, STANDOFF_HEIGHTS } from "./boardLayouts";
+import { LATTEPANDA_3_DELTA, ODROID_M1S, ORANGE_PI_5, ORANGE_PI_5_PLUS, ORANGE_PI_ZERO_3, RADXA_ROCK_5B, LATTEPANDA_IOTA, LATTEPANDA_ALPHA, LATTEPANDA_SIGMA, ODROID_N2_PLUS, RASPBERRY_PI_B, STANDOFF_HEIGHTS, BOARD_LAYOUTS } from "./boardLayouts";
 import { FACEPLATE_HEIGHT, GRID_TOP_Z, FLOOR_THICKNESS } from "./trayFit";
 import { measurements } from "@jscad/modeling";
 import type { Device, RackProfile, Shelf } from "./api";
@@ -384,7 +384,7 @@ describe("the print list", () => {
   const standoffHardware = (holes: number) => [
     ["M3 heat-set inserts (M3 × 5 × 4mm)", PLATE_SCREWS],
     ["M3 × 6mm button-head screws", PLATE_SCREWS],
-    ["M2.5 heat-set inserts", holes],
+    ["M2.5 heat-set inserts (M2.5 × 3.5 × 4mm)", holes],
     ["M2.5 × 6mm screws", holes],
   ];
   const hardwareOf = (line: { hardware?: { label: string; count: number }[] }) => (line.hardware ?? []).map((l) => [l.label, l.count]);
@@ -446,6 +446,20 @@ describe("the print list", () => {
     expect(plateHardware("odroid-m1s").map((l) => l.count)).toEqual([PLATE_SCREWS, PLATE_SCREWS, 4, 4]);
     const list = printListFor({ shelfId: TRAY_125.id, startU: 1, placedDevices: [{ deviceId: m1s.id, xPositionMm: 0 }] }, new Map([[m1s.id, m1s]]), 125);
     expect(list.print[1]).toMatchObject({ label: "Carrier plate, ODROID-M1S layout", href: "/downloads/leftfootlabs-carrier-plate-odroid-m1s.stl" });
+  });
+
+  it("lists M2.5 × 5mm screws for a board thinner than 1.2mm, so they don't bottom out: the LattePanda IOTA / V1", () => {
+    const screws = plateHardware(LATTEPANDA_IOTA.id).find((l) => l.label.startsWith("M2.5 ×"))!;
+    expect([screws.label, screws.count]).toEqual(["M2.5 × 5mm screws", 4]);
+    expect(screws.note).toMatch(/1mm board/);
+    // 1.2mm and thicker keep 6mm: the 2 Alpha's 1.2mm board leaves 4.8mm, the pilot's depth
+    expect(plateHardware(LATTEPANDA_ALPHA.id).some((l) => l.label === "M2.5 × 6mm screws")).toBe(true);
+  });
+
+  it("puts every insert in a standoff at least 5.6mm across: 5.0mm deformed in the M2.5 insert test", () => {
+    for (const layout of BOARD_LAYOUTS) {
+      if (layout.mount.kind === "standoffs" && !layout.mount.selfTapping) expect(layout.mount.diameterMm, layout.id).toBeGreaterThanOrEqual(5.6);
+    }
   });
 
   it("has no plates or hardware for a shelf without boards", () => {

@@ -23,14 +23,19 @@ import { trayDownloadPath, type TrayDepth } from "./trayFit";
 //   posts' plain pilot holes (the layout names the screw).
 // Screw lengths: an M3 × 6mm screw passes the 3mm plate and takes 3mm of
 // the 4mm insert; an M2.5 × 6mm screw passes a 1.2–1.6mm board and takes
-// about 4mm of insert, inside the standoff's 4.8mm pilot hole.
+// 4.4–4.8mm, inside the standoff's 4.8mm pilot hole (tested: a 1.3mm board
+// doesn't bottom out). A board thinner than 1.2mm would leave more than
+// 4.8mm and bottom the screw out before it clamps, so those boards get
+// M2.5 × 5mm screws (tested with the M2.5 × 3.5 × 4mm inserts).
 // The M3s are button heads, on every plate: their heads sit in the
 // plate's slots under the board, and a button head's 1.65mm leaves room
 // where a socket head's 3mm wouldn't, under an ODROID-M1S's NVMe drive.
 export const M3_INSERT = "M3 heat-set inserts (M3 × 5 × 4mm)";
 export const M3_SCREW = "M3 × 6mm button-head screws";
-export const M25_INSERT = "M2.5 heat-set inserts";
+export const M25_INSERT = "M2.5 heat-set inserts (M2.5 × 3.5 × 4mm)";
 export const M25_SCREW = "M2.5 × 6mm screws";
+export const M25_SHORT_SCREW = "M2.5 × 5mm screws";
+export const SHORT_SCREW_BELOW_PCB_MM = 1.2;
 export const PLATE_SCREWS = 2;
 
 export interface PrintLine {
@@ -59,7 +64,8 @@ export function plateHardware(layoutId: string): PrintLine[] {
     hardware.push({ label: screw, count: holes, note: `board to plate, self-tapping into the standoffs' Ø${pilotDiameterMm} pilot holes, no inserts` });
   } else if (layout.mount.kind === "standoffs") {
     hardware.push({ label: M25_INSERT, count: holes, note: "in the plate's standoffs" });
-    hardware.push({ label: M25_SCREW, count: holes, note: "board to plate" });
+    const short = layout.pcbThicknessMm < SHORT_SCREW_BELOW_PCB_MM;
+    hardware.push({ label: short ? M25_SHORT_SCREW : M25_SCREW, count: holes, note: short ? `board to plate; 5mm, as the ${layout.pcbThicknessMm}mm board would let a 6mm screw bottom out` : "board to plate" });
   } else {
     hardware.push({
       label: layout.mount.screw,

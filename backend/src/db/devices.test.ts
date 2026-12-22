@@ -21,6 +21,9 @@ const { MAX_DEVICE_WIDTH_MM, MAX_DEVICE_DEPTH_MM, MAX_DEVICE_HEIGHT_MM, assertFi
 const { BOARD_LAYOUT_IDS, BOARD_LAYOUT_STANDOFF_MM, assertBoardFits, roomAboveBoardMm } = await import("./seed.js");
 
 const byIdNow = (id: string) => getAllApprovedDevices().find((d) => d.id === id)!;
+// Everything that sits on a tray itself: every approved device except the
+// boards, which go on carrier plates and have their own tests below.
+const onTray = () => getAllApprovedDevices().filter((d) => d.board === null);
 
 describe("device row -> Device shape", () => {
   beforeAll(() => {
@@ -97,7 +100,7 @@ describe("device row -> Device shape", () => {
   });
 
   it("seeds the home-lab gear plus a catalog of commonly racked 1-litre PCs, switches and gateways", () => {
-    const placeable = getAllApprovedDevices().filter((d) => !d.isKitItem);
+    const placeable = onTray().filter((d) => !d.isKitItem);
     expect(placeable).toHaveLength(45);
     // The original four from a real home lab are still there, same ids.
     for (const id of ["lenovo-thinkcentre-m920q", "netgear-gs308e", "netgear-gs308t", "tp-link-tl-sg1005p"]) {
@@ -106,7 +109,7 @@ describe("device row -> Device shape", () => {
   });
 
   it("fits every placeable device in a 1U tray: no deeper than 192mm, no taller than 38.7mm above the grid bosses", () => {
-    for (const device of getAllApprovedDevices().filter((d) => !d.isKitItem)) {
+    for (const device of onTray().filter((d) => !d.isKitItem)) {
       expect(device.depthMm).toBeLessThanOrEqual(MAX_DEVICE_DEPTH_MM);
       expect(device.heightMm).not.toBeNull();
       expect(device.heightMm!).toBeLessThanOrEqual(MAX_DEVICE_HEIGHT_MM);
@@ -124,7 +127,7 @@ describe("device row -> Device shape", () => {
   });
 
   it("gives every placeable device a real width that a 10-inch faceplate can take (203mm)", () => {
-    for (const device of getAllApprovedDevices().filter((d) => !d.isKitItem)) {
+    for (const device of onTray().filter((d) => !d.isKitItem)) {
       expect(device.widthMm).not.toBeNull();
       expect(device.widthMm!).toBeLessThanOrEqual(MAX_DEVICE_WIDTH_MM);
     }
@@ -138,19 +141,19 @@ describe("device row -> Device shape", () => {
   });
 
   it("cites a spec sheet for every real device, and puts every device under a manufacturer", () => {
-    for (const device of getAllApprovedDevices()) {
+    for (const device of onTray()) {
       expect(device.manufacturer).not.toBeNull();
       if (!device.isKitItem) expect(device.sourceUrl).toMatch(/^https:\/\//);
     }
   });
 
   it("groups devices by exact manufacturer name and product line", () => {
-    const byId = new Map(getAllApprovedDevices().map((d) => [d.id, d]));
+    const byId = new Map(onTray().map((d) => [d.id, d]));
     expect(byId.get("lenovo-thinkcentre-m920q")).toMatchObject({ manufacturer: "Lenovo", productLine: "ThinkCentre Tiny" });
     expect(byId.get("dell-optiplex-7070-micro")).toMatchObject({ manufacturer: "Dell", productLine: "OptiPlex Micro" });
     expect(byId.get("netgear-gs308t")).toMatchObject({ manufacturer: "NETGEAR", productLine: "S350 Smart Switches" });
     expect(byId.get("lfl-5u-10in")).toMatchObject({ manufacturer: "leftfootLabs", productLine: null });
-    const names = new Set(getAllApprovedDevices().map((d) => d.manufacturer));
+    const names = new Set(onTray().map((d) => d.manufacturer));
     expect([...names].sort()).toEqual([
       "ASUS",
       "Dell",
@@ -168,11 +171,12 @@ describe("device row -> Device shape", () => {
   });
 
   it("puts every device in a category: PCs, network devices, SBCs or miscellaneous", () => {
-    const devices = getAllApprovedDevices();
+    const devices = onTray();
     const ofCategory = (c: string) => devices.filter((d) => d.category === c).map((d) => d.manufacturer);
     expect(new Set(ofCategory("pc"))).toEqual(new Set(["ASUS", "Dell", "HP", "IceWhale (Zima)", "Lenovo"]));
     expect(new Set(ofCategory("network"))).toEqual(new Set(["Firewalla", "MikroTik", "NETGEAR", "QNAP", "TP-Link", "Ubiquiti"]));
-    expect(ofCategory("sbc")).toEqual([]); // boards come with carrier plates in the planner
+    expect(ofCategory("sbc")).toEqual([]); // boards come with carrier plates; they're tested below
+    expect(getAllApprovedDevices().filter((d) => d.board !== null).every((d) => d.category === "sbc")).toBe(true);
     expect(byIdNow("lfl-5u-10in").category).toBe("misc");
   });
 
@@ -192,7 +196,7 @@ describe("device row -> Device shape", () => {
     expect(getDevice("protectli-vault-fw4b")).toBeUndefined();
     expect(db.prepare(`SELECT COUNT(*) AS n FROM manufacturers WHERE id = 'protectli'`).get()).toEqual({ n: 0 });
     expect(db.prepare(`SELECT COUNT(*) AS n FROM product_lines WHERE id = 'protectli-vault'`).get()).toEqual({ n: 0 });
-    expect(getAllApprovedDevices().filter((d) => !d.isKitItem)).toHaveLength(45);
+    expect(onTray().filter((d) => !d.isKitItem)).toHaveLength(45);
   });
 
   it("puts the widest device exactly at the face limit — Ubiquiti's 203mm Switch Ultra", () => {
@@ -222,7 +226,7 @@ describe("device row -> Device shape", () => {
   });
 
   it("gives nothing that sits on the tray itself a board mount", () => {
-    for (const device of getAllApprovedDevices()) expect(device.board).toBeNull();
+    for (const device of getAllApprovedDevices().filter((d) => d.category !== "sbc")) expect(device.board).toBeNull();
   });
 
   it("includes the seeded leftfootLabs kit with real dimensions", () => {
@@ -450,9 +454,9 @@ describe("device row -> Device shape", () => {
       expect(roomAboveBoardMm("lattepanda-sigma")).toBeCloseTo(24.1, 9);
     });
 
-    it("keeps boards out of the Catalog until the planner can place them (seeded as pending)", () => {
-      expect(getAllApprovedDevices().some((d) => d.category === "sbc")).toBe(false);
-      expect(getDevice("raspberry-pi-5")!.status).toBe("pending");
+    it("lists every board in the Catalog (approved after the M2.5 insert test)", () => {
+      expect(getAllApprovedDevices().filter((d) => d.category === "sbc")).toHaveLength(28);
+      expect(getDevice("raspberry-pi-5")!.status).toBe("approved");
     });
 
     it("returns a board's mount in the Device shape", () => {

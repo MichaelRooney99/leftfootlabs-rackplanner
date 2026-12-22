@@ -163,11 +163,10 @@ export function assertBoardFits(board: SeedBoard): void {
   assertFitsATray(board.id, board.depthMm, null);
 }
 
-// Boards stay out of the Catalog until the planner can place them on
-// their plates and cut their faceplate windows: only approved rows are
-// listed, so they're seeded as pending. Saved data and ids are final;
-// this flips to "approved" when placement is ready.
-const BOARDS_STATUS = "pending";
+// Boards are listed in the Catalog: placement, plates and faceplate
+// windows are built, and the M2.5 insert test passed (2026-12-21: a 3.2mm
+// pilot in 5.6mm and larger standoffs; a 5.0mm standoff deformed).
+const BOARDS_STATUS = "approved";
 
 // Conventions, on top of the devices' above:
 // - widthMm × depthMm is the bare board (PCB), port edge first. Ports

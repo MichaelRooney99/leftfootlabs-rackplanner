@@ -50,6 +50,17 @@ export const EAR_HOLE_Z = [6.35, 22.225, 38.1];
 export const EAR_HOLE_CENTER_X = TRAY_WIDTH / 2 - 15.875 / 2; // mid-rail: 10-inch rails are 15.875mm wide
 const EAR_SLOT_LENGTH = 9;
 const EAR_HOLE_DIAMETER = 6.6;
+// Print-quality shaping (2026-12-22):
+// - each ear slot gets a 45° roof over its round top, capped EAR_ROOF_CAP
+//   above it (a short flat bridge) so the top slot stays 1.3mm below the
+//   tray's top edge — the ears print standing, and the round tops sagged;
+// - the outer bottom edges are chamfered BOTTOM_CHAMFER at 45°, taking out
+//   the first layer's flare (and easing the tray into a rack);
+// - a 45° fillet WALL_FILLET tall runs along the foot of each side wall,
+//   inside, where the wall meets the floor.
+export const EAR_ROOF_CAP = 1.5;
+export const BOTTOM_CHAMFER = 0.5;
+export const WALL_FILLET = 1.5;
 
 // Honeycomb floor — matched to the leftfootLabs frame's foot panel
 // (measured from its STL): 3.5mm cells, corner pointing front to back,
@@ -271,7 +282,40 @@ export async function generateTray(depth: TrayDepth): Promise<ManifoldT> {
     ])
   );
 
-  const body = Manifold.union([floor, wall, mirrored(wall), cornerBlock, mirrored(cornerBlock), ear, mirrored(ear), ...bosses]);
+  // Wall fillets: a 45° strip along the inside foot of each side wall,
+  // from the retaining lip to the back.
+  const prism = (pts: [number, number, number][]) => Manifold.hull(pts);
+  const fillet = prism(
+    [LIP_BACK_Y, depth].flatMap((y) =>
+      ([[WALL_INNER_X + OVERCUT, FLOOR_THICKNESS - OVERCUT], [WALL_INNER_X - WALL_FILLET - OVERCUT, FLOOR_THICKNESS - OVERCUT], [WALL_INNER_X + OVERCUT, FLOOR_THICKNESS + WALL_FILLET + OVERCUT]] as [number, number][]).map(
+        ([x, z]) => [x, y, z] as [number, number, number]
+      )
+    )
+  );
+
+  const body = Manifold.union([floor, wall, mirrored(wall), cornerBlock, mirrored(cornerBlock), ear, mirrored(ear), fillet, mirrored(fillet), ...bosses]);
+
+  // Bottom chamfers: a 45° triangle removed along each outer bottom edge.
+  // An edge runs along X (at y, solid on the side `inward` points to) or
+  // along Y (at x). The cut's slope meets the bottom face BOTTOM_CHAMFER in
+  // from the edge and the side face BOTTOM_CHAMFER up.
+  const e = OVERCUT;
+  const c = BOTTOM_CHAMFER;
+  const tri = (inward: number): [number, number][] => [[-inward * e, -e], [inward * (c + e), -e], [-inward * e, c + e]];
+  const alongX = (x0: number, x1: number, y: number, inward: number) =>
+    prism([x0, x1].flatMap((x) => tri(inward).map(([d, z]) => [x, y + d, z] as [number, number, number])));
+  const alongY = (y0: number, y1: number, x: number, inward: number) =>
+    prism([y0, y1].flatMap((y) => tri(inward).map(([d, z]) => [x + d, y, z] as [number, number, number])));
+  const half = TRAY_WIDTH / 2;
+  const chamfers = [
+    alongX(-half - e, half + e, 0, 1), // front, ears included
+    alongX(-WALL_OUTER_X - e, WALL_OUTER_X + e, depth, -1), // back
+    ...[1, -1].flatMap((side) => [
+      alongY(EAR_THICKNESS - e, depth + e, side * WALL_OUTER_X, -side), // side wall
+      alongY(-e, EAR_THICKNESS + e, side * half, -side), // ear's outer edge
+      side === 1 ? alongX(WALL_OUTER_X - e, half + e, EAR_THICKNESS, -1) : alongX(-half - e, -WALL_OUTER_X + e, EAR_THICKNESS, -1), // ear's back edge
+    ]),
+  ];
 
   // Faceplate slots: open at the top and toward the face, so the plate's
   // tabs drop straight down into them.
@@ -298,9 +342,14 @@ export async function generateTray(depth: TrayDepth): Promise<ManifoldT> {
   // (rotating the extrusion so it runs along Y).
   const r = EAR_HOLE_DIAMETER / 2;
   const reach = (EAR_SLOT_LENGTH - EAR_HOLE_DIAMETER) / 2;
+  // The roof's sides are tangent to the end circles at 45°; capped
+  // EAR_ROOF_CAP above the round top.
+  const capZ = r + EAR_ROOF_CAP;
+  const capX = reach + r * Math.SQRT2 - capZ;
   const stadium = CrossSection.hull([
     CrossSection.circle(r, 32).translate([-reach, 0]),
     CrossSection.circle(r, 32).translate([reach, 0]),
+    new CrossSection([[[-capX, capZ - 0.01], [capX, capZ - 0.01], [capX, capZ], [-capX, capZ]]]),
   ]);
   const earCutDepth = EAR_THICKNESS + 2 * OVERCUT;
   const earSlots = EAR_HOLE_Z.flatMap((z) => {
@@ -330,7 +379,7 @@ export async function generateTray(depth: TrayDepth): Promise<ManifoldT> {
   const inside = (side: 1 | -1) => markShape(side).translate([WALL_INNER_X - OVERCUT, 0, 0]);
   const marks = [outside(1), mirrored(outside(-1)), inside(1), mirrored(inside(-1))];
 
-  const tray = body.subtract(Manifold.union([slot, mirrored(slot), keyCut, mirrored(keyCut), wedgeCut, mirrored(wedgeCut), ...earSlots, ...vents, ...pilots, ...leadIns, ...marks]));
+  const tray = body.subtract(Manifold.union([slot, mirrored(slot), keyCut, mirrored(keyCut), wedgeCut, mirrored(wedgeCut), ...earSlots, ...vents, ...pilots, ...leadIns, ...marks, ...chamfers]));
   if (tray.status() !== "NoError") throw new Error(`Tray geometry is invalid: ${tray.status()}`);
   return tray;
 }

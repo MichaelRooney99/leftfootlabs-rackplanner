@@ -39,6 +39,7 @@ import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_KEY_HEIGHT, FACEPL
 // ── Keystone opening, by depth from the front face ──────────────────
 // The latch axis is the jack's long direction: vertical for an upright
 // single, horizontal for a stacked pair turned sideways.
+export const FRONT_CHAMFER = 0.5; // the front face's top and bottom edges
 export const KEYSTONE_OPENING_LATCH = 16.4; // front opening along the latch axis
 export const KEYSTONE_OPENING_SHORT = 15.0; // across it — straight the full cage depth, guiding the jack
 export const KEYSTONE_PANEL = 1.7; // front panel the latch hooks behind
@@ -177,6 +178,18 @@ export function generateFaceplateGeometry(
   // on the same plane — that's what produces broken booleans.
   const overcut = 1;
   const cutters: Geom3[] = [];
+
+  // Front-edge chamfers: FRONT_CHAMFER at 45° along the front face's top
+  // and bottom edges. The plate prints front face down, and these edges
+  // carry the first layer's flare; trimmed, the plate stands and finishes
+  // flush. (Each cutter is the hull of two boxes whose corners meet on the
+  // slope exactly, so it removes a c × c / 2 triangle along the edge.)
+  const c = FRONT_CHAMFER;
+  const e = 0.001;
+  cutters.push(
+    hulls.hull(box(play, face - play, -e, c, -e, 0), box(play, face - play, -e, 0, -e, c)),
+    hulls.hull(box(-keyReach - overcut, face + keyReach + overcut, height - c, height + e, -e, 0), box(-keyReach - overcut, face + keyReach + overcut, height, height + e, -e, c))
+  );
 
   for (const placedKeystone of placement.placedKeystones ?? []) {
     const keystone = keystonesById.get(placedKeystone.keystoneId);

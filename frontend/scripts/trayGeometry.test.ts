@@ -223,6 +223,35 @@ describe.each(TRAY_DEPTHS)("tray geometry, %imm deep", (depth) => {
     }
   });
 
+  it("roofs each ear slot at 45° over its round top, capped 1.5mm above it, so it prints without sagging", () => {
+    for (const side of [-1, 1]) {
+      for (const z of EAR_HOLE_Z) {
+        expect(solidAt(side * EAR_HOLE_CENTER_X, 1.5, z + 3.3 + 0.8)).toBe(false); // under the roof
+        expect(solidAt(side * EAR_HOLE_CENTER_X, 1.5, z + 3.3 + 1.5 + 0.3)).toBe(true); // above the cap
+        expect(solidAt(side * (EAR_HOLE_CENTER_X + 3.6), 1.5, z + 3.3 + 0.8)).toBe(true); // beside the roof
+      }
+    }
+    expect(EAR_HOLE_Z[2] + 3.3 + 1.5).toBeLessThan(TRAY_HEIGHT - 1); // the top slot's cap stays 1.3mm below the top
+  });
+
+  it("chamfers the outer bottom edges 0.5mm at 45°", () => {
+    expect(solidAt(0, 0.12, 0.12)).toBe(false); // front edge, centre
+    expect(solidAt(0, 0.7, 0.12)).toBe(true);
+    expect(solidAt(0, depth - 0.12, 0.12)).toBe(false); // back edge
+    for (const side of [-1, 1]) {
+      expect(solidAt(side * 110.88, depth / 2, 0.12)).toBe(false); // side wall's outer edge
+      expect(solidAt(side * 110.3, depth / 2, 0.12)).toBe(true);
+      expect(solidAt(side * 126.88, 1.5, 0.12)).toBe(false); // ear's outer edge
+    }
+  });
+
+  it("runs a 1.5mm 45° fillet along the inside foot of each side wall", () => {
+    for (const side of [-1, 1]) {
+      expect(solidAt(side * 106.6, depth / 2, FLOOR_THICKNESS + 0.2)).toBe(true); // in the fillet
+      expect(solidAt(side * 105.8, depth / 2, FLOOR_THICKNESS + 1.0)).toBe(false); // above its slope
+    }
+  });
+
   it("keeps the flange in front of each slot's outer end, past the key cut, tying the wall to the front", () => {
     for (const side of [-1, 1]) {
       expect(solidAt(side * 108.5, SLOT_FRONT_Y / 2, TRAY_HEIGHT - 0.3)).toBe(true);

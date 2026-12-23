@@ -7,7 +7,9 @@ The first keyed tray and faceplate bound where the key sits and cracked
 the tray's corner coming out. The slots are wider, the key smaller with
 more clearance, the corner keeps its flange, and a 45° wedge under each
 tab lets the faceplate print face down without supports. Wall vents are
-pointed and the insert lead-ins are big enough to print.
+pointed, the insert lead-ins are big enough to print, and four small
+shaping changes target print quality: roofed ear slots, chamfered bottom
+edges, fillets inside the wall feet and chamfered faceplate front edges.
 
 ### Changed
 - **Slots** 2.5mm front to back (were 2.3): printed slots measured 1.9 to
@@ -20,6 +22,9 @@ pointed and the insert lead-ins are big enough to print.
 - **Wall vents** pointed at both ends (45°), so their tops print without a
   bridge.
 - **Insert lead-ins** Ø4.9 × 0.4mm (were Ø4.7 × 0.25, too fine to print).
+- **Ear slots** get a 45° roof over their round tops, capped 1.5mm above
+  them (a 2mm flat bridge), so the top slot stays 1.3mm below the tray's
+  top edge. The ears print standing, and the round tops sagged.
 - All four tray STLs regenerated. Older faceplates still fit the new trays.
 
 ### Added
@@ -27,8 +32,15 @@ pointed and the insert lead-ins are big enough to print.
   height. Printed face down, only the tab's last 1.5mm overhangs (it hung
   4.5mm over air, on supports whose rough side made one tab 2.2mm thick).
   The tray's flanges are cut to match at 45°, 0.25mm clear.
+- **Bottom chamfer**: 0.5mm at 45° along the tray's outer bottom edges
+  (front, back, side walls, ears), taking out the first layer's flare.
+- **Wall fillets**: a 1.5mm 45° fillet along the inside foot of each side
+  wall, from the retaining lip to the back, where flexing stresses gather.
+- **Faceplate front chamfer**: 0.5mm at 45° along the front face's top and
+  bottom edges (the face that prints on the bed).
 - Tests: the wedge and its cut, the narrower key and the kept flange,
-  pointed vents, the new lead-in; the assembled faceplate still seats with
+  pointed vents, the new lead-in, the ear roofs, both chamfers and the
+  fillets; the assembled faceplate still seats with
   no overlap in all four depths and still won't go in upside down.
 
 ### Investigated

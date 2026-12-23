@@ -121,7 +121,13 @@ const keyVolume = (3 + play) * KEY_HEIGHT * (FACEPLATE_THICKNESS - TAB_THICKNESS
 // adds 3a - a²/2 to the triangle's 4.5mm² (a = 0.001).
 const SLIVER = 0.001;
 const wedgeVolume = (0.5 * 3 * 3 + 3 * SLIVER - (SLIVER * SLIVER) / 2) * (H - KEY_HEIGHT);
-const plainVolume = (FACE_WIDTH - 2 * play) * H * FACEPLATE_THICKNESS + 2 * (4.5 + play) * H * TAB_THICKNESS + 2 * keyVolume + 2 * wedgeVolume;
+// Less a 0.5mm 45° chamfer along the front face's bottom edge (between
+// the wedges) and its top edge (key tip to key tip).
+const chamferArea = 0.5 * 0.5 * 0.5;
+const plainVolume =
+  (FACE_WIDTH - 2 * play) * H * FACEPLATE_THICKNESS + 2 * (4.5 + play) * H * TAB_THICKNESS + 2 * keyVolume + 2 * wedgeVolume -
+  chamferArea * (FACE_WIDTH - 2 * play) -
+  chamferArea * (FACE_WIDTH + 6);
 
 describe("generateFaceplateGeometry — the plate", () => {
   it("throws for a shelf with no measured usable width, rather than guessing one", () => {
@@ -147,6 +153,17 @@ describe("generateFaceplateGeometry — the plate", () => {
       expect(solidAt(plate, x + outward * 2.5, 20, 1)).toBe(false); // below the slope: open
       expect(solidAt(plate, x + outward * 4, 20, 2.5)).toBe(false); // the last 1.5mm of tab still overhangs
     }
+  });
+
+  it("chamfers the front face's top and bottom edges 0.5mm at 45°, against the first layer's flare", () => {
+    const plate = generate(placement());
+    for (const x of [20, 104, 190]) {
+      expect(solidAt(plate, x, 0.12, 0.12)).toBe(false); // bottom edge
+      expect(solidAt(plate, x, 0.8, 0.12)).toBe(true);
+      expect(solidAt(plate, x, H - 0.12, 0.12)).toBe(false); // top edge
+      expect(solidAt(plate, x, H - 0.8, 0.12)).toBe(true);
+    }
+    expect(solidAt(plate, -2, H - 0.12, 0.12)).toBe(false); // along the keys too
   });
 
   it("carries a key in front of each tab at its top, so it only goes into the tray top up", () => {
@@ -218,7 +235,7 @@ describe("keystone cages", () => {
   it("never cuts into the tab, even for a pair at the keystone edge margin", () => {
     const plate = generate(placement([[PAIR, 1.3]]));
     const tabOnly = booleans.intersect(plate, cuboid({ size: [10, 100, 100], center: [-5 + play, 0, 0] }));
-    expect(measurements.measureVolume(tabOnly)).toBeCloseTo((4.5 + play) * H * TAB_THICKNESS + keyVolume + wedgeVolume, 3);
+    expect(measurements.measureVolume(tabOnly)).toBeCloseTo((4.5 + play) * H * TAB_THICKNESS + keyVolume + wedgeVolume - chamferArea * (3 + play), 3);
   });
 
   it("merges neighbouring keystones' cages into one block with a shared wall", () => {

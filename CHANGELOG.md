@@ -1,5 +1,52 @@
 # Changelog
 
+## 2026-12-23 — Catalog: 53 more devices; switches and routers split
+
+### Summary
+The Catalog grows from 45 placeable devices to 98, drawn from three lists
+of commonly racked 10-inch gear and filtered to what fits a 1U tray
+(203mm face, 192mm deep, 38.7mm tall) with a spec sheet behind it.
+"Network devices" was getting long, so it is now two sections: Switches,
+and Routers & firewalls.
+
+### Added
+- **PCs (34)**: Lenovo ThinkCentre M710q, M910q, M75q, M70q Gen 2/3/4/6,
+  M75q Gen 5, M90q Gen 2/3/4/5; ThinkStation P330/P340/P350/P360 Tiny.
+  Dell OptiPlex 3060, 3080, 3090, 5050, 7050, 7060, 7010 Micro, Micro
+  7020, Micro Plus 7020; Wyse 5070. HP EliteDesk 800 G3 and 705 G4 (35W)
+  Desktop Mini, Elite Mini 800 G9, ProDesk 600 G6 and 405 G6 Desktop
+  Mini. ASUS NUC 12 Pro (slim), GEEKOM A8, ZOTAC ZBOX edge MI672.
+- **Switches (12)**: NETGEAR GS108, GS108Tv3; TP-Link TL-SG108, TL-SG105,
+  TL-SG108S-M2, TL-SG105S-M2; D-Link DGS-1100-08V2; Cisco CBS110-5T-D,
+  CBS110-8T-D; QNAP QSW-1105-5T; Zyxel GS1200-5, GS1200-8.
+- **Routers & firewalls (6)**: TP-Link Omada ER605, Ubiquiti UniFi
+  Express, MikroTik hEX refresh, Firewalla Gold SE, GL.iNet Brume 2,
+  Netgate 1100.
+- **Miscellaneous (1)**: TP-Link Omada OC200 controller.
+- New makers: Cisco, D-Link, GEEKOM, GL.iNet, Netgate, ZOTAC, Zyxel.
+- Tests: the category migration, the new category order and search, the
+  ThinkStation and Wyse dimensions turned flat.
+
+### Changed
+- Device categories: `network` becomes `switch`, and a new `router`
+  (Routers & firewalls) holds the UniFi gateways, EdgeRouter X, hEX S and
+  Firewalla Gold Plus. The devices table is rebuilt once to change its
+  category check; ids don't change, so saved layouts still load.
+- The Catalog search hint suggests "switches, firewalls".
+
+### Investigated
+- Left out for size: anything 39mm or taller (Protectli FW4C, Aruba
+  1830, MikroTik CRS310/CSS610, Netgate 2100, most NUC-style mini PCs),
+  wider than 203mm (TP-Link TL-SG108-M2/TL-SG105-M2, UniFi Flex 2.5G 8,
+  MikroTik RB5009, FortiGate 40F/60F, Firewalla Gold Pro), or deeper
+  than 192mm (Mac mini M1/M2).
+- Left out for now, numbers not settled: NETGEAR GS305P and GS308EP/EPP
+  (no power figure without PoE), UniFi Flex and Flex XG (which face has
+  the ports), ZimaBlade (same), MikroTik CRS304 (dimensions only in a
+  drawing), Lenovo M625q (processor wattage), Dell 5060/5070 Micro (one
+  source each), and the budget 2.5G/10G brands with no maker spec sheet
+  (Horaco, Keeplink, Hasivo, MokerLink).
+
 ## 2026-12-22 — Faceplate fit, supportless tabs, tray print quality
 
 ### Summary

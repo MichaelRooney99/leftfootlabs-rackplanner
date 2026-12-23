@@ -101,7 +101,7 @@ describe("device row -> Device shape", () => {
 
   it("seeds the home-lab gear plus a catalog of commonly racked 1-litre PCs, switches and gateways", () => {
     const placeable = onTray().filter((d) => !d.isKitItem);
-    expect(placeable).toHaveLength(45);
+    expect(placeable).toHaveLength(98);
     // The original four from a real home lab are still there, same ids.
     for (const id of ["lenovo-thinkcentre-m920q", "netgear-gs308e", "netgear-gs308t", "tp-link-tl-sg1005p"]) {
       expect(placeable.some((d) => d.id === id)).toBe(true);
@@ -156,25 +156,38 @@ describe("device row -> Device shape", () => {
     const names = new Set(onTray().map((d) => d.manufacturer));
     expect([...names].sort()).toEqual([
       "ASUS",
+      "Cisco",
+      "D-Link",
       "Dell",
       "Firewalla",
+      "GEEKOM",
+      "GL.iNet",
       "HP",
       "IceWhale (Zima)",
       "Lenovo",
       "MikroTik",
       "NETGEAR",
+      "Netgate",
       "QNAP",
       "TP-Link",
       "Ubiquiti",
+      "ZOTAC",
+      "Zyxel",
       "leftfootLabs",
     ]);
   });
 
-  it("puts every device in a category: PCs, network devices, SBCs or miscellaneous", () => {
+  it("puts every device in a category: PCs, switches, routers & firewalls, SBCs or miscellaneous", () => {
     const devices = onTray();
     const ofCategory = (c: string) => devices.filter((d) => d.category === c).map((d) => d.manufacturer);
-    expect(new Set(ofCategory("pc"))).toEqual(new Set(["ASUS", "Dell", "HP", "IceWhale (Zima)", "Lenovo"]));
-    expect(new Set(ofCategory("network"))).toEqual(new Set(["Firewalla", "MikroTik", "NETGEAR", "QNAP", "TP-Link", "Ubiquiti"]));
+    expect(new Set(ofCategory("pc"))).toEqual(new Set(["ASUS", "Dell", "GEEKOM", "HP", "IceWhale (Zima)", "Lenovo", "ZOTAC"]));
+    expect(new Set(ofCategory("switch"))).toEqual(new Set(["Cisco", "D-Link", "MikroTik", "NETGEAR", "QNAP", "TP-Link", "Ubiquiti", "Zyxel"]));
+    expect(new Set(ofCategory("router"))).toEqual(new Set(["Firewalla", "GL.iNet", "MikroTik", "Netgate", "TP-Link", "Ubiquiti"]));
+    // The gateways and firewalls that were "network" devices before the split.
+    for (const id of ["ubiquiti-ucg-ultra", "ubiquiti-ucg-max", "ubiquiti-uxg-lite", "ubiquiti-er-x", "mikrotik-hex-s", "firewalla-gold-plus"]) {
+      expect(byIdNow(id).category).toBe("router");
+    }
+    expect(byIdNow("tp-link-oc200").category).toBe("misc"); // a controller, not a router
     expect(ofCategory("sbc")).toEqual([]); // boards come with carrier plates; they're tested below
     expect(getAllApprovedDevices().filter((d) => d.board !== null).every((d) => d.category === "sbc")).toBe(true);
     expect(byIdNow("lfl-5u-10in").category).toBe("misc");
@@ -196,7 +209,7 @@ describe("device row -> Device shape", () => {
     expect(getDevice("protectli-vault-fw4b")).toBeUndefined();
     expect(db.prepare(`SELECT COUNT(*) AS n FROM manufacturers WHERE id = 'protectli'`).get()).toEqual({ n: 0 });
     expect(db.prepare(`SELECT COUNT(*) AS n FROM product_lines WHERE id = 'protectli-vault'`).get()).toEqual({ n: 0 });
-    expect(onTray().filter((d) => !d.isKitItem)).toHaveLength(45);
+    expect(onTray().filter((d) => !d.isKitItem)).toHaveLength(98);
   });
 
   it("puts the widest device exactly at the face limit — Ubiquiti's 203mm Switch Ultra", () => {
@@ -208,6 +221,15 @@ describe("device row -> Device shape", () => {
     // 182mm-wide, 36mm-tall front face.
     const dell = getDevice("dell-optiplex-3070-micro")!;
     expect([dell.widthMm, dell.heightMm, dell.depthMm]).toEqual([182, 36, 178]);
+  });
+
+  it("turns other standing-published PCs flat too: ThinkStation Tiny and the Wyse 5070", () => {
+    // Lenovo gives the P330 Tiny as 37 x 182.9 x 179mm (W x D x H, standing);
+    // Dell gives the Wyse 5070 as H 184 x W 35.6 x D 184mm.
+    const p330 = getDevice("lenovo-thinkstation-p330-tiny")!;
+    expect([p330.widthMm, p330.heightMm, p330.depthMm]).toEqual([179, 37, 182.9]);
+    const wyse = getDevice("dell-wyse-5070")!;
+    expect([wyse.widthMm, wyse.heightMm, wyse.depthMm]).toEqual([184, 35.6, 184]);
   });
 
   it("leaves unpublished weights null instead of 0 (TP-Link, MikroTik, the rack kit)", () => {

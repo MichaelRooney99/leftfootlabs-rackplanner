@@ -13,8 +13,10 @@
 export type DeviceSource = "curated" | "community";
 export type DeviceStatus = "approved" | "pending";
 
-// What the Catalog groups devices by, ahead of manufacturer.
-export type DeviceCategory = "pc" | "network" | "sbc" | "misc";
+// What the Catalog groups devices by, ahead of manufacturer. Network gear
+// is split in two: switches, and routers & firewalls (gateways, security
+// appliances and the other boxes that route).
+export type DeviceCategory = "pc" | "switch" | "router" | "sbc" | "misc";
 
 export interface Device {
   id: string;

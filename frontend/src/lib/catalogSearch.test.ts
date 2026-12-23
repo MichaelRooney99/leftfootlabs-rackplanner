@@ -31,9 +31,10 @@ function device(
 
 const m920q = device("m920q", "Lenovo ThinkCentre M920q Tiny", "Lenovo", "ThinkCentre Tiny", "pc");
 const m70q = device("m70q", "Lenovo ThinkCentre M70q Tiny", "Lenovo", "ThinkCentre Tiny", "pc");
-const gs308t = device("gs308t", "NETGEAR GS308T S350 8-Port Switch", "NETGEAR", "S350 Smart Switches", "network");
-const gs305 = device("gs305", "NETGEAR GS305 5-Port Switch", "NETGEAR", "Unmanaged Switches", "network");
+const gs308t = device("gs308t", "NETGEAR GS308T S350 8-Port Switch", "NETGEAR", "S350 Smart Switches", "switch");
+const gs305 = device("gs305", "NETGEAR GS305 5-Port Switch", "NETGEAR", "Unmanaged Switches", "switch");
 const zima = device("zima", "ZimaBoard 2", "IceWhale (Zima)", "ZimaBoard", "pc");
+const ucg = device("ucg", "Ubiquiti UniFi Cloud Gateway Ultra (UCG-Ultra)", "Ubiquiti", "UniFi Gateways", "router");
 const kit = device("kit", "leftfootLabs 5U 10-inch Rack Kit", "leftfootLabs", null);
 const loose = device("loose", "Hand-added box", null, null);
 
@@ -83,13 +84,19 @@ describe("groupByManufacturer", () => {
 });
 
 describe("groupByCategory", () => {
-  it("lists PCs, then network devices, then SBCs, then miscellaneous — each by manufacturer, A to Z", () => {
+  it("lists PCs, switches, routers & firewalls, SBCs, then miscellaneous — each by manufacturer, A to Z", () => {
     const groups = groupByCategory([gs308t, loose, zima, m920q, gs305, m70q]);
-    expect(groups.map((g) => g.label)).toEqual(["PCs", "Network devices", "Miscellaneous"]); // no SBCs, so no SBC section
+    expect(groups.map((g) => g.label)).toEqual(["PCs", "Switches", "Miscellaneous"]); // no routers or SBCs, so no sections for them
     expect(groups[0].manufacturers.map((m) => m.manufacturer)).toEqual(["IceWhale (Zima)", "Lenovo"]);
     expect(groups[0].count).toBe(3);
     expect(groups[1].manufacturers.map((m) => m.manufacturer)).toEqual(["NETGEAR"]);
     expect(groups[2].manufacturers.map((m) => m.manufacturer)).toEqual(["Other"]);
+  });
+
+  it("puts routers & firewalls after switches and before SBCs", () => {
+    const pi = device("pi", "Raspberry Pi 5", "Raspberry Pi", "Raspberry Pi", "sbc");
+    expect(groupByCategory([pi, ucg, gs305, m920q]).map((g) => g.label)).toEqual(["PCs", "Switches", "Routers & firewalls", "SBCs"]);
+    expect(matchesQuery(ucg, "firewalls ubiquiti")).toBe(true);
   });
 
   it("is empty for no devices", () => {
@@ -97,9 +104,9 @@ describe("groupByCategory", () => {
   });
 
   it("lets a search name the category", () => {
-    expect(matchesQuery(gs305, "network netgear")).toBe(true);
+    expect(matchesQuery(gs305, "switches netgear")).toBe(true);
     expect(matchesQuery(m920q, "pcs lenovo")).toBe(true);
-    expect(matchesQuery(m920q, "network")).toBe(false);
+    expect(matchesQuery(m920q, "switches")).toBe(false);
   });
 });
 
@@ -130,7 +137,7 @@ describe("board order within a manufacturer", () => {
   });
 
   it("compares the numbers in a name as numbers, not digit by digit", () => {
-    const sw = (name: string) => device(name, name, "NETGEAR", "Switches", "network");
+    const sw = (name: string) => device(name, name, "NETGEAR", "Switches", "switch");
     expect(groupByManufacturer([sw("GS308E"), sw("GS105E"), sw("GS1008")])[0].devices.map((d) => d.name)).toEqual(["GS105E", "GS308E", "GS1008"]);
   });
 });

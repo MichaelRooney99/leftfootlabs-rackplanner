@@ -54,7 +54,8 @@ describe("upgrading an older devices table to the catalog hierarchy", () => {
     const cols = db.prepare(`PRAGMA table_info(devices)`).all() as { name: string }[];
     expect(cols.some((c) => c.name === "category")).toBe(true);
     expect(getDevice("lenovo-thinkcentre-m920q")!.category).toBe("pc");
-    expect(getDevice("tp-link-tl-sg1005p")!.category).toBe("network");
+    expect(getDevice("tp-link-tl-sg1005p")!.category).toBe("switch");
+    expect(getDevice("ubiquiti-ucg-ultra")!.category).toBe("router");
     expect(getDevice("someones-own-device")!.category).toBe("misc");
     expect(() => db.prepare(`UPDATE devices SET category = 'toaster' WHERE id = 'someones-own-device'`).run()).toThrow(/CHECK/);
   });

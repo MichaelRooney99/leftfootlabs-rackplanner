@@ -33,7 +33,7 @@ export interface Device {
   board: BoardMount | null; // set for a bare board that sits on a carrier plate; null for anything that sits on the tray itself
 }
 
-export type DeviceCategory = "pc" | "network" | "sbc" | "misc";
+export type DeviceCategory = "pc" | "switch" | "router" | "sbc" | "misc";
 
 // How a bare board sits in the rack. Matches backend/src/types/index.ts.
 export interface BoardMount {

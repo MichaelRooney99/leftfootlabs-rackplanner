@@ -151,7 +151,7 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Name, maker, line or category — e.g. tiny, network"
+            placeholder="Name, maker, line or category — e.g. tiny, switches, firewalls"
             autoComplete="off"
           />
         </div>

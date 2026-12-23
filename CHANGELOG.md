@@ -5,16 +5,16 @@
 ### Summary
 Printed with the wedge, the faceplate went in cleanly but rocked front to
 back in the tray's 2.5mm slots. Shimmed with paper, the slots took 0.45mm
-(snug) to 0.54mm (tight) behind the tabs. The tabs are now 0.4mm thicker,
-all of it on their backs, leaving about 0.1mm of play. The tray doesn't
-change.
+(snug) to 0.54mm (tight) behind the tabs. A 0.4mm thicker tab stopped the
+rock but went in a little too tight, so the tabs are now 0.3mm thicker,
+all of it on their backs. The tray doesn't change.
 
 ### Changed
-- `FACEPLATE_TAB_BACK_FILL` (0.4mm): each tab's back stands 0.4mm proud of
+- `FACEPLATE_TAB_BACK_FILL` (0.3mm): each tab's back stands 0.3mm proud of
   the plate's back. The tab's front, the wedge, the key and the plate body
   stay where they were.
 - The plate prints about 0.2mm thin (4.8mm measured against 5), so drawn,
-  the filled tab reaches 0.15mm past the slot's back wall
+  the filled tab reaches 0.05mm past the slot's back wall
   (`TAB_BACK_OVERHANG`). The assembled tray-and-plate check allows exactly
   that band and nothing else: slid forward by the overhang, the plate
   clears the tray.
@@ -24,8 +24,8 @@ change.
   sliver triangle the booleans left at some tab depths (0.3 and 0.4mm of
   fill among them). The longer chamfer trims each wedge's front corner by
   a 0.02mm³ sliver.
-- Tests: the thicker tab and untouched body, 0.1mm of drawn play, the
-  overhang band in the assembly, and the plate's 5.4mm overall depth.
+- Tests: the thicker tab and untouched body, 0.2mm of drawn play, the
+  overhang band in the assembly, and the plate's 5.3mm overall depth.
 
 ### Fixed
 - The faceplate could export with three open edges for some tab depths;
@@ -35,8 +35,14 @@ change.
 - Caliper readings of the slot itself (1.7–1.8mm) didn't fit a 2mm tab
   that rocks in it; the jaw tips catch the slot's edge. Paper shims behind
   the seated tab measured the real play instead.
+- The gap beside the keys is wider at the top than drawn: 2.0mm in total
+  against 1.0mm, with the tray bolted in, while the bottom is snug and the
+  plate measures about 217mm as drawn. The tray's side walls lean out
+  toward the top. Likely cause: the floor shrinks as it cools and pulls
+  the walls' feet in, and nothing ties their tops together. No geometry
+  change yet; the ears' slotted holes may have room to pull the walls in.
 - Crush ribs on the tab backs were the alternative. Held back for if the
-  0.4mm fill is still off or the fit varies between prints.
+  0.3mm fill is still off or the fit varies between prints.
 - The slight stringing under each tab's outer 1.5mm (the part the wedge
   doesn't reach) sits inside the slot and doesn't get in the way, so
   that's left for now. Supports on the plate only clean it up if wanted.

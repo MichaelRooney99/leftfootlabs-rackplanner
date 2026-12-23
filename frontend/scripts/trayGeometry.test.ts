@@ -294,8 +294,8 @@ describe("faceplate fit (the numbers the faceplate generator will share)", () =>
     // Drawn, the filled tab's back passes the slot's back wall by the
     // overhang the thin-printing plate takes up; nothing else does.
     expect(tabBack - (SLOT_FRONT_Y + SLOT_WIDTH)).toBeCloseTo(TAB_BACK_OVERHANG, 9);
-    expect(TAB_BACK_OVERHANG).toBeCloseTo(0.15, 9);
-    expect(SLOT_WIDTH - (tabBack - tabFront)).toBeCloseTo(0.1, 9); // the play left, front and back together
+    expect(TAB_BACK_OVERHANG).toBeCloseTo(0.05, 9);
+    expect(SLOT_WIDTH - (tabBack - tabFront)).toBeCloseTo(0.2, 9); // the play left, front and back together
   });
 
   it("finishes a standing faceplate flush with the tray top, and the tab reaches past the face", () => {

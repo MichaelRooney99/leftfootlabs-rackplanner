@@ -4,7 +4,7 @@ import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
 import { boardOffsetInFootprint, boardUndersideOnFaceplate } from "./boardFootprint";
 import { boardLayoutById } from "./boardLayouts";
-import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_KEY_HEIGHT, FACEPLATE_KEY_REACH, FACEPLATE_THICKNESS, FIT_CLEARANCE, KEY_CLEARANCE, TAB_REACH, TAB_THICKNESS } from "./trayFit";
+import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_KEY_HEIGHT, FACEPLATE_KEY_REACH, FACEPLATE_TAB_BACK_FILL, FACEPLATE_THICKNESS, FIT_CLEARANCE, KEY_CLEARANCE, TAB_REACH, TAB_THICKNESS } from "./trayFit";
 
 // The faceplate: a 5mm plate that drops into the slots at the front of the
 // leftfootLabs tray. Every fit number comes from trayFit.ts, the same
@@ -155,11 +155,12 @@ export function generateFaceplateGeometry(
   const tabReach = TAB_REACH - FACE_WIDTH / 2; // 4.5mm past each edge of the face
   const tabFront = thickness - TAB_THICKNESS;
   const keyReach = FACEPLATE_KEY_REACH - FACE_WIDTH / 2; // 3mm past each edge of the face
+  const tabBack = thickness + FACEPLATE_TAB_BACK_FILL; // tabs stand 0.2mm proud of the plate's back, into the slot
 
   const solids: Geom3[] = [
     box(play, face - play, 0, height, 0, thickness),
-    box(-tabReach, play, 0, height, tabFront, thickness),
-    box(face - play, face + tabReach, 0, height, tabFront, thickness),
+    box(-tabReach, play, 0, height, tabFront, tabBack),
+    box(face - play, face + tabReach, 0, height, tabFront, tabBack),
     // Keys: the top of each end, in front of the tab, sitting in the tray's
     // key cut so the plate only goes in top up (FACEPLATE_KEY_HEIGHT). They
     // reach 3mm past the face and keep KEY_CLEARANCE below and beyond.

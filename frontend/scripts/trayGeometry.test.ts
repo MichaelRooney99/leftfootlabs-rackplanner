@@ -37,6 +37,7 @@ import {
   SLOT_WIDTH,
   TAB_REACH,
   TAB_THICKNESS,
+  FACEPLATE_TAB_BACK_FILL,
   TRAY_DEPTHS,
   TRAY_HEIGHT,
   type TrayDepth,
@@ -287,8 +288,10 @@ describe("faceplate fit (the numbers the faceplate generator will share)", () =>
 
   it("keeps the tab inside the slot front to back, with the plate's front flush at y = 0", () => {
     const tabFront = FACEPLATE_THICKNESS - TAB_THICKNESS;
+    const tabBack = FACEPLATE_THICKNESS + FACEPLATE_TAB_BACK_FILL;
     expect(tabFront).toBeGreaterThan(SLOT_FRONT_Y);
-    expect(FACEPLATE_THICKNESS).toBeLessThan(SLOT_FRONT_Y + SLOT_WIDTH);
+    expect(tabBack).toBeLessThan(SLOT_FRONT_Y + SLOT_WIDTH);
+    expect(SLOT_WIDTH - (tabBack - tabFront)).toBeCloseTo(0.3, 9); // the play left, front and back together
   });
 
   it("finishes a standing faceplate flush with the tray top, and the tab reaches past the face", () => {

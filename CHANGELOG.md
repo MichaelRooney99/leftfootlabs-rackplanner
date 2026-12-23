@@ -39,8 +39,12 @@ all of it on their backs. The tray doesn't change.
   against 1.0mm, with the tray bolted in, while the bottom is snug and the
   plate measures about 217mm as drawn. The tray's side walls lean out
   toward the top. Likely cause: the floor shrinks as it cools and pulls
-  the walls' feet in, and nothing ties their tops together. No geometry
-  change yet; the ears' slotted holes may have room to pull the walls in.
+  the walls' feet in, and nothing ties their tops together. The ears'
+  slotted holes have room to correct it: with the plate seated, squeezing
+  the wall tops in while tightening the top bolts brought the gap to
+  0.9mm, about as drawn. No geometry change.
+- The 0.4mm plate's bottom strip bowed up in the middle when squeezed that
+  way. To recheck on the 0.3mm plate, which sits looser at the bottom.
 - Crush ribs on the tab backs were the alternative. Held back for if the
   0.3mm fill is still off or the fit varies between prints.
 - The slight stringing under each tab's outer 1.5mm (the part the wedge

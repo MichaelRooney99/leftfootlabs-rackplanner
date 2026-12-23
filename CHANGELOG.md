@@ -1,5 +1,46 @@
 # Changelog
 
+## 2026-12-23 — Snugger faceplate tabs
+
+### Summary
+Printed with the wedge, the faceplate went in cleanly but rocked front to
+back in the tray's 2.5mm slots. Shimmed with paper, the slots took 0.45mm
+(snug) to 0.54mm (tight) behind the tabs. The tabs are now 0.4mm thicker,
+all of it on their backs, leaving about 0.1mm of play. The tray doesn't
+change.
+
+### Changed
+- `FACEPLATE_TAB_BACK_FILL` (0.4mm): each tab's back stands 0.4mm proud of
+  the plate's back. The tab's front, the wedge, the key and the plate body
+  stay where they were.
+- The plate prints about 0.2mm thin (4.8mm measured against 5), so drawn,
+  the filled tab reaches 0.15mm past the slot's back wall
+  (`TAB_BACK_OVERHANG`). The assembled tray-and-plate check allows exactly
+  that band and nothing else: slid forward by the overhang, the plate
+  clears the tray.
+- The wedges are exact triangular prisms instead of the hull of two thin
+  boxes, and the chamfer along the front face's body edge runs the full
+  width like the one along the keys. Together these stop an unclosed
+  sliver triangle the booleans left at some tab depths (0.3 and 0.4mm of
+  fill among them). The longer chamfer trims each wedge's front corner by
+  a 0.02mm³ sliver.
+- Tests: the thicker tab and untouched body, 0.1mm of drawn play, the
+  overhang band in the assembly, and the plate's 5.4mm overall depth.
+
+### Fixed
+- The faceplate could export with three open edges for some tab depths;
+  checked watertight from 0.2 to 0.6mm of fill.
+
+### Investigated
+- Caliper readings of the slot itself (1.7–1.8mm) didn't fit a 2mm tab
+  that rocks in it; the jaw tips catch the slot's edge. Paper shims behind
+  the seated tab measured the real play instead.
+- Crush ribs on the tab backs were the alternative. Held back for if the
+  0.4mm fill is still off or the fit varies between prints.
+- The slight stringing under each tab's outer 1.5mm (the part the wedge
+  doesn't reach) sits inside the slot and doesn't get in the way, so
+  that's left for now. Supports on the plate only clean it up if wanted.
+
 ## 2026-12-23 — Catalog: 53 more devices; switches and routers split
 
 ### Summary

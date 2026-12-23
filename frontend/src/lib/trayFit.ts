@@ -72,11 +72,16 @@ export const SLOT_WIDTH = TAB_THICKNESS + SLOT_CLEARANCE; // 2.5mm, front to bac
 // and behind it. The plate's front face is flush with the tray's front.
 export const SLOT_FRONT_Y = FACEPLATE_THICKNESS - TAB_THICKNESS - SLOT_CLEARANCE / 2; // 2.75
 // The faceplate's tabs are thicker than the TAB_THICKNESS the slots are
-// drawn around: the extra goes on their backs, into the 0.25mm behind each
-// tab. With the wedge printed, a 2mm tab rocked front to back in the
-// 2.5mm slot (2026-12-23); this takes the play from 0.5mm to 0.3mm without
-// touching the tray. The front of the tab, the wedge and the key don't move.
-export const FACEPLATE_TAB_BACK_FILL = 0.2;
+// drawn around: the extra goes on their backs. With the wedge printed, a
+// 2mm tab rocked front to back in the 2.5mm slot (2026-12-23). Shimmed
+// with paper, the slots took 0.45mm (snug) to 0.54mm (tight) behind the
+// tab, so the fill is 0.4mm, leaving about 0.1mm. The plate itself prints
+// about 0.2mm thin (4.8mm against 5), which pulls the real tab back
+// forward; drawn, the tab's back reaches 0.15mm past the slot's back wall
+// (TAB_BACK_OVERHANG), and the assembled check allows exactly that.
+// The front of the tab, the wedge and the key don't move.
+export const FACEPLATE_TAB_BACK_FILL = 0.4;
+export const TAB_BACK_OVERHANG = Math.max(0, FACEPLATE_THICKNESS + FACEPLATE_TAB_BACK_FILL - (SLOT_FRONT_Y + SLOT_WIDTH)); // 0.15
 // Solid behind each slot, holding the tab in; it ends 7.95mm behind the
 // tray's front, where it always has, so the grid doesn't move.
 export const RETAINING_LIP = 2.7;

@@ -38,6 +38,7 @@ import {
   TAB_REACH,
   TAB_THICKNESS,
   FACEPLATE_TAB_BACK_FILL,
+  TAB_BACK_OVERHANG,
   TRAY_DEPTHS,
   TRAY_HEIGHT,
   type TrayDepth,
@@ -290,8 +291,11 @@ describe("faceplate fit (the numbers the faceplate generator will share)", () =>
     const tabFront = FACEPLATE_THICKNESS - TAB_THICKNESS;
     const tabBack = FACEPLATE_THICKNESS + FACEPLATE_TAB_BACK_FILL;
     expect(tabFront).toBeGreaterThan(SLOT_FRONT_Y);
-    expect(tabBack).toBeLessThan(SLOT_FRONT_Y + SLOT_WIDTH);
-    expect(SLOT_WIDTH - (tabBack - tabFront)).toBeCloseTo(0.3, 9); // the play left, front and back together
+    // Drawn, the filled tab's back passes the slot's back wall by the
+    // overhang the thin-printing plate takes up; nothing else does.
+    expect(tabBack - (SLOT_FRONT_Y + SLOT_WIDTH)).toBeCloseTo(TAB_BACK_OVERHANG, 9);
+    expect(TAB_BACK_OVERHANG).toBeCloseTo(0.15, 9);
+    expect(SLOT_WIDTH - (tabBack - tabFront)).toBeCloseTo(0.1, 9); // the play left, front and back together
   });
 
   it("finishes a standing faceplate flush with the tray top, and the tab reaches past the face", () => {
@@ -370,11 +374,22 @@ describe("faceplate + tray, assembled", () => {
   });
 
   // The same plate in every depth: the front of all four trays is identical.
-  it.each(TRAY_DEPTHS)("seats in the %imm tray with no overlapping material, flush with the front and the top", (depth) => {
+  it.each(TRAY_DEPTHS)("seats in the %imm tray flush with the front and the top, touching only where the tab backs are filled", (depth) => {
     const { min, max } = plate.boundingBox();
     expect(min[1]).toBeCloseTo(0, 3); // front faces flush (STL stores 32-bit floats)
     expect(max[2]).toBeCloseTo(TRAY_HEIGHT, 3); // tops flush
-    expect(trays.get(depth)!.intersect(plate).volume()).toBeLessThan(1e-6);
+    // The only shared material is the deliberate overhang: the filled tab
+    // backs against the slots' back walls, in that thin band and nowhere
+    // else. Slid forward by the overhang, the plate clears the tray.
+    const clash = trays.get(depth)!.intersect(plate);
+    if (TAB_BACK_OVERHANG > 0) {
+      const slotBack = SLOT_FRONT_Y + SLOT_WIDTH;
+      const box = clash.boundingBox();
+      expect(clash.volume()).toBeGreaterThan(0);
+      expect(box.min[1]).toBeGreaterThan(slotBack - 1e-3);
+      expect(box.max[1]).toBeLessThan(slotBack + TAB_BACK_OVERHANG + 1e-3);
+    }
+    expect(trays.get(depth)!.intersect(plate.translate([0, -TAB_BACK_OVERHANG, 0])).volume()).toBeLessThan(1e-6);
   });
 
   it.each(TRAY_DEPTHS)("won't go into the %imm tray upside down: the keys meet the flanges", (depth) => {

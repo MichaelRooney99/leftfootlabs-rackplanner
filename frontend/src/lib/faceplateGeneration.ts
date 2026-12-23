@@ -89,6 +89,21 @@ function makeBox(height: number) {
 
 type Box = ReturnType<typeof makeBox>;
 
+// A 45° wedge the full height of the plate: a right-triangle prism with
+// its square corner at (edgeX, depth), its slope running from the front
+// face at edgeX to `depth` behind it and `depth` outward along X (dir −1
+// for the left end, +1 for the right). Y here is the model's, 0 to height.
+function wedge(edgeX: number, dir: 1 | -1, depth: number, height: number): Geom3 {
+  const tip = edgeX + dir * depth;
+  const points: [number, number, number][] = [
+    [edgeX, 0, 0], [edgeX, 0, depth], [tip, 0, depth],
+    [edgeX, height, 0], [edgeX, height, depth], [tip, height, depth],
+  ];
+  // Wound outward for the left end; mirrored, the right end reverses them.
+  const faces = [[0, 1, 2], [3, 5, 4], [0, 3, 4, 1], [1, 4, 5, 2], [2, 5, 3, 0]];
+  return primitives.polyhedron({ points, faces: dir === -1 ? faces : faces.map((f) => [...f].reverse()) });
+}
+
 // One keystone opening's full cut, cage cavity included. (cx, cy) is the
 // centre of the front opening. The latch axis runs along x ("x") or y
 // ("y"); latchDir says which way along it the latch end points.
@@ -155,7 +170,7 @@ export function generateFaceplateGeometry(
   const tabReach = TAB_REACH - FACE_WIDTH / 2; // 4.5mm past each edge of the face
   const tabFront = thickness - TAB_THICKNESS;
   const keyReach = FACEPLATE_KEY_REACH - FACE_WIDTH / 2; // 3mm past each edge of the face
-  const tabBack = thickness + FACEPLATE_TAB_BACK_FILL; // tabs stand 0.2mm proud of the plate's back, into the slot
+  const tabBack = thickness + FACEPLATE_TAB_BACK_FILL; // tabs stand FACEPLATE_TAB_BACK_FILL proud of the plate's back, into the slot
 
   const solids: Geom3[] = [
     box(play, face - play, 0, height, 0, thickness),
@@ -170,9 +185,11 @@ export function generateFaceplateGeometry(
     // tab, the full height. Printed front face down, the tab otherwise
     // hangs 4.5mm over air and needs supports (whose rough side left a
     // tab 2.2mm thick); with the wedge only its last 1.5mm overhangs. The
-    // tray's flanges are cut to match.
-    hulls.hull(box(play - 0.001, play, 0, height, 0, tabFront), box(play - tabFront, play, 0, height, tabFront - 0.001, tabFront)),
-    hulls.hull(box(face - play, face - play + 0.001, 0, height, 0, tabFront), box(face - play, face - play + tabFront, 0, height, tabFront - 0.001, tabFront)),
+    // tray's flanges are cut to match. Each is an exact triangular prism;
+    // built as the hull of two thin boxes, its near-duplicate corners came
+    // out of the booleans as unclosed slivers at some tab depths.
+    wedge(play, -1, tabFront, height),
+    wedge(face - play, 1, tabFront, height),
   ];
 
   // Cutters run 1mm past the faces they cut, so no two faces sit exactly
@@ -185,10 +202,15 @@ export function generateFaceplateGeometry(
   // carry the first layer's flare; trimmed, the plate stands and finishes
   // flush. (Each cutter is the hull of two boxes whose corners meet on the
   // slope exactly, so it removes a c × c / 2 triangle along the edge.)
+  // Both run the plate's full width, past its ends: the one along the
+  // body's edge used to stop exactly where the wedges meet the body, and
+  // at some tab depths (0.4mm of back fill did it) that left an unclosed
+  // sliver triangle. Running on, it also trims each wedge's front corner,
+  // c³/6 at each end.
   const c = FRONT_CHAMFER;
   const e = 0.001;
   cutters.push(
-    hulls.hull(box(play, face - play, -e, c, -e, 0), box(play, face - play, -e, 0, -e, c)),
+    hulls.hull(box(-keyReach - overcut, face + keyReach + overcut, -e, c, -e, 0), box(-keyReach - overcut, face + keyReach + overcut, -e, 0, -e, c)),
     hulls.hull(box(-keyReach - overcut, face + keyReach + overcut, height - c, height + e, -e, 0), box(-keyReach - overcut, face + keyReach + overcut, height, height + e, -e, c))
   );
 

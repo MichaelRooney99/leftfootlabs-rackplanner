@@ -117,18 +117,20 @@ const play = FIT_CLEARANCE / 2;
 const KEY_HEIGHT = FACEPLATE_KEY_HEIGHT - KEY_CLEARANCE; // 4.5
 const keyVolume = (3 + play) * KEY_HEIGHT * (FACEPLATE_THICKNESS - TAB_THICKNESS);
 // And a 45° wedge under each tab, 3 × 3mm, the full height (less where
-// the key already fills it). It's the hull of two 0.001mm slivers, which
-// adds 3a - a²/2 to the triangle's 4.5mm² (a = 0.001).
-const SLIVER = 0.001;
-const wedgeVolume = (0.5 * 3 * 3 + 3 * SLIVER - (SLIVER * SLIVER) / 2) * (H - KEY_HEIGHT);
-// Less a 0.5mm 45° chamfer along the front face's bottom edge (between
-// the wedges) and its top edge (key tip to key tip).
+// the key already fills it).
+const wedgeVolume = 0.5 * 3 * 3 * (H - KEY_HEIGHT);
+// Less a 0.5mm 45° chamfer along the front face's two long edges, each
+// running the plate's full width. Along the keys' edge it takes the
+// triangle off key tip to key tip; along the other it takes it off the
+// body and runs on through each wedge's front corner, trimming c³/6 there.
 const chamferArea = 0.5 * 0.5 * 0.5;
+const wedgeCornerTrim = 0.5 ** 3 / 6;
 // Each tab is TAB_THICKNESS plus the back fill, standing proud of the plate.
 const TAB_DEPTH = TAB_THICKNESS + FACEPLATE_TAB_BACK_FILL;
 const plainVolume =
   (FACE_WIDTH - 2 * play) * H * FACEPLATE_THICKNESS + 2 * (4.5 + play) * H * TAB_DEPTH + 2 * keyVolume + 2 * wedgeVolume -
   chamferArea * (FACE_WIDTH - 2 * play) -
+  2 * wedgeCornerTrim -
   chamferArea * (FACE_WIDTH + 6);
 
 describe("generateFaceplateGeometry — the plate", () => {
@@ -136,13 +138,13 @@ describe("generateFaceplateGeometry — the plate", () => {
     expect(() => generateFaceplateGeometry(NO_WIDTH_SHELF, placement(), keystonesById)).toThrow(/usable width/);
   });
 
-  it("is the tray's faceplate shape, printed front face down: 5mm body, tabs 4.5mm past the face at the back, 0.2mm proud of it", () => {
+  it("is the tray's faceplate shape, printed front face down: 5mm body, tabs 4.5mm past the face at the back, standing proud of it by the back fill", () => {
     const plate = generate(placement());
     expect(measurements.measureVolume(plate)).toBeCloseTo(plainVolume, 3);
     const [min, max] = measurements.measureBoundingBox(plate);
     [-4.5, 0, 0].forEach((v, i) => expect(min[i]).toBeCloseTo(v, 6));
     [FACE_WIDTH + 4.5, H, FACEPLATE_THICKNESS + FACEPLATE_TAB_BACK_FILL].forEach((v, i) => expect(max[i]).toBeCloseTo(v, 6));
-    // The tabs sit at the back of the plate (3–5.2mm behind the front face).
+    // The tabs sit at the back of the plate (3mm to 5mm plus the fill behind the front face).
     expect(solidAt(plate, -2, 20, 4)).toBe(true);
     expect(solidAt(plate, -2, 20, 2)).toBe(false);
   });
@@ -173,7 +175,7 @@ describe("generateFaceplateGeometry — the plate", () => {
     for (const y of [5, 20, 35]) {
       expect(solidAt(plate, -2, y, FACEPLATE_THICKNESS + 0.12)).toBe(true); // left tab
       expect(solidAt(plate, FACE_WIDTH + 2, y, FACEPLATE_THICKNESS + 0.12)).toBe(true); // right tab
-      expect(solidAt(plate, -2, y, FACEPLATE_THICKNESS + 0.28)).toBe(false);
+      expect(solidAt(plate, -2, y, FACEPLATE_THICKNESS + FACEPLATE_TAB_BACK_FILL + 0.08)).toBe(false);
       expect(solidAt(plate, 104, y, FACEPLATE_THICKNESS + 0.12)).toBe(false); // the plate's back is where it was
     }
   });
@@ -247,7 +249,7 @@ describe("keystone cages", () => {
   it("never cuts into the tab, even for a pair at the keystone edge margin", () => {
     const plate = generate(placement([[PAIR, 1.3]]));
     const tabOnly = booleans.intersect(plate, cuboid({ size: [10, 100, 100], center: [-5 + play, 0, 0] }));
-    expect(measurements.measureVolume(tabOnly)).toBeCloseTo((4.5 + play) * H * TAB_DEPTH + keyVolume + wedgeVolume - chamferArea * (3 + play), 3);
+    expect(measurements.measureVolume(tabOnly)).toBeCloseTo((4.5 + play) * H * TAB_DEPTH + keyVolume + wedgeVolume - wedgeCornerTrim - chamferArea * (3 + play), 3);
   });
 
   it("merges neighbouring keystones' cages into one block with a shared wall", () => {

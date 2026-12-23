@@ -172,12 +172,12 @@ describe.each(TRAY_DEPTHS)("tray geometry, %imm deep", (depth) => {
     }
   });
 
-  it("gives each pilot hole a lead-in 0.1mm wider all round and 0.25mm deep, inside the 9mm boss", async () => {
-    // The lead-in is a 0.1mm ring: probed with a 0.02mm cube.
+  it("gives each pilot hole a lead-in 0.2mm wider all round and 0.4mm deep, inside the 9mm boss", async () => {
+    // The lead-in is a 0.2mm ring: probed with a 0.02mm cube.
     const wasm = await loadManifold();
     const fineAt = (x: number, y: number, z: number) => tray.intersect(wasm.Manifold.cube([0.02, 0.02, 0.02], true).translate([x, y, z])).volume() > 0;
     const top = FLOOR_THICKNESS + GRID_BOSS_RISE;
-    expect([GRID_PILOT_LEAD_IN_DIAMETER, GRID_PILOT_LEAD_IN_DEPTH]).toEqual([GRID_PILOT_DIAMETER + 0.2, 0.25]);
+    expect([GRID_PILOT_LEAD_IN_DIAMETER, GRID_PILOT_LEAD_IN_DEPTH]).toEqual([GRID_PILOT_DIAMETER + 0.4, 0.4]);
     const ring = (GRID_PILOT_DIAMETER + GRID_PILOT_LEAD_IN_DIAMETER) / 4; // between the hole's edge and the lead-in's
     for (const [x, y] of gridPoints(depth)) {
       expect(fineAt(x + ring, y, top - 0.1)).toBe(false); // lead-in, at the top
@@ -199,6 +199,34 @@ describe.each(TRAY_DEPTHS)("tray geometry, %imm deep", (depth) => {
     }
     for (const v of ventPositions(depth)) {
       expect(v.y - 1.5 > FOOT_HEEL_Y || v.y + 1.5 < FOOT_HEEL_Y - FOOT_LENGTH).toBe(true);
+    }
+  });
+
+  it("points each wall vent at both ends (45°), so its top prints without a bridge", () => {
+    for (const side of [-1, 1]) {
+      for (const v of ventPositions(depth)) {
+        expect(solidAt(side * 109, v.y, v.top - 0.3)).toBe(false); // the point, on the centre line
+        expect(solidAt(side * 109, v.y + 1.2, v.top - 0.3)).toBe(true); // beside the point: wall
+        expect(solidAt(side * 109, v.y + 1.2, v.top - 1.6)).toBe(false); // lower down, the vent's full width
+        expect(solidAt(side * 109, v.y + 1.2, 6.3)).toBe(true); // the bottom point too
+      }
+    }
+  });
+
+  it("cuts the back of each flange at 45°, clear of the faceplate's wedge, the full height", () => {
+    for (const side of [-1, 1]) {
+      for (const z of [5, 20, 35]) {
+        expect(solidAt(side * 104.6, 1.5, z)).toBe(false); // behind the slope: cut away
+        expect(solidAt(side * 106.4, 1.5, z)).toBe(true); // in front of it: flange
+        expect(solidAt(side * 104.6, 0.15, z)).toBe(true); // the flange's front edge stays
+      }
+    }
+  });
+
+  it("keeps the flange in front of each slot's outer end, past the key cut, tying the wall to the front", () => {
+    for (const side of [-1, 1]) {
+      expect(solidAt(side * 108.5, SLOT_FRONT_Y / 2, TRAY_HEIGHT - 0.3)).toBe(true);
+      expect(solidAt(side * 107.2, SLOT_FRONT_Y / 2, TRAY_HEIGHT - 0.3)).toBe(false); // the cut, 0.5mm past the key's tip
     }
   });
 
@@ -224,7 +252,7 @@ describe.each(TRAY_DEPTHS)("tray geometry, %imm deep", (depth) => {
 
 describe("faceplate fit (the numbers the faceplate generator will share)", () => {
   it("gives the tab the planned clearance in thickness and length", () => {
-    expect(SLOT_WIDTH - TAB_THICKNESS).toBeCloseTo(FIT_CLEARANCE, 9);
+    expect(SLOT_WIDTH - TAB_THICKNESS).toBeCloseTo(0.5, 9); // wider than FIT_CLEARANCE: slots print narrow
     expect(SLOT_OUTER_X - TAB_REACH).toBeGreaterThanOrEqual(FIT_CLEARANCE);
   });
 

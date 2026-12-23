@@ -63,17 +63,36 @@ export const MAX_DEVICE_HEIGHT = FACEPLATE_HEIGHT - DEVICE_LIFT; // 38.7
 export const TAB_THICKNESS = 2;
 export const TAB_REACH = FACE_WIDTH / 2 + 4.5; // tab tips 4.5mm past each edge of the face (±108.5)
 export const SLOT_OUTER_X = TAB_REACH + 0.5; // slots 0.5mm past the tab tips (±109) — 2mm of wall left before the ear
-export const SLOT_WIDTH = TAB_THICKNESS + FIT_CLEARANCE; // 2.3mm, front to back
+// The slot is 0.5mm wider than the tab, not FIT_CLEARANCE: printed
+// standing in the tray's walls, slots measured 1.9–2.1mm wide where 2.3
+// was drawn (2026-12-22), so a 2mm tab bound in them.
+export const SLOT_CLEARANCE = 0.5;
+export const SLOT_WIDTH = TAB_THICKNESS + SLOT_CLEARANCE; // 2.5mm, front to back
 // Centre the slot on the tab so the clearance splits evenly in front of
 // and behind it. The plate's front face is flush with the tray's front.
-export const SLOT_FRONT_Y = FACEPLATE_THICKNESS - TAB_THICKNESS - FIT_CLEARANCE / 2; // 2.85
+export const SLOT_FRONT_Y = FACEPLATE_THICKNESS - TAB_THICKNESS - SLOT_CLEARANCE / 2; // 2.75
+// Solid behind each slot, holding the tab in; it ends 7.95mm behind the
+// tray's front, where it always has, so the grid doesn't move.
+export const RETAINING_LIP = 2.7;
 // The faceplate is keyed so it only goes in one way up and facing
 // forward: the top 5mm of the tray's flange in front of each slot is cut
 // away, and the faceplate carries that block instead, in front of each tab
 // (FIT_CLEARANCE shorter, so it clears the cut's floor). Upside down, the
 // keys meet the flanges' intact lower part and the plate can't drop in. A
 // faceplate made before the key still fits the keyed tray.
+//
+// The key reaches 3mm past the face, not into the slot's full depth, so
+// 3.5mm of flange stays in front of the slot's outer end and ties the wall
+// to the front (the first keyed tray's corner cracked when a tight plate
+// was pried out). It keeps KEY_CLEARANCE all round: 0.3 bound in print.
 export const FACEPLATE_KEY_HEIGHT = 5;
+// Under each tab the faceplate fills a 45° wedge (so it prints without
+// supports), and the back of each flange is cut away at 45° to match,
+// WEDGE_CLEARANCE clear of it (measured square to the slope).
+export const WEDGE_CLEARANCE = 0.25;
+export const KEY_CLEARANCE = 0.5;
+export const FACEPLATE_KEY_REACH = FACE_WIDTH / 2 + 3; // key tips at ±107
+export const KEY_CUT_OUTER_X = FACEPLATE_KEY_REACH + KEY_CLEARANCE; // ±107.5
 // The slots stop at the floor surface — the same surface the plate
 // stands on — so nothing is cut into the floor.
 export const SLOT_BOTTOM_Z = FLOOR_THICKNESS; // 2.5
@@ -85,5 +104,5 @@ export const SLOT_BOTTOM_Z = FLOOR_THICKNESS; // 2.5
 const HONEYCOMB_PITCH_X = 3.5 * Math.sqrt(3) + 2.5; // 8.562: a cell across its flats, plus one wall
 export const GRID_PITCH_X = 3 * HONEYCOMB_PITCH_X; // 25.687
 export const GRID_PITCH_Y = 4 * ((HONEYCOMB_PITCH_X * Math.sqrt(3)) / 2); // 29.661
-export const GRID_FIRST_ROW_Y = SLOT_FRONT_Y + SLOT_WIDTH + 2.8 + 8 + 3.5; // 19.45: slot lip, solid margin, half a cell
+export const GRID_FIRST_ROW_Y = SLOT_FRONT_Y + SLOT_WIDTH + RETAINING_LIP + 8 + 3.5; // 19.45: slot lip, solid margin, half a cell
 export const GRID_TOP_Z = FLOOR_THICKNESS + GRID_BOSS_RISE; // 5.5: boss tops, where devices and plates rest

@@ -9,7 +9,7 @@ import {
   DEVICE_CUTOUT_CLEARANCE,
   KEYSTONE_CAGE_DEPTH,
 } from "./faceplateGeneration";
-import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_KEY_HEIGHT, FACEPLATE_THICKNESS, FIT_CLEARANCE, TAB_THICKNESS } from "./trayFit";
+import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_KEY_HEIGHT, KEY_CLEARANCE, FACEPLATE_THICKNESS, FIT_CLEARANCE, TAB_THICKNESS } from "./trayFit";
 import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
 
 const { cuboid } = primitives;
@@ -111,12 +111,17 @@ function openEdges(geometry: Geom3): number {
 
 // The plain plate, worked out by hand: the 5mm body between the flanges
 // (less the fit play), plus a 2mm-thick tab at each end reaching 4.5mm
-// past the face, and a key in front of each tab at the top, 3mm thick and
-// FIT_CLEARANCE short of the tray's 5mm key cut.
+// past the face, and a key in front of each tab at the top: 3mm thick,
+// reaching 3mm past the face, KEY_CLEARANCE short of the tray's 5mm key cut.
 const play = FIT_CLEARANCE / 2;
-const KEY_HEIGHT = FACEPLATE_KEY_HEIGHT - FIT_CLEARANCE; // 4.7
-const keyVolume = (4.5 + play) * KEY_HEIGHT * (FACEPLATE_THICKNESS - TAB_THICKNESS);
-const plainVolume = (FACE_WIDTH - 2 * play) * H * FACEPLATE_THICKNESS + 2 * (4.5 + play) * H * TAB_THICKNESS + 2 * keyVolume;
+const KEY_HEIGHT = FACEPLATE_KEY_HEIGHT - KEY_CLEARANCE; // 4.5
+const keyVolume = (3 + play) * KEY_HEIGHT * (FACEPLATE_THICKNESS - TAB_THICKNESS);
+// And a 45° wedge under each tab, 3 × 3mm, the full height (less where
+// the key already fills it). It's the hull of two 0.001mm slivers, which
+// adds 3a - a²/2 to the triangle's 4.5mm² (a = 0.001).
+const SLIVER = 0.001;
+const wedgeVolume = (0.5 * 3 * 3 + 3 * SLIVER - (SLIVER * SLIVER) / 2) * (H - KEY_HEIGHT);
+const plainVolume = (FACE_WIDTH - 2 * play) * H * FACEPLATE_THICKNESS + 2 * (4.5 + play) * H * TAB_THICKNESS + 2 * keyVolume + 2 * wedgeVolume;
 
 describe("generateFaceplateGeometry — the plate", () => {
   it("throws for a shelf with no measured usable width, rather than guessing one", () => {
@@ -134,6 +139,16 @@ describe("generateFaceplateGeometry — the plate", () => {
     expect(solidAt(plate, -2, 20, 2)).toBe(false);
   });
 
+  it("fills a 45° wedge under each tab, so it prints face down without supports", () => {
+    const plate = generate(placement());
+    for (const [x, outward] of [[0, -1], [FACE_WIDTH, 1]] as const) {
+      expect(solidAt(plate, x + outward * 0.5, 20, 1)).toBe(true); // near the front, just past the face's edge
+      expect(solidAt(plate, x + outward * 2.5, 20, 2.9)).toBe(true); // reaching the tab
+      expect(solidAt(plate, x + outward * 2.5, 20, 1)).toBe(false); // below the slope: open
+      expect(solidAt(plate, x + outward * 4, 20, 2.5)).toBe(false); // the last 1.5mm of tab still overhangs
+    }
+  });
+
   it("carries a key in front of each tab at its top, so it only goes into the tray top up", () => {
     const plate = generate(placement());
     for (const x of [-2, FACE_WIDTH + 2]) {
@@ -141,6 +156,10 @@ describe("generateFaceplateGeometry — the plate", () => {
       expect(solidAt(plate, x, H - KEY_HEIGHT + 0.2, 1)).toBe(true); // 4.7mm down
       expect(solidAt(plate, x, H - KEY_HEIGHT - 0.2, 1)).toBe(false); // and no further
       expect(solidAt(plate, x, 2, 1)).toBe(false); // nothing at the bottom
+    }
+    // 3mm past the face, not into the slot's full depth
+    for (const x of [-3.3, FACE_WIDTH + 3.3]) {
+      expect(solidAt(plate, x, H - 2, 1)).toBe(false);
     }
   });
 
@@ -199,7 +218,7 @@ describe("keystone cages", () => {
   it("never cuts into the tab, even for a pair at the keystone edge margin", () => {
     const plate = generate(placement([[PAIR, 1.3]]));
     const tabOnly = booleans.intersect(plate, cuboid({ size: [10, 100, 100], center: [-5 + play, 0, 0] }));
-    expect(measurements.measureVolume(tabOnly)).toBeCloseTo((4.5 + play) * H * TAB_THICKNESS + keyVolume, 3);
+    expect(measurements.measureVolume(tabOnly)).toBeCloseTo((4.5 + play) * H * TAB_THICKNESS + keyVolume + wedgeVolume, 3);
   });
 
   it("merges neighbouring keystones' cages into one block with a shared wall", () => {

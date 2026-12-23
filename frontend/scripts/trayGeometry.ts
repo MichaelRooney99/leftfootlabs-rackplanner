@@ -2,6 +2,10 @@ import Module, { type Manifold as ManifoldT, type ManifoldToplevel } from "manif
 import {
   FACE_WIDTH,
   FACEPLATE_KEY_HEIGHT,
+  KEY_CUT_OUTER_X,
+  WEDGE_CLEARANCE,
+  FIT_CLEARANCE,
+  RETAINING_LIP,
   FLOOR_THICKNESS,
   GRID_BOSS_RISE,
   SLOT_BOTTOM_Z,
@@ -36,7 +40,6 @@ const WALL_THICKNESS = 4;
 const WALL_INNER_X = 107;
 const WALL_OUTER_X = WALL_INNER_X + WALL_THICKNESS; // 111
 const EAR_THICKNESS = 3;
-const RETAINING_LIP = 2.8; // solid behind each slot, holding the tab in
 const LIP_BACK_Y = SLOT_FRONT_Y + SLOT_WIDTH + RETAINING_LIP; // 7.95
 
 // Rack ears: three slotted holes each at the EIA 1U hole centres (6.35,
@@ -80,8 +83,8 @@ export const GRID_PILOT_DEPTH = 4.8;
 // and 0.25mm deep: it starts the insert straight and takes the plastic
 // it pushes up, so the inserts don't stand proud by different amounts.
 // The boss keeps its 9mm.
-export const GRID_PILOT_LEAD_IN_DIAMETER = GRID_PILOT_DIAMETER + 0.2;
-export const GRID_PILOT_LEAD_IN_DEPTH = 0.25;
+export const GRID_PILOT_LEAD_IN_DIAMETER = GRID_PILOT_DIAMETER + 0.4;
+export const GRID_PILOT_LEAD_IN_DEPTH = 0.4;
 // Solid floor kept around each boss before the honeycomb starts again.
 const GRID_BOSS_MARGIN = 1.5;
 
@@ -274,8 +277,22 @@ export async function generateTray(depth: TrayDepth): Promise<ManifoldT> {
   // tabs drop straight down into them.
   const slot = box(FACE_WIDTH / 2 - OVERCUT, SLOT_OUTER_X, SLOT_FRONT_Y, SLOT_FRONT_Y + SLOT_WIDTH, SLOT_BOTTOM_Z, H + OVERCUT);
   // Key cuts: the top of the flange in front of each slot, from the face
-  // edge to the slot's end, where the faceplate's keys sit.
-  const keyCut = box(FACE_WIDTH / 2 - OVERCUT, SLOT_OUTER_X, -OVERCUT, SLOT_FRONT_Y + OVERCUT, H - FACEPLATE_KEY_HEIGHT, H + OVERCUT);
+  // edge to 0.5mm past the key's tip, where the faceplate's keys sit. The
+  // flange beyond them, in front of the slot's outer end, stays.
+  const keyCut = box(FACE_WIDTH / 2 - OVERCUT, KEY_CUT_OUTER_X, -OVERCUT, SLOT_FRONT_Y + OVERCUT, H - FACEPLATE_KEY_HEIGHT, H + OVERCUT);
+
+  // Wedge cuts: the back of each flange, at 45°, clear of the faceplate's
+  // wedge. The wedge's slope runs from the body's edge (the face's edge
+  // less the fit play) at the front to the tab, at x = edge + y; the cut
+  // runs parallel to it, WEDGE_CLEARANCE away, from the floor up.
+  const slopeAt = FACE_WIDTH / 2 - FIT_CLEARANCE / 2 + WEDGE_CLEARANCE * Math.SQRT2; // x where the cut meets y = 0
+  const x0 = FACE_WIDTH / 2 - OVERCUT;
+  const yTop = SLOT_FRONT_Y + OVERCUT;
+  const wedgeCut = Manifold.hull(
+    [SLOT_BOTTOM_Z, H + OVERCUT].flatMap((z) =>
+      ([[x0, x0 - slopeAt], [x0, yTop], [slopeAt + yTop, yTop]] as [number, number][]).map(([x, y]) => [x, y, z] as [number, number, number])
+    )
+  );
 
   // Ear slots: a stadium drawn in the X–Z plane, extruded through the ear
   // (rotating the extrusion so it runs along Y).
@@ -294,7 +311,12 @@ export async function generateTray(depth: TrayDepth): Promise<ManifoldT> {
   });
 
   const vents = ventPositions(depth).flatMap(({ y, top }) => {
-    const vent = box(WALL_INNER_X - OVERCUT, WALL_OUTER_X + OVERCUT, y - VENT_WIDTH / 2, y + VENT_WIDTH / 2, VENT_BOTTOM_Z, top);
+    // Pointed at both ends (45°), so the top prints without a bridge.
+    const h = VENT_WIDTH / 2;
+    const ring = [[y - h, VENT_BOTTOM_Z + h], [y, VENT_BOTTOM_Z], [y + h, VENT_BOTTOM_Z + h], [y + h, top - h], [y, top], [y - h, top - h]];
+    const vent = Manifold.hull(
+      [WALL_INNER_X - OVERCUT, WALL_OUTER_X + OVERCUT].flatMap((x) => ring.map(([vy, vz]) => [x, vy, vz] as [number, number, number]))
+    );
     return [vent, mirrored(vent)];
   });
 
@@ -308,7 +330,7 @@ export async function generateTray(depth: TrayDepth): Promise<ManifoldT> {
   const inside = (side: 1 | -1) => markShape(side).translate([WALL_INNER_X - OVERCUT, 0, 0]);
   const marks = [outside(1), mirrored(outside(-1)), inside(1), mirrored(inside(-1))];
 
-  const tray = body.subtract(Manifold.union([slot, mirrored(slot), keyCut, mirrored(keyCut), ...earSlots, ...vents, ...pilots, ...leadIns, ...marks]));
+  const tray = body.subtract(Manifold.union([slot, mirrored(slot), keyCut, mirrored(keyCut), wedgeCut, mirrored(wedgeCut), ...earSlots, ...vents, ...pilots, ...leadIns, ...marks]));
   if (tray.status() !== "NoError") throw new Error(`Tray geometry is invalid: ${tray.status()}`);
   return tray;
 }

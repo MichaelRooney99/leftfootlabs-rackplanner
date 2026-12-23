@@ -1,5 +1,41 @@
 # Changelog
 
+## 2026-12-22 — Faceplate fit, supportless tabs, tray print quality
+
+### Summary
+The first keyed tray and faceplate bound where the key sits and cracked
+the tray's corner coming out. The slots are wider, the key smaller with
+more clearance, the corner keeps its flange, and a 45° wedge under each
+tab lets the faceplate print face down without supports. Wall vents are
+pointed and the insert lead-ins are big enough to print.
+
+### Changed
+- **Slots** 2.5mm front to back (were 2.3): printed slots measured 1.9 to
+  2.1mm. The retaining lip behind is 0.1mm thinner, so it still ends 7.95mm
+  back and the grid doesn't move.
+- **Key** reaches 3mm past the face (was 4.5, into the slot's full depth)
+  with 0.5mm clearance below and at its tip (was 0.3). The tray's key cut
+  stops 0.5mm past it, leaving 3.5mm of flange in front of the slot's outer
+  end, which ties the wall to the front where the corner cracked.
+- **Wall vents** pointed at both ends (45°), so their tops print without a
+  bridge.
+- **Insert lead-ins** Ø4.9 × 0.4mm (were Ø4.7 × 0.25, too fine to print).
+- All four tray STLs regenerated. Older faceplates still fit the new trays.
+
+### Added
+- **Wedge**: a 45° fill under each faceplate tab, front to tab, the full
+  height. Printed face down, only the tab's last 1.5mm overhangs (it hung
+  4.5mm over air, on supports whose rough side made one tab 2.2mm thick).
+  The tray's flanges are cut to match at 45°, 0.25mm clear.
+- Tests: the wedge and its cut, the narrower key and the kept flange,
+  pointed vents, the new lead-in; the assembled faceplate still seats with
+  no overlap in all four depths and still won't go in upside down.
+
+### Investigated
+- **Printing the faceplate back face down**: would put the tabs on the bed,
+  but keystone cages stand 5mm proud of the back, so the plate would sit
+  on them in the air. Not used.
+
 ## 2026-12-22 (overnight) — Orange Pi 89mm boards and older Raspberry Pis
 
 ### Summary

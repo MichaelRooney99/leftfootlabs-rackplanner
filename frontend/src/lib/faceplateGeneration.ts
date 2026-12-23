@@ -4,7 +4,7 @@ import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
 import { boardOffsetInFootprint, boardUndersideOnFaceplate } from "./boardFootprint";
 import { boardLayoutById } from "./boardLayouts";
-import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_KEY_HEIGHT, FACEPLATE_THICKNESS, FIT_CLEARANCE, TAB_REACH, TAB_THICKNESS } from "./trayFit";
+import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_KEY_HEIGHT, FACEPLATE_KEY_REACH, FACEPLATE_THICKNESS, FIT_CLEARANCE, KEY_CLEARANCE, TAB_REACH, TAB_THICKNESS } from "./trayFit";
 
 // The faceplate: a 5mm plate that drops into the slots at the front of the
 // leftfootLabs tray. Every fit number comes from trayFit.ts, the same
@@ -153,15 +153,24 @@ export function generateFaceplateGeometry(
   const play = FIT_CLEARANCE / 2;
   const tabReach = TAB_REACH - FACE_WIDTH / 2; // 4.5mm past each edge of the face
   const tabFront = thickness - TAB_THICKNESS;
+  const keyReach = FACEPLATE_KEY_REACH - FACE_WIDTH / 2; // 3mm past each edge of the face
 
   const solids: Geom3[] = [
     box(play, face - play, 0, height, 0, thickness),
     box(-tabReach, play, 0, height, tabFront, thickness),
     box(face - play, face + tabReach, 0, height, tabFront, thickness),
-    // Keys: the top of each end, in front of the tab, filling the tray's
-    // key cut so the plate only goes in top up (FACEPLATE_KEY_HEIGHT).
-    box(-tabReach, play, height - FACEPLATE_KEY_HEIGHT + FIT_CLEARANCE, height, 0, tabFront),
-    box(face - play, face + tabReach, height - FACEPLATE_KEY_HEIGHT + FIT_CLEARANCE, height, 0, tabFront),
+    // Keys: the top of each end, in front of the tab, sitting in the tray's
+    // key cut so the plate only goes in top up (FACEPLATE_KEY_HEIGHT). They
+    // reach 3mm past the face and keep KEY_CLEARANCE below and beyond.
+    box(-keyReach, play, height - FACEPLATE_KEY_HEIGHT + KEY_CLEARANCE, height, 0, tabFront),
+    box(face - play, face + keyReach, height - FACEPLATE_KEY_HEIGHT + KEY_CLEARANCE, height, 0, tabFront),
+    // Wedges: a 45° fill under each tab, from the front face's edge to the
+    // tab, the full height. Printed front face down, the tab otherwise
+    // hangs 4.5mm over air and needs supports (whose rough side left a
+    // tab 2.2mm thick); with the wedge only its last 1.5mm overhangs. The
+    // tray's flanges are cut to match.
+    hulls.hull(box(play - 0.001, play, 0, height, 0, tabFront), box(play - tabFront, play, 0, height, tabFront - 0.001, tabFront)),
+    hulls.hull(box(face - play, face - play + 0.001, 0, height, 0, tabFront), box(face - play, face - play + tabFront, 0, height, tabFront - 0.001, tabFront)),
   ];
 
   // Cutters run 1mm past the faces they cut, so no two faces sit exactly

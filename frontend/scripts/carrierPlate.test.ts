@@ -21,6 +21,7 @@ import {
   LATTEPANDA_IOTA,
   LATTEPANDA_ALPHA,
   LATTEPANDA_SIGMA,
+  ORANGE_PI_89,
   railStripRects,
   ODROID_M1S,
   PLATE_FRAME,
@@ -57,6 +58,7 @@ let iotaPlate: ManifoldT;
 let alphaPlate: ManifoldT;
 let alphaBoard: ManifoldT;
 let sigmaPlate: ManifoldT;
+let opi89Plate: ManifoldT;
 let sigmaBoard: ManifoldT;
 let solidAt: (part: ManifoldT, x: number, y: number, z: number) => boolean;
 
@@ -80,6 +82,7 @@ beforeAll(async () => {
   alphaPlate = await generateCarrierPlate(LATTEPANDA_ALPHA);
   alphaBoard = await generateStandInBoard(LATTEPANDA_ALPHA);
   sigmaPlate = await generateCarrierPlate(LATTEPANDA_SIGMA);
+  opi89Plate = await generateCarrierPlate(ORANGE_PI_89);
   sigmaBoard = await generateStandInBoard(LATTEPANDA_SIGMA);
   solidAt = (part, x, y, z) => part.intersect(Manifold.cube([0.1, 0.1, 0.1], true).translate([x, y, z])).volume() > 0;
 });
@@ -688,6 +691,31 @@ describe("LattePanda Sigma / Sigma 2 plate", () => {
   it("has a stand-in with the notch in the back edge", () => {
     expect(solidAt(sigmaBoard, 14 - 73.035, 100.8, 0.6)).toBe(false);
     expect(solidAt(sigmaBoard, 30 - 73.035, 100.8, 0.6)).toBe(true);
+  });
+});
+
+describe("Orange Pi 89mm plate (4 Pro, 5 Pro, 5 Max, 5 Ultra)", () => {
+  const opi = ORANGE_PI_89;
+  const centred = ([x, y]: [number, number]): [number, number] => [x - opi.widthMm / 2, y];
+
+  it("puts the holes where the Pi plate does, from Orange Pi's drawings, on a board 4mm longer", () => {
+    expect(opi.holes).toEqual(RASPBERRY_PI_B.holes);
+    expect([opi.widthMm, opi.depthMm, opi.pcbThicknessMm]).toEqual([56, 89, 1.6]);
+  });
+
+  it("stands the boards on 10mm standoffs, 5.6mm across with an M2.5 insert's pilot, for the M.2 drive underneath", () => {
+    expect(opi.mount).toEqual({ kind: "standoffs", heightMm: 10, diameterMm: 5.6 });
+    const top = PLATE_THICKNESS + 10;
+    for (const hole of opi.holes) {
+      const [x, y] = centred(hole);
+      expect(solidAt(opi89Plate, x, y + 2.2, top - 0.2)).toBe(true);
+      expect(solidAt(opi89Plate, x + 1.0, y, top - 0.2)).toBe(false);
+    }
+  });
+
+  it("keeps its honeycomb clear of its standoffs and slots", async () => {
+    expect(plateSlots(opi).length).toBeGreaterThanOrEqual(2);
+    expect((await plateHoneycomb(opi)).intersect(await keepOuts(opi)).area()).toBeLessThan(1e-6);
   });
 });
 

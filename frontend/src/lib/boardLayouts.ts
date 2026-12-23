@@ -532,7 +532,46 @@ export const LATTEPANDA_SIGMA: BoardLayout = {
   standInPorts: { boardName: "LattePanda Sigma 2", fromMm: -65.85, toMm: 64.58, topMm: 17.84, overhangMm: 3.34 },
 };
 
-export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S, LIBRE_LA_FRITE, ODROID_N2_PLUS, LATTEPANDA_3_DELTA, ORANGE_PI_ZERO_3, ORANGE_PI_5, ORANGE_PI_5_PLUS, RADXA_ROCK_5B, LATTEPANDA_IOTA, LATTEPANDA_ALPHA, LATTEPANDA_SIGMA];
+// Orange Pi's 89mm boards: the 4 Pro, 5 Pro, 5 Max and 5 Ultra. Orange
+// Pi's PCB drawings put a Raspberry Pi's holes (58 × 49mm) exactly where
+// a Pi has them, measured from the port end: 23.5mm back from it, 3.5mm in
+// from the left side seen from the front. The boards are 4mm longer than
+// a Pi (89mm, 7.5mm past the back holes), and the 5 Max and 5 Ultra are
+// 57mm wide, 1mm wider on the right. Holes and positions from the
+// drawings: one plate for all four.
+//
+// 10mm standoffs, not the Pi plate's 5mm: each has an M.2 M-key socket
+// underneath for an NVMe drive. 5.6mm across, the size the insert test
+// passed, as only the 4 Pro's underside is modelled (a community model
+// that matches Orange Pi's 4 Pro drawing): its nearest part under a hole
+// is 3.6mm from the centre.
+//
+// The stand-in carries the 4 Pro's ports, from that model: the RJ45 (it
+// drops 2.15mm below the board where it overhangs), then two USB stacks,
+// 18.04mm tall above the underside.
+export const ORANGE_PI_89: BoardLayout = {
+  id: "orange-pi-89",
+  name: "Orange Pi 89mm (Pi holes, 10mm standoffs) layout",
+  widthMm: 56,
+  depthMm: 89,
+  holes: [
+    [3.5, 23.5],
+    [52.5, 23.5],
+    [3.5, 81.5],
+    [52.5, 81.5],
+  ],
+  holeDiameterMm: 3.2,
+  pcbThicknessMm: 1.6,
+  cornerRadiusMm: 3,
+  notches: [],
+  mount: { kind: "standoffs", heightMm: 10, diameterMm: 5.6 },
+  // Orange Pi's PCB drawings (OPi 4 Pro V1.3.2, 5 Pro V1.2.1, 5 Max V1.1,
+  // 5 Ultra V1.0), from its service and support downloads.
+  sources: ["http://www.orangepi.org/html/serviceAndSupport/index.html"],
+  standInPorts: { boardName: "Orange Pi 4 Pro", fromMm: -27.22, toMm: 26.5, topMm: 18.04, overhangMm: 3.01 },
+};
+
+export const BOARD_LAYOUTS: BoardLayout[] = [RASPBERRY_PI_B, ODROID_M1S, LIBRE_LA_FRITE, ODROID_N2_PLUS, LATTEPANDA_3_DELTA, ORANGE_PI_ZERO_3, ORANGE_PI_5, ORANGE_PI_5_PLUS, RADXA_ROCK_5B, LATTEPANDA_IOTA, LATTEPANDA_ALPHA, LATTEPANDA_SIGMA, ORANGE_PI_89];
 
 // Where each layout's printed parts are served from (public/downloads →
 // site root); scripts/generate-carrier-plates.ts writes them there.

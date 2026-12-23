@@ -67,7 +67,7 @@ export function assertFitsATray(id: string, depthMm: number, heightMm: number | 
 // frontend/src/lib/boardLayouts.ts; the catalog only names a layout by
 // id. These are those ids. Keep the two lists in step (the tests on each
 // side check them).
-export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3", "orange-pi-5", "orange-pi-5-plus", "radxa-rock-5b", "lattepanda-iota", "lattepanda-alpha", "lattepanda-sigma"] as const;
+export const BOARD_LAYOUT_IDS = ["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3", "orange-pi-5", "orange-pi-5-plus", "radxa-rock-5b", "lattepanda-iota", "lattepanda-alpha", "lattepanda-sigma", "orange-pi-89"] as const;
 export type BoardLayoutId = (typeof BOARD_LAYOUT_IDS)[number];
 
 // Each layout's board thickness and how high the board's underside sits
@@ -88,6 +88,7 @@ const BOARD_LAYOUT_PCB_THICKNESS_MM: Record<BoardLayoutId, number> = {
   "lattepanda-iota": 1,
   "lattepanda-alpha": 1.2,
   "lattepanda-sigma": 1.6,
+  "orange-pi-89": 1.6,
 };
 export const BOARD_LAYOUT_STANDOFF_MM: Record<BoardLayoutId, number> = {
   "raspberry-pi-model-b": 5,
@@ -102,6 +103,7 @@ export const BOARD_LAYOUT_STANDOFF_MM: Record<BoardLayoutId, number> = {
   "lattepanda-iota": 10,
   "lattepanda-alpha": 10,
   "lattepanda-sigma": 10,
+  "orange-pi-89": 10,
 };
 const HEATSINK_LAYOUTS: BoardLayoutId[] = ["odroid-n2-plus"];
 
@@ -600,6 +602,92 @@ const BOARDS: SeedBoard[] = [
     partsBelowMm: 6.39,
     ports: [-48.15, 47.38, -1.75, 18.05],
   },
+  {
+    // Orange Pi 4 Pro: 89 x 56mm, 58g, 5V/3A over USB-C (CNX Software,
+    // from Orange Pi's announcement). Wattage: the supply. Holes and port
+    // positions from Orange Pi's PCB drawing; heights from a community
+    // model of the board that matches the drawing (no Orange Pi model):
+    // parts 16.44mm above (the USB stacks), 2.91 below (pins; its M.2
+    // drive isn't modelled). Ports out of the end nearest the holes: the
+    // RJ45 (it drops 2.15mm below the board where it overhangs) and two
+    // USB stacks. USB-C and HDMI face the left side, as on a Pi.
+    id: "orange-pi-4-pro",
+    name: "Orange Pi 4 Pro",
+    manufacturerId: "orange-pi",
+    widthMm: 56,
+    depthMm: 89,
+    weightKg: 0.058,
+    wattage: 15,
+    sourceUrl: "https://www.cnx-software.com/2025/10/25/35-orange-pi-4-pro-an-allwinner-a733-edge-ai-sbc-with-up-to-16gb-lpddr5-wifi-6/",
+    boardLayoutId: "orange-pi-89",
+    cableSide: "left",
+    partsAboveMm: 16.44,
+    partsBelowMm: 2.91,
+    ports: [-27.22, 26.5, -2.15, 18.04],
+  },
+  {
+    // Orange Pi 5 Pro: 89 x 56 x 1.6mm, 62g, 5V/5A over USB-C (CNX
+    // Software). Wattage: the supply. Holes and port positions from Orange
+    // Pi's PCB drawing: the RJ45, a USB 3 port and a USB 2.0 pair, 2.12 to
+    // 54.99mm across from the left edge. No usable model, so no heights,
+    // and the port cluster takes the envelope of the family's measured
+    // ports: up to 18.04mm (the 4 Pro's USB stacks) and down to -2.6 (the
+    // Orange Pi 5's overhanging RJ45). HDMI and USB-C face the left side.
+    id: "orange-pi-5-pro",
+    name: "Orange Pi 5 Pro",
+    manufacturerId: "orange-pi",
+    widthMm: 56,
+    depthMm: 89,
+    weightKg: 0.062,
+    wattage: 25,
+    sourceUrl: "https://www.cnx-software.com/2024/04/12/orange-pi-5-pro-low-cost-rockchip-rk3588s-sbc-16gb-lpddr5-ram-dual-hdmi/",
+    boardLayoutId: "orange-pi-89",
+    cableSide: "left",
+    partsAboveMm: null,
+    partsBelowMm: null,
+    ports: [-25.88, 26.99, -2.6, 18.04],
+  },
+  {
+    // Orange Pi 5 Max: 89 x 57 x 1.6mm, 62g, 5V/5A over USB-C (CNX
+    // Software). Wattage: the supply. Holes and port positions from Orange
+    // Pi's PCB drawing, the same as the 5 Ultra's: the RJ45 and two USB
+    // stacks, 1.65 to 54.95mm across from the left edge (the holes 3.5mm
+    // in from the left, 4.5 from the right). Heights: the family envelope,
+    // as for the 5 Pro (the only 5 Max/Ultra model, a community one, is
+    // simplified blocks that stand lower than real USB stacks).
+    id: "orange-pi-5-max",
+    name: "Orange Pi 5 Max",
+    manufacturerId: "orange-pi",
+    widthMm: 57,
+    depthMm: 89,
+    weightKg: 0.062,
+    wattage: 25,
+    sourceUrl: "https://www.cnx-software.com/2024/08/01/rockchip-rk3588-powered-orange-pi-5-max-sbc-features-up-to-16gb-lpddr5-2-5gbe-onboard-wifi-6e-and-bluetooth-5-3/",
+    boardLayoutId: "orange-pi-89",
+    cableSide: "left",
+    partsAboveMm: null,
+    partsBelowMm: null,
+    ports: [-26.85, 26.45, -2.6, 18.04],
+  },
+  {
+    // Orange Pi 5 Ultra: 89 x 57 x 1.6mm, 60.5g, 5V/5A over USB-C (CNX
+    // Software): the 5 Max's board with one HDMI output swapped for an
+    // input. Its PCB drawing matches the 5 Max's holes and ports exactly,
+    // so the same numbers.
+    id: "orange-pi-5-ultra",
+    name: "Orange Pi 5 Ultra",
+    manufacturerId: "orange-pi",
+    widthMm: 57,
+    depthMm: 89,
+    weightKg: 0.0605,
+    wattage: 25,
+    sourceUrl: "https://www.cnx-software.com/2024/12/03/orange-pi-5-ultra-sbc-offers-hdmi-2-1-output-and-hdmi-2-0-input/",
+    boardLayoutId: "orange-pi-89",
+    cableSide: "left",
+    partsAboveMm: null,
+    partsBelowMm: null,
+    ports: [-26.85, 26.45, -2.6, 18.04],
+  },
 
 
 
@@ -700,6 +788,57 @@ const BOARDS: SeedBoard[] = [
     ports: [-25.75, 25.73, 1.2, 16.75],
   },
   // ── Raspberry Pi ──
+  // The 1 Model B+, 2 Model B and 3 Model B: Raspberry Pi says the 3B+
+  // keeps the same mechanical footprint as the 2B and 3B, and the 3B
+  // keeps the B+'s board format, so their holes and port positions are
+  // the 3B+'s. No model of any of them, so no heights; the port cluster is
+  // the 3B+'s (the same USB stacks set its top). Wattage: Raspberry Pi's
+  // recommended supply (5V x 1.8A for the B+ and 2B, x 2.5A for the 3B).
+  {
+    id: "raspberry-pi-1-model-b-plus",
+    name: "Raspberry Pi 1 Model B+",
+    manufacturerId: "raspberry-pi",
+    widthMm: 56,
+    depthMm: 85,
+    weightKg: null,
+    wattage: 9,
+    sourceUrl: "https://www.raspberrypi.com/documentation/computers/raspberry-pi.html",
+    boardLayoutId: "raspberry-pi-model-b",
+    cableSide: "left",
+    partsAboveMm: null,
+    partsBelowMm: null,
+    ports: [-25.65, 25.55, 1.5, 17.5],
+  },
+  {
+    id: "raspberry-pi-2-model-b",
+    name: "Raspberry Pi 2 Model B",
+    manufacturerId: "raspberry-pi",
+    widthMm: 56,
+    depthMm: 85,
+    weightKg: null,
+    wattage: 9,
+    sourceUrl: "https://www.raspberrypi.com/documentation/computers/raspberry-pi.html",
+    boardLayoutId: "raspberry-pi-model-b",
+    cableSide: "left",
+    partsAboveMm: null,
+    partsBelowMm: null,
+    ports: [-25.65, 25.55, 1.5, 17.5],
+  },
+  {
+    id: "raspberry-pi-3-model-b",
+    name: "Raspberry Pi 3 Model B",
+    manufacturerId: "raspberry-pi",
+    widthMm: 56,
+    depthMm: 85,
+    weightKg: null,
+    wattage: 12.5,
+    sourceUrl: "https://www.raspberrypi.com/documentation/computers/raspberry-pi.html",
+    boardLayoutId: "raspberry-pi-model-b",
+    cableSide: "left",
+    partsAboveMm: null,
+    partsBelowMm: null,
+    ports: [-25.65, 25.55, 1.5, 17.5],
+  },
   {
     // Raspberry Pi docs: 2.5A recommended supply; no full-load figure.
     // Wattage: the supply (5V × 2.5A). Heights from a community model of

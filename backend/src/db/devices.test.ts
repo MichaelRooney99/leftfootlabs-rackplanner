@@ -243,7 +243,7 @@ describe("device row -> Device shape", () => {
 
     it("names the same layouts the plate generator has (frontend/src/lib/boardLayouts.ts)", () => {
       // The same list as the frontend's own test. Change both together.
-      expect([...BOARD_LAYOUT_IDS]).toEqual(["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3", "orange-pi-5", "orange-pi-5-plus", "radxa-rock-5b", "lattepanda-iota", "lattepanda-alpha", "lattepanda-sigma"]);
+      expect([...BOARD_LAYOUT_IDS]).toEqual(["raspberry-pi-model-b", "odroid-m1s", "libre-la-frite", "odroid-n2-plus", "lattepanda-3-delta", "orange-pi-zero-3", "orange-pi-5", "orange-pi-5-plus", "radxa-rock-5b", "lattepanda-iota", "lattepanda-alpha", "lattepanda-sigma", "orange-pi-89"]);
     });
 
     it("seeds the boards that share the Raspberry Pi plate, all from the makers' own models and pages", () => {
@@ -259,6 +259,9 @@ describe("device row -> Device shape", () => {
         "radxa-rock-4c-plus",
         "radxa-rock-5a",
         "radxa-rock-5c",
+        "raspberry-pi-1-model-b-plus",
+        "raspberry-pi-2-model-b",
+        "raspberry-pi-3-model-b",
         "raspberry-pi-3-model-b-plus",
         "raspberry-pi-4-model-b",
         "raspberry-pi-5",
@@ -454,8 +457,32 @@ describe("device row -> Device shape", () => {
       expect(roomAboveBoardMm("lattepanda-sigma")).toBeCloseTo(24.1, 9);
     });
 
+    it("seeds the older Raspberry Pi Model Bs on the Pi plate with the 3B+'s ports: same footprint, no heights", () => {
+      for (const [id, watts] of [["raspberry-pi-1-model-b-plus", 9], ["raspberry-pi-2-model-b", 9], ["raspberry-pi-3-model-b", 12.5]] as const) {
+        expect(getDevice(id)).toMatchObject({
+          widthMm: 56, depthMm: 85, wattage: watts,
+          board: { layoutId: "raspberry-pi-model-b", cableSide: "left", partsAboveMm: null, partsBelowMm: null, ports: getDevice("raspberry-pi-3-model-b-plus")!.board!.ports },
+        });
+      }
+    });
+
+    it("seeds Orange Pi's 89mm boards on one plate: Pi holes, 10mm standoffs", () => {
+      const ids = boardIds().filter((id) => getDevice(id)!.board!.layoutId === "orange-pi-89");
+      expect(ids).toEqual(["orange-pi-4-pro", "orange-pi-5-max", "orange-pi-5-pro", "orange-pi-5-ultra"]);
+      expect(getDevice("orange-pi-4-pro")).toMatchObject({
+        widthMm: 56, depthMm: 89, weightKg: 0.058, wattage: 15,
+        board: { cableSide: "left", partsAboveMm: 16.44, partsBelowMm: 2.91, ports: { fromMm: -27.22, toMm: 26.5, bottomMm: -2.15, topMm: 18.04 } },
+      });
+      expect(getDevice("orange-pi-5-pro")).toMatchObject({ widthMm: 56, wattage: 25, board: { partsAboveMm: null, ports: { fromMm: -25.88, toMm: 26.99 } } });
+      // the 5 Max and 5 Ultra share a drawing: 57mm wide, the same ports
+      expect(getDevice("orange-pi-5-ultra")!.board!.ports).toEqual(getDevice("orange-pi-5-max")!.board!.ports);
+      expect(getDevice("orange-pi-5-max")).toMatchObject({ widthMm: 57, depthMm: 89, weightKg: 0.062, wattage: 25 });
+      // 38.7 - (3 + 10) - 1.6: the 4 Pro's 16.44 fits with 7.7mm to spare
+      expect(roomAboveBoardMm("orange-pi-89")).toBeCloseTo(24.1, 9);
+    });
+
     it("lists every board in the Catalog (approved after the M2.5 insert test)", () => {
-      expect(getAllApprovedDevices().filter((d) => d.category === "sbc")).toHaveLength(28);
+      expect(getAllApprovedDevices().filter((d) => d.category === "sbc")).toHaveLength(35);
       expect(getDevice("raspberry-pi-5")!.status).toBe("approved");
     });
 

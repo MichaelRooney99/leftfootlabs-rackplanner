@@ -1,5 +1,42 @@
 # Changelog
 
+## 2026-12-22 (overnight) — Orange Pi 89mm boards and older Raspberry Pis
+
+### Summary
+Seven more boards: Orange Pi's 4 Pro, 5 Pro, 5 Max and 5 Ultra on one new
+plate, and the Raspberry Pi 1 Model B+, 2 Model B and 3 Model B on the Pi
+plate. Built overnight for review: the open questions are listed below.
+
+### Added
+- **Orange Pi 89mm layout** (`orange-pi-89`): Orange Pi's PCB drawings
+  for all four put a Raspberry Pi's holes (58 × 49mm) exactly where a Pi
+  has them from the port end (23.5mm back, 3.5mm in from the left), on a
+  board 89mm long. 10mm standoffs for the M.2 drive each has underneath,
+  5.6mm across. Plate 12.6g; stand-in 14.1g (the 4 Pro's ports).
+- **Orange Pi 4 Pro**: holes and ports from Orange Pi's drawing, heights
+  from a community model that matches it (16.44 above, 2.91 below). 15W
+  (5V/3A supply), 58g.
+- **Orange Pi 5 Pro, 5 Max, 5 Ultra**: holes and port positions from
+  Orange Pi's drawings (the 5 Max and 5 Ultra share one: 57mm wide, the
+  same ports). No usable model, so no heights, and the port cluster's
+  height is the family envelope: up to 18.04mm (the 4 Pro's USB stacks),
+  down to -2.6 (the Orange Pi 5's overhanging RJ45). 25W each (5V/5A).
+- **Raspberry Pi 1 Model B+, 2 Model B, 3 Model B**: Raspberry Pi says the
+  3B+ keeps the 2B's and 3B's footprint (and the 3B the B+'s), so they
+  take the 3B+'s ports. No heights. 9, 9 and 12.5W (recommended supplies).
+
+### Investigated
+- The Orange Pi 5 Pro model ("usuar", 2024) is sparse and off-size (57.8
+  × 90.3mm, missing the USB ports): not used. The 5 Ultra model (one
+  community model, also as STL and OBJ) is simplified blocks whose USB
+  stacks stand about 1.5mm lower than the 4 Pro's real ones: used only
+  to confirm the drawing's port positions. The "Orange Pi 4" STEP is the
+  4 Pro (its PCB is named OrangePi4pro, 89 × 56mm).
+- Not built: the Orange Pi 4 LTS (no board model, only a community case)
+  and the 3 LTS (one community model, holes 79 × 50mm, no Orange Pi
+  drawing). The 4A and 3B V2.1 have drawings in the same family but no
+  model yet.
+
 ## 2026-12-21 — Boards go live
 
 ### Summary

@@ -15,7 +15,7 @@ import { validateLayoutClient } from "./validate";
 import { boardOpening, generateFaceplateGeometry } from "./faceplateGeneration";
 import { plateHardware, printListFor, PLATE_SCREWS } from "./printList";
 import { PLATE_THICKNESS, boardUndersideOnFaceplate } from "./boardFootprint";
-import { LATTEPANDA_3_DELTA, ODROID_M1S, ORANGE_PI_5, ORANGE_PI_5_PLUS, ORANGE_PI_ZERO_3, RADXA_ROCK_5B, LATTEPANDA_IOTA, LATTEPANDA_ALPHA, LATTEPANDA_SIGMA, ODROID_N2_PLUS, RASPBERRY_PI_B, STANDOFF_HEIGHTS, BOARD_LAYOUTS } from "./boardLayouts";
+import { LATTEPANDA_3_DELTA, ODROID_M1S, ORANGE_PI_5, ORANGE_PI_5_PLUS, ORANGE_PI_ZERO_3, RADXA_ROCK_5B, LATTEPANDA_IOTA, LATTEPANDA_ALPHA, LATTEPANDA_SIGMA, ODROID_N2_PLUS, ORANGE_PI_89, RASPBERRY_PI_B, STANDOFF_HEIGHTS, BOARD_LAYOUTS } from "./boardLayouts";
 import { FACEPLATE_HEIGHT, GRID_TOP_Z, FLOOR_THICKNESS } from "./trayFit";
 import { measurements } from "@jscad/modeling";
 import type { Device, RackProfile, Shelf } from "./api";
@@ -316,6 +316,26 @@ describe("a board's faceplate opening", () => {
     expect(sigma2.top).toBeCloseTo(16 + 17.84 + 2, 9);
     // 0.5 + 101.6 + 10: inside the 125mm tray's 117
     expect(depthOnTrayOf(on({ fromMm: -65.85, toMm: 64.58, bottomMm: -1.75, topMm: 17.84 }))).toBeCloseTo(112.1, 9);
+  });
+
+  it("opens each Orange Pi 89mm board's faceplate over its own ports, with the Pi's cable room on the left", () => {
+    const on = (widthMm: number, ports: { fromMm: number; toMm: number; bottomMm: number; topMm: number }): Device => ({
+      ...PI5,
+      widthMm,
+      depthMm: 89,
+      board: { layoutId: "orange-pi-89", cableSide: "left", partsAboveMm: null, partsBelowMm: null, ports },
+    });
+    expect(boardUndersideOnFaceplate(ORANGE_PI_89)).toBe(16); // 10mm standoffs: 6mm higher than a Pi's
+    const fourPro = boardOpening(on(56, { fromMm: -27.22, toMm: 26.5, bottomMm: -2.15, topMm: 18.04 }), 0, FACEPLATE_HEIGHT)!;
+    expect(fourPro.bottom).toBeCloseTo(16 - 2.15 - 0.5, 9);
+    expect(fourPro.top).toBeCloseTo(16 + 18.04 + 2, 9);
+    expect(fourPro.x1 - fourPro.x0).toBeCloseTo(26.5 + 27.22 + 1, 9);
+    // the 5 Max is 57mm wide: its opening is centred on its own board
+    const max = boardOpening(on(57, { fromMm: -26.85, toMm: 26.45, bottomMm: -2.6, topMm: 18.04 }), 0, FACEPLATE_HEIGHT)!;
+    expect(max.x1 - max.x0).toBeCloseTo(26.45 + 26.85 + 1, 9);
+    expect(max.x0 - fourPro.x0).toBeCloseTo(0.5 + (27.22 - 26.85), 9);
+    // 0.5 + 89 + 10: inside the 125mm tray's 117
+    expect(depthOnTrayOf(on(56, { fromMm: -27.22, toMm: 26.5, bottomMm: -2.15, topMm: 18.04 }))).toBeCloseTo(99.5, 9);
   });
 
   it("centres a board with no cable side in its footprint: La Frite's opening sits over its own ports", () => {

@@ -223,15 +223,15 @@ describe.each(TRAY_DEPTHS)("tray geometry, %imm deep", (depth) => {
     }
   });
 
-  it("roofs each ear slot at 45° over its round top, capped 1.5mm above it, so it prints without sagging", () => {
+  it("roofs each ear slot at 45° over its round top, capped 1mm above it, so it prints without sagging", () => {
     for (const side of [-1, 1]) {
       for (const z of EAR_HOLE_Z) {
         expect(solidAt(side * EAR_HOLE_CENTER_X, 1.5, z + 3.3 + 0.8)).toBe(false); // under the roof
-        expect(solidAt(side * EAR_HOLE_CENTER_X, 1.5, z + 3.3 + 1.5 + 0.3)).toBe(true); // above the cap
+        expect(solidAt(side * EAR_HOLE_CENTER_X, 1.5, z + 3.3 + 1 + 0.3)).toBe(true); // above the cap
         expect(solidAt(side * (EAR_HOLE_CENTER_X + 3.6), 1.5, z + 3.3 + 0.8)).toBe(true); // beside the roof
       }
     }
-    expect(EAR_HOLE_Z[2] + 3.3 + 1.5).toBeLessThan(TRAY_HEIGHT - 1); // the top slot's cap stays 1.3mm below the top
+    expect(EAR_HOLE_Z[2] + 3.3 + 1).toBeCloseTo(TRAY_HEIGHT - 1.8, 5); // the top slot's cap stays 1.8mm below the top
   });
 
   it("chamfers the outer bottom edges 0.5mm at 45°", () => {

@@ -22,8 +22,8 @@ edges, fillets inside the wall feet and chamfered faceplate front edges.
 - **Wall vents** pointed at both ends (45°), so their tops print without a
   bridge.
 - **Insert lead-ins** Ø4.9 × 0.4mm (were Ø4.7 × 0.25, too fine to print).
-- **Ear slots** get a 45° roof over their round tops, capped 1.5mm above
-  them (a 2mm flat bridge), so the top slot stays 1.3mm below the tray's
+- **Ear slots** get a 45° roof over their round tops, capped 1mm above
+  them (a 3.1mm flat bridge), so the top slot stays 1.8mm below the tray's
   top edge. The ears print standing, and the round tops sagged.
 - All four tray STLs regenerated. Older faceplates still fit the new trays.
 

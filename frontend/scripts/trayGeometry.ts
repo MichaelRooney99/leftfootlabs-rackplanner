@@ -52,13 +52,13 @@ const EAR_SLOT_LENGTH = 9;
 const EAR_HOLE_DIAMETER = 6.6;
 // Print-quality shaping (2026-12-22):
 // - each ear slot gets a 45° roof over its round top, capped EAR_ROOF_CAP
-//   above it (a short flat bridge) so the top slot stays 1.3mm below the
+//   above it (a 3.1mm flat bridge) so the top slot stays 1.8mm below the
 //   tray's top edge — the ears print standing, and the round tops sagged;
 // - the outer bottom edges are chamfered BOTTOM_CHAMFER at 45°, taking out
 //   the first layer's flare (and easing the tray into a rack);
 // - a 45° fillet WALL_FILLET tall runs along the foot of each side wall,
 //   inside, where the wall meets the floor.
-export const EAR_ROOF_CAP = 1.5;
+export const EAR_ROOF_CAP = 1;
 export const BOTTOM_CHAMFER = 0.5;
 export const WALL_FILLET = 1.5;
 

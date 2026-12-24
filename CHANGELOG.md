@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-23 (late night) — Electric bill on the Power page
+
+### Summary
+The Power page now estimates what the rack adds to the electric bill, a
+month and a year.
+
+### Added
+- **Typical load slider**, 10% to 100% of the estimated watts. It starts at
+  40%: a real six-PC rack, read from its UPS on normal days, ran at 36–41%
+  of the planner's estimate for those PCs.
+- **Price per kWh**, in cents. It starts at 18, about the 2026 US average
+  for homes. A blank or impossible price asks for a new one and shows no
+  bill.
+- Both are saved in the browser.
+- `frontend/src/lib/electricBill.ts` (the math and saved settings, with
+  tests) and `frontend/src/components/ElectricBill.tsx`.
+
+### Investigated
+- The same rack under a full stress test drew about 114% of the estimate
+  for its PCs, so the watts total isn't a hard maximum. UPS sizing will
+  need headroom on top of it.
+
 ## 2026-12-23 (night) — Estimated watts and the Power page
 
 ### Summary

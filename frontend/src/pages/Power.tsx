@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ElectricBill } from "../components/ElectricBill";
 import { formatWatts, powerSegments, type PowerSummary } from "../lib/power";
 
 interface PowerProps {
@@ -120,6 +121,8 @@ export function Power({ summary, onOpenBuild }: PowerProps) {
           {hasOther && <p className="section-note power-other-note">Devices with a gray square share the bar's gray segment.</p>}
         </section>
       )}
+
+      {summary.totalWatts > 0 && <ElectricBill estimatedWatts={summary.totalWatts} />}
     </>
   );
 }

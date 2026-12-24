@@ -1146,6 +1146,95 @@ a {
   border-bottom: none;
 }
 
+.electric-bill {
+  margin-top: 3rem;
+}
+
+.electric-bill h2 {
+  font-size: 1.25rem;
+  margin: 0 0 1rem;
+}
+
+.bill-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem 3rem;
+}
+
+.bill-control {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.bill-control--load {
+  flex: 0 1 24rem;
+}
+
+.bill-control label {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.bill-control input {
+  height: 2.25rem;
+}
+
+.bill-control input[type="range"] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent-amber);
+}
+
+.bill-control input[type="text"] {
+  width: 7rem;
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.5rem 0.75rem;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+
+.bill-control input[aria-invalid="true"] {
+  border-color: var(--accent-amber);
+}
+
+.bill-control input:focus-visible {
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 2px;
+}
+
+.bill-control-value {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.bill-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 3rem;
+  margin: 1.5rem 0 1rem;
+}
+
+.bill-result dt {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.bill-result dd {
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.electric-bill .section-note {
+  max-width: 65ch;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
 /* Eight colors checked together on this background, in this order: each
    stands out from its neighbors with full color vision and with the common
    kinds of color blindness. Changing one or the order needs rechecking. */

@@ -64,8 +64,7 @@ export interface CategoryGroup {
   manufacturers: ManufacturerGroup[];
 }
 
-// The Catalog's sections: devices by category (PCs, network devices,
-// SBCs, miscellaneous — in that order), each grouped by manufacturer as
+// The Catalog's sections: devices by category (in CATEGORY_ORDER), each grouped by manufacturer as
 // above. Categories with no devices are left out, so an empty search
 // section never shows.
 export function groupByCategory(devices: Device[]): CategoryGroup[] {

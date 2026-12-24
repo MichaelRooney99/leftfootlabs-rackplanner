@@ -59,6 +59,18 @@ export function toggled(ids: Set<string>, id: string): Set<string> {
   return next;
 }
 
+// How many of these devices are picked — the number beside a category's
+// total in the Catalog.
+export function countSelected(devices: { id: string }[], selected: Set<string>): number {
+  return devices.filter((d) => selected.has(d.id)).length;
+}
+
+// Undoing "Deselect all" brings back what it cleared and keeps anything
+// ticked since, so undoing never loses a pick.
+export function restored(current: Set<string>, cleared: Set<string>): Set<string> {
+  return new Set([...cleared, ...current]);
+}
+
 // The shelves offered on the Build page: whatever was picked, or — until
 // someone picks — the standard ones (the leftfootLabs trays). Retired
 // shelves are never offered, even if they were picked before retiring.
@@ -77,6 +89,9 @@ function safeStorage(): Storage | undefined {
 
 export function useBuildSelection() {
   const [selected, setSelected] = useState<Set<string>>(() => loadSelection());
+  // What the last "Deselect all" cleared, until it's undone. Kept for this
+  // visit only: a reload starts from what's saved, with nothing to undo.
+  const [cleared, setCleared] = useState<Set<string> | null>(null);
 
   const toggle = useCallback((id: string) => {
     setSelected((current) => {
@@ -86,7 +101,22 @@ export function useBuildSelection() {
     });
   }, []);
 
-  return { selected, toggle };
+  const clear = useCallback(() => {
+    setCleared(selected);
+    const next = new Set<string>();
+    saveSelection(next);
+    setSelected(next);
+  }, [selected]);
+
+  const undoClear = useCallback(() => {
+    if (!cleared) return;
+    const next = restored(selected, cleared);
+    saveSelection(next);
+    setSelected(next);
+    setCleared(null);
+  }, [selected, cleared]);
+
+  return { selected, toggle, clear, cleared, undoClear };
 }
 
 // Shelves keep "never picked" as null, so the defaults can follow the

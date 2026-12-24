@@ -2,9 +2,11 @@ import { describe, it, expect } from "vitest";
 import {
   BUILD_SELECTION_KEY,
   SHELF_SELECTION_KEY,
+  countSelected,
   loadSavedSelection,
   loadSelection,
   offeredShelfIds,
+  restored,
   saveSelection,
   toggled,
 } from "./buildSelection";
@@ -60,6 +62,20 @@ describe("build selection", () => {
     expect(toggled(start, "b")).toEqual(new Set(["a", "b"]));
     expect(toggled(start, "a")).toEqual(new Set());
     expect(start).toEqual(new Set(["a"]));
+  });
+
+  it("counts the picked devices among the ones given, ignoring picks that aren't among them", () => {
+    const devices = [{ id: "a" }, { id: "b" }, { id: "c" }];
+    expect(countSelected(devices, new Set(["a", "c", "elsewhere"]))).toBe(2);
+    expect(countSelected(devices, new Set())).toBe(0);
+  });
+
+  it("undoing a clear brings back what was cleared and keeps anything picked since", () => {
+    const cleared = new Set(["a", "b"]);
+    const since = new Set(["b", "c"]);
+    expect(restored(since, cleared)).toEqual(new Set(["a", "b", "c"]));
+    expect(restored(new Set(), cleared)).toEqual(cleared);
+    expect(cleared).toEqual(new Set(["a", "b"])); // not mutated
   });
 });
 

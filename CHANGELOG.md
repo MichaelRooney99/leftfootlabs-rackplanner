@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-23 (evening) — Catalog: selected counts and Deselect all
+
+### Summary
+The Catalog now shows how many devices you've ticked in each category, and
+one button unticks them all, with an Undo.
+
+### Added
+- **Selected count**: "(2)" in amber after a category's total, on the jump
+  links and the category headings, only when something in it is ticked.
+  Screen readers hear "2 selected". During a search it counts the devices
+  shown, like the total beside it.
+- **Deselect all**: unticks every device in the catalog, including any a
+  search is hiding, so its label carries the full number. Tray picks stay:
+  clearing those would put all four depths back on the Build page.
+  Anything already placed in the rack stays placed.
+- **Undo**: brings back what was cleared and keeps anything ticked since.
+  Lasts until the page is reloaded.
+- Keyboard focus moves to Undo after a clear, and back to Deselect all
+  after an undo, since the button just pressed goes away.
+- Tests for the count and the undo.
+
+### Changed
+- README: names the switch and router categories, and the new controls.
+
 ## 2026-12-23 — Snugger faceplate tabs
 
 ### Summary

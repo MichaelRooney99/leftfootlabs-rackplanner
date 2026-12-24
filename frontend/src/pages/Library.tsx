@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchDevices, fetchKeystones, fetchShelves, type Device, type DeviceCategory, type Keystone, type Shelf } from "../lib/api";
-import { offeredShelfIds } from "../lib/buildSelection";
-import { groupByCategory, matchesQuery } from "../lib/catalogSearch";
+import { countSelected, offeredShelfIds } from "../lib/buildSelection";
+import { groupByCategory, matchesQuery, type CategoryGroup } from "../lib/catalogSearch";
 
 // Replaces DeviceLibrary.tsx's placeholder, which only ever proved the API
 // round-tripped devices. This shows both shelves and devices — the real
@@ -13,13 +13,42 @@ interface LibraryProps {
   // Devices list.
   selectedDeviceIds: Set<string>;
   onToggleDevice: (deviceId: string) => void;
+  // "Deselect all" unticks every device (never the shelves), and can be
+  // undone: clearedDeviceIds is what the last one cleared, or null when
+  // there's nothing to undo.
+  onClearDevices: () => void;
+  clearedDeviceIds: Set<string> | null;
+  onUndoClearDevices: () => void;
   // Shelves picked for the Build page, or null if none have been picked
   // yet (then the standard ones — the leftfootLabs trays — are offered).
   savedShelfIds: Set<string> | null;
   onToggleShelf: (shelfId: string, offered: Set<string>) => void;
 }
 
-export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onToggleShelf }: LibraryProps) {
+// How many in a category are picked, after its total: "(2)" on screen,
+// "2 selected" to a screen reader. Nothing at all when none are.
+function SelectedCount({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <>
+      {" "}
+      <span className="catalog-selected-count" aria-hidden="true">
+        ({count})
+      </span>
+      <span className="sr-only">, {count} selected</span>
+    </>
+  );
+}
+
+export function Library({
+  selectedDeviceIds,
+  onToggleDevice,
+  onClearDevices,
+  clearedDeviceIds,
+  onUndoClearDevices,
+  savedShelfIds,
+  onToggleShelf,
+}: LibraryProps) {
   const [shelves, setShelves] = useState<Shelf[] | null>(null);
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [keystones, setKeystones] = useState<Keystone[] | null>(null);
@@ -49,6 +78,21 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
   const listedDevices = useMemo(() => devices?.filter((d) => !d.isKitItem) ?? null, [devices]);
   const matching = useMemo(() => listedDevices?.filter((d) => matchesQuery(d, query)) ?? null, [listedDevices, query]);
   const categories = useMemo(() => (matching ? groupByCategory(matching) : []), [matching]);
+  // Counted over the whole catalog, not just what a search shows, because
+  // that's what "Deselect all" clears.
+  const selectedTotal = listedDevices ? countSelected(listedDevices, selectedDeviceIds) : 0;
+  const clearedTotal = listedDevices && clearedDeviceIds ? countSelected(listedDevices, clearedDeviceIds) : 0;
+  // Each button disappears when it's pressed, so focus moves to the one
+  // that replaces it rather than being dropped at the top of the page.
+  const deselectRef = useRef<HTMLButtonElement>(null);
+  const undoRef = useRef<HTMLButtonElement>(null);
+  const focusNext = useRef<"undo" | "deselect" | null>(null);
+  useEffect(() => {
+    if (focusNext.current === "undo") undoRef.current?.focus();
+    if (focusNext.current === "deselect") deselectRef.current?.focus();
+    focusNext.current = null;
+  }, [clearedDeviceIds]);
+
   // A search opens every category it matches, whatever was folded.
   const searching = query.trim() !== "";
   const isOpen = (category: DeviceCategory) => searching || !collapsed.has(category);
@@ -59,6 +103,11 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
       else next.add(category);
       return next;
     });
+  const selectedIn = (c: CategoryGroup) =>
+    countSelected(
+      c.manufacturers.flatMap((m) => m.devices),
+      selectedDeviceIds
+    );
   // Said out loud as the results change; empty when there's no query, so
   // the full list loading isn't announced as a "match".
   const resultsAnnouncement =
@@ -159,6 +208,39 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
           {resultsAnnouncement}
         </p>
 
+        <div className="catalog-selection">
+          {selectedTotal > 0 && (
+            <button
+              ref={deselectRef}
+              type="button"
+              className="link-button"
+              onClick={() => {
+                focusNext.current = "undo";
+                onClearDevices();
+              }}
+            >
+              Deselect all ({selectedTotal})
+            </button>
+          )}
+          <span role="status">
+            {clearedTotal > 0 && `${clearedTotal} device${clearedTotal === 1 ? "" : "s"} deselected.`}
+          </span>
+          {clearedTotal > 0 && (
+            <button
+              ref={undoRef}
+              type="button"
+              className="link-button"
+              aria-label="Undo deselect all"
+              onClick={() => {
+                focusNext.current = "deselect";
+                onUndoClearDevices();
+              }}
+            >
+              Undo
+            </button>
+          )}
+        </div>
+
         {categories.length > 1 && (
           <nav className="catalog-jump" aria-label="Device categories">
             <ul>
@@ -166,6 +248,7 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
                 <li key={c.category}>
                   <a href={`#devices-${c.category}`} onClick={() => setOpen(c.category, true)}>
                     {c.label} <span className="catalog-group-count">{c.count}</span>
+                    <SelectedCount count={selectedIn(c)} />
                   </a>
                 </li>
               ))}
@@ -200,6 +283,7 @@ export function Library({ selectedDeviceIds, onToggleDevice, savedShelfIds, onTo
                 <span className="catalog-group-count">
                   {category.count} device{category.count === 1 ? "" : "s"}
                 </span>
+                <SelectedCount count={selectedIn(category)} />
               </h3>
             </summary>
             {category.manufacturers.map((group) => {

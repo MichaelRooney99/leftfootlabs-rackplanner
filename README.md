@@ -72,12 +72,15 @@ until community submissions are supported.
 ## Using the builder
 
 Start in the Catalog: search devices by name, maker, product line or
-category (results are grouped by category — PCs, network devices, SBCs,
-miscellaneous — then by manufacturer, each row linking its spec sheet),
+category (results are grouped by category — PCs, switches, routers and
+firewalls, SBCs, miscellaneous — then by manufacturer, each row linking
+its spec sheet),
 tick the ones you own, and tick the tray depths you print (all four are
 offered until you pick). Only those appear on the
 Build page (keystones are always there), and your picks are saved in
-this browser. Switching between Build and Catalog keeps the rack you're
+this browser. Each category shows how many of its devices you've ticked,
+and Deselect all clears the devices (not the trays) with an Undo.
+Switching between Build and Catalog keeps the rack you're
 building.
 
 Pick a tray and click an open rack slot to place it. A device deeper than

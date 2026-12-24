@@ -51,6 +51,9 @@ export default function App() {
         <Library
           selectedDeviceIds={buildSelection.selected}
           onToggleDevice={buildSelection.toggle}
+          onClearDevices={buildSelection.clear}
+          clearedDeviceIds={buildSelection.cleared}
+          onUndoClearDevices={buildSelection.undoClear}
           savedShelfIds={shelfSelection.saved}
           onToggleShelf={shelfSelection.toggle}
         />

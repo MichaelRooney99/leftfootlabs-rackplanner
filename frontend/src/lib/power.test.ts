@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { CHART_COLOR_COUNT, formatWatts, powerSegments, powerSummary } from "./power";
-import type { Device, PlacedShelf } from "./api";
+import { categoryTotals, formatWatts, powerSegments, powerSummary } from "./power";
+import type { Device, DeviceCategory, PlacedShelf } from "./api";
 
-const device = (id: string, wattage: number): Device => ({
+const device = (id: string, wattage: number, category: DeviceCategory = "misc"): Device => ({
   id,
   name: id.toUpperCase(),
   manufacturer: null,
@@ -17,7 +17,7 @@ const device = (id: string, wattage: number): Device => ({
   status: "approved",
   isKitItem: false,
   sourceUrl: null,
-  category: "misc",
+  category,
   board: null,
 });
 const catalog = (...devices: Device[]) => new Map(devices.map((d) => [d.id, d]));
@@ -51,28 +51,39 @@ describe("powerSummary", () => {
 });
 
 describe("powerSegments", () => {
-  const many = (n: number) => {
-    const devices = Array.from({ length: n }, (_, i) => device(`d${i}`, 100 - i));
-    return powerSummary([shelf(1, ...devices.map((d) => d.id))], catalog(...devices));
-  };
+  const mixed = powerSummary(
+    [shelf(1, "small-switch", "pc", "pc"), shelf(2, "big-switch", "router", "tiny-pc")],
+    catalog(device("pc", 35, "pc"), device("tiny-pc", 6, "pc"), device("small-switch", 3, "switch"), device("big-switch", 40, "switch"), device("router", 12, "router"))
+  );
 
-  it("splits the whole bar between the devices", () => {
-    const segments = powerSegments(powerSummary([shelf(1, "pc", "pc", "switch")], catalog(device("pc", 35), device("switch", 10))));
-    expect(segments.map((s) => [s.label, s.watts, s.colorIndex])).toEqual([["PC × 2", 70, 0], ["SWITCH", 10, 1]]);
-    expect(segments.reduce((sum, s) => sum + s.share, 0)).toBeCloseTo(1, 9);
+  it("keeps each category together, biggest draw first within it", () => {
+    expect(powerSegments(mixed).map((s) => [s.label, s.watts, s.category])).toEqual([
+      ["PC × 2", 70, "pc"],
+      ["TINY-PC", 6, "pc"],
+      ["BIG-SWITCH", 40, "switch"],
+      ["SMALL-SWITCH", 3, "switch"],
+      ["ROUTER", 12, "router"],
+    ]);
   });
 
-  it("gives each of eight devices its own color, and folds the smallest into Other past that", () => {
-    expect(powerSegments(many(CHART_COLOR_COUNT)).every((s) => s.colorIndex !== null)).toBe(true);
-    const segments = powerSegments(many(11));
-    expect(segments).toHaveLength(CHART_COLOR_COUNT);
-    expect(segments.at(-1)).toMatchObject({ key: "other", label: "Other (4 kinds of device)", watts: 93 + 92 + 91 + 90, colorIndex: null });
-    expect(segments.reduce((sum, s) => sum + s.share, 0)).toBeCloseTo(1, 9);
+  it("splits the whole bar, however many devices there are, and leaves the summary's order alone", () => {
+    const before = mixed.lines.map((l) => l.deviceId);
+    expect(powerSegments(mixed).reduce((sum, s) => sum + s.share, 0)).toBeCloseTo(1, 9);
+    expect(mixed.lines.map((l) => l.deviceId)).toEqual(before);
+    const devices = Array.from({ length: 11 }, (_, i) => device(`d${i}`, 100 - i));
+    expect(powerSegments(powerSummary([shelf(1, ...devices.map((d) => d.id))], catalog(...devices)))).toHaveLength(11);
   });
 
   it("draws nothing for an empty rack or one that draws no power", () => {
     expect(powerSegments(powerSummary([], catalog()))).toEqual([]);
     expect(powerSegments(powerSummary([shelf(1, "a")], catalog(device("a", 0))))).toEqual([]);
+  });
+
+  it("adds up to the same totals by category, counting repeats and skipping devices that draw nothing", () => {
+    const totals = categoryTotals(mixed);
+    expect(totals.map((t) => [t.category, t.quantity, t.watts])).toEqual([["pc", 3, 76], ["switch", 2, 43], ["router", 1, 12]]);
+    expect(totals.reduce((sum, t) => sum + t.share, 0)).toBeCloseTo(1, 9);
+    expect(categoryTotals(powerSummary([shelf(1, "a")], catalog(device("a", 0))))).toEqual([]);
   });
 });
 

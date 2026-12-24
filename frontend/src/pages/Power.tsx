@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { CategorySwatch, categoryColorClass } from "../components/CategorySwatch";
 import { ElectricBill } from "../components/ElectricBill";
 import { UpsAdvice } from "../components/UpsAdvice";
 import { loadBillSettings } from "../lib/electricBill";
-import { formatWatts, powerSegments, type PowerSummary } from "../lib/power";
+import { CATEGORY_LABELS } from "../lib/catalogSearch";
+import { categoryTotals, formatWatts, powerSegments, type PowerSummary } from "../lib/power";
 
 interface PowerProps {
   summary: PowerSummary;
@@ -10,18 +12,15 @@ interface PowerProps {
 }
 
 const percent = (share: number) => (share > 0 && share < 0.01 ? "<1%" : `${Math.round(share * 100)}%`);
-const swatchClass = (colorIndex: number | null) => (colorIndex === null ? "power-color-other" : `power-color-${colorIndex + 1}`);
 
 // What the rack on the Build page could draw, device by device. The bar is
-// the picture; the table under it is its legend and holds every number, so
-// nothing depends on telling colors apart or on hovering.
+// the picture, in the category colors the other pages use. The table under it
+// holds every number, so nothing depends on telling colors apart or hovering.
 export function Power({ summary, onOpenBuild }: PowerProps) {
   const [activeKey, setActiveKey] = useState<string | null>(null);
   // Shared by the electric bill's slider and the UPS section.
   const [loadPercent, setLoadPercent] = useState(() => loadBillSettings().loadPercent);
   const segments = powerSegments(summary);
-  const colorOf = new Map(segments.map((s) => [s.key, s.colorIndex]));
-  const hasOther = colorOf.has("other");
   const active = segments.find((s) => s.key === activeKey) ?? null;
 
   return (
@@ -63,17 +62,25 @@ export function Power({ summary, onOpenBuild }: PowerProps) {
                 {segments.map((s) => (
                   <div
                     key={s.key}
-                    className={`power-segment ${swatchClass(s.colorIndex)}${active && active.key !== s.key ? " is-dimmed" : ""}`}
+                    className={`power-segment ${categoryColorClass(s.category)}${active && active.key !== s.key ? " is-dimmed" : ""}`}
                     style={{ flexGrow: s.share }}
                     onMouseEnter={() => setActiveKey(s.key)}
                     onClick={() => setActiveKey(s.key)}
                   />
                 ))}
               </div>
+              <ul className="category-legend">
+                {categoryTotals(summary).map((t) => (
+                  <li key={t.category}>
+                    <CategorySwatch category={t.category} />
+                    {CATEGORY_LABELS[t.category]}: {formatWatts(t.watts)} W
+                  </li>
+                ))}
+              </ul>
               <p className="power-readout" aria-hidden="true">
                 {active
                   ? `${active.label}: ${formatWatts(active.watts)} W, ${percent(active.share)} of the total`
-                  : "Point at or tap a color to see its device."}
+                  : "Point at or tap a part of the bar to see its device."}
               </p>
             </div>
           )}
@@ -90,27 +97,23 @@ export function Power({ summary, onOpenBuild }: PowerProps) {
               </tr>
             </thead>
             <tbody>
-              {summary.lines.map((l) => {
-                const color = colorOf.get(l.deviceId);
-                const key = color === undefined ? "other" : l.deviceId;
-                return (
-                  <tr
-                    key={l.deviceId}
-                    className={active?.key === key ? "is-active" : undefined}
-                    onMouseEnter={() => setActiveKey(l.watts > 0 ? key : null)}
-                    onMouseLeave={() => setActiveKey(null)}
-                  >
-                    <td className="power-device">
-                      {l.watts > 0 && <span className={`power-swatch ${swatchClass(color ?? null)}`} aria-hidden="true" />}
-                      <span className="item-name">{l.name}</span>
-                    </td>
-                    <td className="numeric">{l.quantity}</td>
-                    <td className="numeric power-each">{formatWatts(l.wattsEach)}</td>
-                    <td className="numeric">{formatWatts(l.watts)}</td>
-                    <td className="numeric">{percent(summary.totalWatts > 0 ? l.watts / summary.totalWatts : 0)}</td>
-                  </tr>
-                );
-              })}
+              {summary.lines.map((l) => (
+                <tr
+                  key={l.deviceId}
+                  className={active?.key === l.deviceId ? "is-active" : undefined}
+                  onMouseEnter={() => setActiveKey(l.watts > 0 ? l.deviceId : null)}
+                  onMouseLeave={() => setActiveKey(null)}
+                >
+                  <td className="power-device">
+                    <CategorySwatch category={l.category} />
+                    <span className="item-name">{l.name}</span>
+                  </td>
+                  <td className="numeric">{l.quantity}</td>
+                  <td className="numeric power-each">{formatWatts(l.wattsEach)}</td>
+                  <td className="numeric">{formatWatts(l.watts)}</td>
+                  <td className="numeric">{percent(summary.totalWatts > 0 ? l.watts / summary.totalWatts : 0)}</td>
+                </tr>
+              ))}
             </tbody>
             <tfoot>
               <tr>
@@ -122,7 +125,6 @@ export function Power({ summary, onOpenBuild }: PowerProps) {
               </tr>
             </tfoot>
           </table>
-          {hasOther && <p className="section-note power-other-note">Devices with a gray square share the bar's gray segment.</p>}
         </section>
       )}
 

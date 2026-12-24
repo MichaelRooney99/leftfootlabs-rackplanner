@@ -514,14 +514,8 @@ a {
   position: absolute;
   top: 0.25rem;
   bottom: 0.25rem;
-  background: var(--accent-slate);
-  opacity: 0.5;
-  border: 1px solid var(--accent-slate);
-}
-
-.shelf-face-item--keystone {
-  background: var(--accent-amber);
-  border-color: var(--accent-amber);
+  opacity: 0.9;
+  border-radius: 2px;
 }
 
 /* A bare board's cable room: part of its footprint (nothing else may sit
@@ -1083,10 +1077,6 @@ a {
   margin: 0 0 1.75rem;
 }
 
-#power-total-heading ~ .power-other-note {
-  margin: 0.75rem 0 0;
-}
-
 .power-chart {
   margin-bottom: 1.25rem;
 }
@@ -1125,21 +1115,12 @@ a {
   margin: 0.5rem 0 0;
 }
 
-.power-swatch {
-  display: inline-block;
-  width: 0.75rem;
-  height: 0.75rem;
-  margin-right: 0.6rem;
-  border-radius: 2px;
-  vertical-align: -0.05em;
-}
-
 /* Keeps the color square beside the name when the name wraps. */
 .spec-table .power-device {
   padding-left: 2.1rem;
 }
 
-.power-device .power-swatch {
+.power-device .category-swatch {
   margin-left: -1.35rem;
 }
 
@@ -1299,23 +1280,150 @@ a {
   color: var(--text-dim);
 }
 
-/* Eight colors checked together on this background, in this order: each
-   stands out from its neighbors with full color vision and with the common
-   kinds of color blindness. Changing one or the order needs rechecking. */
-.power-color-1 { background: #338ced; }
-.power-color-2 { background: #e76624; }
-.power-color-3 { background: #00a888; }
-.power-color-4 { background: #d28e05; }
-.power-color-5 { background: #e24d8b; }
-.power-color-6 { background: #0aac23; }
-.power-color-7 { background: #9887ef; }
-.power-color-8 { background: #eb6263; }
-.power-color-other { background: #7d8184; }
+.ups-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
 
-/* High-contrast modes drop background colors; keep the chart's. */
+@media (min-width: 900px) {
+  .ups-columns {
+    grid-template-columns: minmax(0, 36rem) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 4rem;
+  }
+
+  .ups-graphic {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: 1.5rem;
+  }
+}
+
+.ups-graphic {
+  max-width: 34rem;
+}
+
+.ups-graphic figure {
+  margin: 0;
+}
+
+.ups-graphic figure + figure {
+  margin-top: 2.25rem;
+}
+
+.ups-graphic figcaption {
+  font-size: 0.9rem;
+  font-weight: 500;
+  margin-bottom: 0.75rem;
+}
+
+.ups-meter-half-label {
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  margin-bottom: 0.25rem;
+}
+
+/* The dashed line at half load runs down through both bars. */
+.ups-meter {
+  position: relative;
+}
+
+.ups-meter::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 1.4rem;
+  left: 50%;
+  border-left: 2px dashed var(--text);
+}
+
+.ups-meter-row + .ups-meter-row {
+  margin-top: 0.75rem;
+}
+
+.ups-meter-track {
+  height: 2rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.ups-meter-fill {
+  display: flex;
+  gap: 2px;
+  height: 100%;
+}
+
+.ups-meter-fill > div {
+  flex-basis: 0;
+  min-width: 2px;
+}
+
+.ups-meter-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  margin-top: 0.3rem;
+}
+
+.ups-outlets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ups-outlet {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.9rem;
+  border-radius: 6px;
+  color: var(--bg);
+}
+
+/* Category colors: the same on the Build, Catalog and Power pages. Any two
+   can end up side by side on a shelf, so every pair (gray and amber too) was
+   checked on this background, with full color vision and with the common
+   kinds of color blindness. Changing one means rechecking them all. Red is
+   left out because it already means a part won't fit. */
+.category-color--pc { background: #5b9ff5; }
+.category-color--switch { background: #6fe3bd; }
+.category-color--router { background: #7e4fcf; }
+.category-color--sbc { background: #ea84bf; }
+.category-color--misc { background: #7d8184; }
+.category-color--keystone { background: var(--accent-amber); }
+
+.category-swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.5rem;
+  border-radius: 2px;
+  vertical-align: -0.05em;
+}
+
+.category-legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+/* High-contrast modes drop background colors; keep the ones that mean something. */
 @media (forced-colors: active) {
   .power-segment,
-  .power-swatch {
+  .category-swatch,
+  .shelf-face-item,
+  .ups-outlet,
+  .ups-meter-fill > div {
     forced-color-adjust: none;
   }
 }

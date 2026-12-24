@@ -22,6 +22,7 @@ import { movePlacedItem, removePlacedItem, type PlacedItemRef } from "../lib/she
 import { initialCursor, moveCursor, type CursorKey, type PlacementCursor } from "../lib/placementCursor";
 import { edgeMarginFor } from "../lib/faceGaps";
 import { trayDepthOf, trayDownloadPath } from "../lib/trayFit";
+import { CategorySwatch, categoryColorClass, type ColorKey } from "../components/CategorySwatch";
 import { offeredShelfIds } from "../lib/buildSelection";
 import { formatWatts, powerSummary, type PowerSummary } from "../lib/power";
 import { lazy, Suspense } from "react";
@@ -765,6 +766,7 @@ export function RackBuilder({
           name: devicesById.get(pd.deviceId)?.name ?? pd.deviceId,
           widthMm: deviceFaceWidth(pd.deviceId),
           cableSide: devicesById.get(pd.deviceId)?.board?.cableSide ?? ("none" as const),
+          color: (devicesById.get(pd.deviceId)?.category ?? "misc") as ColorKey,
         })),
         ...(placement.placedKeystones ?? []).map((pk) => ({
           kind: "keystone" as const,
@@ -773,6 +775,7 @@ export function RackBuilder({
           name: keystonesById.get(pk.keystoneId)?.name ?? pk.keystoneId,
           widthMm: keystonesById.get(pk.keystoneId)?.widthMm ?? null,
           cableSide: "none" as const,
+          color: "keystone" as ColorKey,
         })),
         // Left-to-right, matching the physical face — otherwise a moved
         // item jumps to the bottom of the list below, since a move is
@@ -830,7 +833,7 @@ export function RackBuilder({
               {placedItems.map((item, i) => (
                 <div
                   key={`${item.kind}-${item.id}-${item.xPositionMm}-${i}`}
-                  className={`shelf-face-item shelf-face-item--${item.kind} ${
+                  className={`shelf-face-item ${categoryColorClass(item.color)} ${
                     isBeingMoved(u, item.kind, item.id, item.xPositionMm) ? "shelf-face-item--moving" : ""
                   }`}
                   style={{
@@ -914,6 +917,7 @@ export function RackBuilder({
                 {placedItems.map((item, i) => (
                   <li key={`list-${item.kind}-${item.id}-${item.xPositionMm}-${i}`}>
                     <span>
+                      <CategorySwatch category={item.color} />
                       {item.name} <span className="shelf-face-position">@ {item.xPositionMm}mm</span>
                     </span>
                     <button
@@ -1066,7 +1070,10 @@ export function RackBuilder({
                         onClick={(e) => pickUp({ kind: "device", id: d.id, grabOffsetMm: 0 }, e.currentTarget)}
                         onKeyDown={(e) => handlePickUpKey(e, { kind: "device", id: d.id, grabOffsetMm: 0 })}
                       >
-                        <span className="item-name">{d.name}</span>
+                        <span className="item-name">
+                          <CategorySwatch category={d.category} />
+                          {d.name}
+                        </span>
                         <span className="shelf-picker-spec">
                           {d.board
                             ? `board ${d.widthMm} × ${d.depthMm}mm on a carrier plate${d.board.cableSide === "none" ? "" : ` · cables ${d.board.cableSide}, +${CABLE_ALLOWANCE_MM}mm`}`
@@ -1111,7 +1118,10 @@ export function RackBuilder({
                       onClick={(e) => pickUp({ kind: "keystone", id: k.id, grabOffsetMm: 0 }, e.currentTarget)}
                       onKeyDown={(e) => handlePickUpKey(e, { kind: "keystone", id: k.id, grabOffsetMm: 0 })}
                     >
-                      <span className="item-name">{k.name}</span>
+                      <span className="item-name">
+                        <CategorySwatch category="keystone" />
+                        {k.name}
+                      </span>
                       <span className="shelf-picker-spec">
                         {k.widthMm}mm × {k.heightMm}mm{k.stackCount > 1 ? ` each, ${k.stackCount} stacked` : ""}
                       </span>

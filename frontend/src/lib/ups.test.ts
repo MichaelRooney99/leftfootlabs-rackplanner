@@ -6,7 +6,7 @@ import { describeRuntime, upsAdvice } from "./ups";
 const rack = (...lines: [quantity: number, wattsEach: number][]): PowerSummary => ({
   totalWatts: lines.reduce((sum, [q, w]) => sum + q * w, 0),
   deviceCount: lines.reduce((sum, [q]) => sum + q, 0),
-  lines: lines.map(([quantity, wattsEach], i) => ({ deviceId: `d${i}`, name: `D${i}`, quantity, wattsEach, watts: quantity * wattsEach })),
+  lines: lines.map(([quantity, wattsEach], i) => ({ deviceId: `d${i}`, name: `D${i}`, category: "pc", quantity, wattsEach, watts: quantity * wattsEach })),
 });
 
 describe("upsAdvice", () => {

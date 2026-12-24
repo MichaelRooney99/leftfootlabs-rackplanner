@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { fetchUpsRuntime, type UpsRuntime } from "../lib/api";
 import { formatWatts, type PowerSummary } from "../lib/power";
-import { describeRuntime, upsAdvice } from "../lib/ups";
+import { describeRuntime, SMALL_UPS_WATTS, upsAdvice } from "../lib/ups";
+import { UpsGraphic } from "./UpsGraphic";
 
 // Asks the server how long the measured UPS would hold this draw. Waits a
 // moment first, so dragging the load slider doesn't ask at every step.
@@ -50,49 +51,55 @@ export function UpsAdvice({ summary, loadPercent }: { summary: PowerSummary; loa
         Sized to give everything time to shut down cleanly when the power goes out, not to run through the whole outage.
       </p>
 
-      <dl className="bill-result">
-        <div>
-          <dt>Rated for at least</dt>
-          <dd>{advice.isSmall ? "Any size" : `${advice.watts} W`}</dd>
+      <div className="ups-columns">
+        <div className="ups-numbers">
+          <dl className="bill-result">
+            <div>
+              <dt>Rated for at least</dt>
+              <dd>{advice.isSmall ? "Any size" : `${advice.watts} W`}</dd>
+            </div>
+            <div>
+              <dt>Battery outlets, at least</dt>
+              <dd>{advice.batteryOutlets}</dd>
+            </div>
+          </dl>
+          <p className="section-note">
+            {advice.isSmall
+              ? "This rack draws so little that even a small UPS has the watts. Choose by battery outlets."
+              : "That's about twice what the rack could draw at its busiest, so the battery is never more than half loaded."}
+          </p>
         </div>
-        <div>
-          <dt>Battery outlets, at least</dt>
-          <dd>{advice.batteryOutlets}</dd>
+        <UpsGraphic summary={summary} loadPercent={loadPercent} upsWatts={Math.max(advice.watts, SMALL_UPS_WATTS)} />
+        <div className="ups-checks">
+          <h3>What to check before you buy</h3>
+          <ul className="ups-checklist">
+            <li>
+              <strong>Watts, not VA.</strong> The big number on the box is usually VA, which is higher. The watts are in the
+              specs.
+            </li>
+            <li>
+              <strong>Battery outlets, not just surge.</strong> Many have both kinds, and surge-only outlets go dead with the
+              power. Six small PCs can fill the battery side long before the watts run out.
+            </li>
+            <li>
+              <strong>Room for the network switch.</strong> Only one computer is plugged into the UPS's data port. The rest
+              hear about the outage over the network, so the switch has to stay on too.
+            </li>
+            <li>
+              <strong>A data port that works with NUT.</strong> Network UPS Tools is free software that tells your computers
+              to shut down. Look the model up in its{" "}
+              <a href="https://networkupstools.org/stable-hcl.html" target="_blank" rel="noopener noreferrer">
+                hardware compatibility list
+              </a>
+              .
+            </li>
+            <li>
+              <strong>Then test it.</strong> With the battery full, unplug the UPS for 30 seconds and check that every
+              computer logged the outage. Time a normal shutdown as well, so you know how long yours takes.
+            </li>
+          </ul>
         </div>
-      </dl>
-      <p className="section-note">
-        {advice.isSmall
-          ? "This rack draws so little that even a small UPS has the watts. Choose by battery outlets."
-          : "That's about twice what the rack could draw at its busiest, so the battery is never more than half loaded."}
-      </p>
-
-      <h3>What to check before you buy</h3>
-      <ul className="ups-checklist">
-        <li>
-          <strong>Watts, not VA.</strong> The big number on the box is usually VA, which is higher. The watts are in the
-          specs.
-        </li>
-        <li>
-          <strong>Battery outlets, not just surge.</strong> Many have both kinds, and surge-only outlets go dead with the
-          power. Six small PCs can fill the battery side long before the watts run out.
-        </li>
-        <li>
-          <strong>Room for the network switch.</strong> Only one computer is plugged into the UPS's data port. The rest
-          hear about the outage over the network, so the switch has to stay on too.
-        </li>
-        <li>
-          <strong>A data port that works with NUT.</strong> Network UPS Tools is free software that tells your computers
-          to shut down. Look the model up in its{" "}
-          <a href="https://networkupstools.org/stable-hcl.html" target="_blank" rel="noopener noreferrer">
-            hardware compatibility list
-          </a>
-          .
-        </li>
-        <li>
-          <strong>Then test it.</strong> With the battery full, unplug the UPS for 30 seconds and check that every
-          computer logged the outage. Time a normal shutdown as well, so you know how long yours takes.
-        </li>
-      </ul>
+      </div>
 
       <h3>How long one UPS lasted</h3>
       <div className="ups-table">

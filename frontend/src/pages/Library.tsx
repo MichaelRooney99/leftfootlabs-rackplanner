@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CategorySwatch } from "../components/CategorySwatch";
 import { fetchDevices, fetchKeystones, fetchShelves, type Device, type DeviceCategory, type Keystone, type Shelf } from "../lib/api";
 import { countSelected, offeredShelfIds } from "../lib/buildSelection";
 import { groupByCategory, matchesQuery, type CategoryGroup } from "../lib/catalogSearch";
@@ -247,6 +248,7 @@ export function Library({
               {categories.map((c) => (
                 <li key={c.category}>
                   <a href={`#devices-${c.category}`} onClick={() => setOpen(c.category, true)}>
+                    <CategorySwatch category={c.category} />
                     {c.label} <span className="catalog-group-count">{c.count}</span>
                     <SelectedCount count={selectedIn(c)} />
                   </a>
@@ -279,6 +281,7 @@ export function Library({
           >
             <summary className="catalog-category-summary">
               <h3 id={`devices-${category.category}`} className="catalog-category-heading">
+                <CategorySwatch category={category.category} />
                 {category.label}{" "}
                 <span className="catalog-group-count">
                   {category.count} device{category.count === 1 ? "" : "s"}

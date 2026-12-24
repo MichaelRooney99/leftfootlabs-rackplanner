@@ -1,5 +1,33 @@
 # Changelog
 
+## 2026-12-24 (night) — A color for each category, and a UPS drawing
+
+### Summary
+PCs, switches, routers, SBCs and everything else each have a color now, and
+it means the same thing on every page. The UPS section has a drawing beside
+its numbers.
+
+### Added
+- **UPS drawing:** how full the suggested UPS would be on a normal day and at
+  the full estimate, with a line at half load, and one battery outlet for
+  each device. It moves with the typical-load slider. On narrow screens it
+  sits below the numbers.
+- **Category colors** on placed devices, the parts list, the Catalog's
+  category headings and the Power page. Keystones keep amber. Red stays
+  reserved for "this won't fit".
+- A category legend under the Power page's bar.
+
+### Changed
+- The Power page's bar is colored by category and grouped by it, so blue
+  means PC there too. Every device gets its own segment; the gray "Other"
+  is gone.
+- Placed devices are drawn nearly solid instead of half see-through.
+
+### Investigated
+- Any two categories can sit side by side on a shelf, so every pair of colors
+  was checked for color-blind readers. The bar's old eight colors were only
+  checked against their neighbors, and several pairs were too close.
+
 ## 2026-12-24 (evening) — UPS sizing on the Power page, and a nav bar that stays put
 
 ### Summary

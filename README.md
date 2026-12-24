@@ -101,6 +101,9 @@ test prints with real CAT6A jacks. The STL comes in print orientation,
 front face down; print it in 0.2mm layers, which the fit in the tray's
 slots depends on. It doesn't need supports.
 
+Each device category has its own color, the same on the Build, Catalog
+and Power pages. Names always sit beside the colors.
+
 The Build page shows the rack's estimated watts as you place things.
 Clicking it opens the Power page: the total, each device's share as one
 stacked bar, and a table of every device. The numbers are closer to the
@@ -112,7 +115,8 @@ typical-load slider (starts at 40% of the estimate) and a price per kWh
 
 It also sizes a UPS for a clean shutdown: a wattage that keeps the battery
 at half load or less at the rack's busiest, how many battery outlets the
-rack needs, and what to check before buying. A small table shows how long
+rack needs, and what to check before buying. A drawing shows how full
+that UPS would be and what plugs into each outlet. A small table shows how long
 one real UPS (a CyberPower SX950U) held similar loads.
 
 Generated faceplates slide into the leftfootLabs tray — a one-time

@@ -99,6 +99,11 @@ test prints with real CAT6A jacks. The STL comes in print orientation,
 front face down; print it with supports set to build plate only (for the
 two tabs).
 
+The Build page shows the rack's estimated watts as you place things.
+Clicking it opens the Power page: the total, each device's share as one
+stacked bar, and a table of every device. The numbers are closer to the
+most the rack would draw than to an everyday average.
+
 Generated faceplates slide into the leftfootLabs tray — a one-time
 print (254mm wide, 44.2mm tall, honeycomb floor, mounting grid) in four
 depths:
@@ -176,9 +181,7 @@ zero slack) land where they fit.
 
 - Accounts
 - Community shelf/device submissions
-- Power/runtime estimate in the builder UI
-- A browsable manufacturer → product line tree in the Catalog (search
-  and grouping are in; the tree waits for a bigger catalog)
+- Electric bill, UPS runtime and UPS sizing on the Power page
 
 ## Local dev
 

@@ -23,6 +23,7 @@ import { initialCursor, moveCursor, type CursorKey, type PlacementCursor } from 
 import { edgeMarginFor } from "../lib/faceGaps";
 import { trayDepthOf, trayDownloadPath } from "../lib/trayFit";
 import { offeredShelfIds } from "../lib/buildSelection";
+import { formatWatts, powerSummary, type PowerSummary } from "../lib/power";
 import { lazy, Suspense } from "react";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 
@@ -97,12 +98,23 @@ interface RackBuilderProps {
   // a placed shelf keeps rendering even if it's later unpicked or retired.
   savedShelfIds: Set<string> | null;
   onOpenCatalog: () => void;
+  // Told whenever what's placed changes the rack's power draw, so the
+  // Power page can show the breakdown.
+  onPowerChange: (summary: PowerSummary) => void;
+  onOpenPower: () => void;
   // False while another page is in view. The page stays mounted (so the
   // build survives), but nothing it holds should keep reacting to keys.
   active: boolean;
 }
 
-export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, active }: RackBuilderProps) {
+export function RackBuilder({
+  selectedDeviceIds,
+  savedShelfIds,
+  onOpenCatalog,
+  onPowerChange,
+  onOpenPower,
+  active,
+}: RackBuilderProps) {
   const [shelves, setShelves] = useState<Shelf[] | null>(null);
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [keystones, setKeystones] = useState<Keystone[] | null>(null);
@@ -185,6 +197,9 @@ export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, a
     for (const d of devices ?? []) map.set(d.id, d);
     return map;
   }, [devices]);
+
+  const power = useMemo(() => powerSummary(placedShelves, devicesById), [placedShelves, devicesById]);
+  useEffect(() => onPowerChange(power), [power, onPowerChange]);
 
   const pickableDevices = useMemo(
     () => (devices ?? []).filter((d) => !d.isKitItem && selectedDeviceIds.has(d.id)),
@@ -938,13 +953,22 @@ export function RackBuilder({ selectedDeviceIds, savedShelfIds, onOpenCatalog, a
 
   return (
     <>
-      <header className="page-header">
-        <h1>Build a rack</h1>
-        <p>
-          Pick a shelf and click an open slot to place it, then drag devices and keystones from the parts list onto the
-          shelf's face — or click one and then click a spot. Move a placed item the same way.
-        </p>
-      </header>
+      <div className="builder-header">
+        <header className="page-header">
+          <h1>Build a rack</h1>
+          <p>
+            Pick a shelf and click an open slot to place it, then drag devices and keystones from the parts list onto the
+            shelf's face — or click one and then click a spot. Move a placed item the same way.
+          </p>
+        </header>
+        <button type="button" className="stat-card" onClick={onOpenPower}>
+          <span className="stat-card-label">Estimated watts</span>{" "}
+          <span className="stat-card-value">
+            {formatWatts(power.totalWatts)} <span className="stat-card-unit">W</span>
+          </span>{" "}
+          <span className="stat-card-link">See the breakdown</span>
+        </button>
+      </div>
 
       {error && <p className="state-message error">{error}</p>}
 

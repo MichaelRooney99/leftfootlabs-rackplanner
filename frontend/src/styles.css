@@ -981,3 +981,188 @@ a {
   border-left: 1px solid var(--accent-amber);
   font-size: 0.92rem;
 }
+
+/* Build page header: the intro, with summary cards in the space beside it */
+.builder-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0 2rem;
+  margin-bottom: 2.5rem;
+}
+
+.builder-header .page-header {
+  flex: 1 1 24rem;
+  margin-bottom: 1rem;
+}
+
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 12rem;
+  padding: 0.75rem 1rem;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.stat-card:hover {
+  border-color: var(--accent-amber);
+}
+
+.stat-card:focus-visible {
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 2px;
+}
+
+.stat-card-label {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.stat-card-value {
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.stat-card-unit,
+.power-unit {
+  font-size: 0.6em;
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+.stat-card-link {
+  font-size: 0.8rem;
+  color: var(--accent-slate);
+  text-decoration: underline;
+}
+
+/* Power page */
+.power-label {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-dim);
+  margin: 0;
+}
+
+.power-total {
+  font-size: 3rem;
+  font-weight: 600;
+  line-height: 1.15;
+  margin: 0 0 0.5rem;
+}
+
+#power-total-heading ~ .section-note {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  max-width: 65ch;
+  margin: 0 0 1.75rem;
+}
+
+#power-total-heading ~ .power-other-note {
+  margin: 0.75rem 0 0;
+}
+
+.power-chart {
+  margin-bottom: 1.25rem;
+}
+
+.power-bar {
+  display: flex;
+  gap: 2px;
+  height: 2.5rem;
+}
+
+.power-segment {
+  flex-basis: 0;
+  min-width: 3px;
+}
+
+.power-segment:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.power-segment:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.power-segment:only-child {
+  border-radius: 4px;
+}
+
+.power-segment.is-dimmed {
+  opacity: 0.35;
+}
+
+.power-readout {
+  min-height: 1.4em;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  margin: 0.5rem 0 0;
+}
+
+.power-swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.6rem;
+  border-radius: 2px;
+  vertical-align: -0.05em;
+}
+
+/* Keeps the color square beside the name when the name wraps. */
+.spec-table .power-device {
+  padding-left: 2.1rem;
+}
+
+.power-device .power-swatch {
+  margin-left: -1.35rem;
+}
+
+/* On a phone the quantity and the line's total are enough. */
+@media (max-width: 560px) {
+  .power-each {
+    display: none;
+  }
+}
+
+.spec-table tbody tr.is-active {
+  background: var(--panel);
+}
+
+.spec-table tfoot th,
+.spec-table tfoot td {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+  padding: 0.6rem 0.75rem;
+  border-bottom: none;
+}
+
+/* Eight colors checked together on this background, in this order: each
+   stands out from its neighbors with full color vision and with the common
+   kinds of color blindness. Changing one or the order needs rechecking. */
+.power-color-1 { background: #338ced; }
+.power-color-2 { background: #e76624; }
+.power-color-3 { background: #00a888; }
+.power-color-4 { background: #d28e05; }
+.power-color-5 { background: #e24d8b; }
+.power-color-6 { background: #0aac23; }
+.power-color-7 { background: #9887ef; }
+.power-color-8 { background: #eb6263; }
+.power-color-other { background: #7d8184; }
+
+/* High-contrast modes drop background colors; keep the chart's. */
+@media (forced-colors: active) {
+  .power-segment,
+  .power-swatch {
+    forced-color-adjust: none;
+  }
+}

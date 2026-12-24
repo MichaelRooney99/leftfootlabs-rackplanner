@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-23 (night) — Estimated watts and the Power page
+
+### Summary
+The Build page now shows what the rack could draw, updating as things are
+placed. Clicking it opens a new Power page with the breakdown.
+
+### Added
+- **Estimated watts card** in the space beside "Build a rack".
+- **Power page**, next to Catalog: the total, one stacked bar split by
+  device, and a table with each device's quantity, watts and share. The
+  table is the bar's legend and has every number, so nothing depends on
+  color or hovering.
+- `frontend/src/lib/power.ts`: the sum, the lines and the bar's segments,
+  with tests. Repeats of a device share a line. It's the same sum
+  `GET /api/layouts/:id/power` does for a saved layout.
+- Eight chart colors, checked on this background for color-blind readers.
+  With more than eight kinds of device, the smallest share a gray "Other".
+- The page says what the numbers are: closer to a maximum than an average,
+  and without PoE.
+
+### Changed
+- README: the Power page; the catalog tree is off the to-do list.
+
+### Investigated
+- A pie chart: hard to compare past five or six slices, so one bar.
+
 ## 2026-12-23 (evening) — Catalog: selected counts and Deselect all
 
 ### Summary

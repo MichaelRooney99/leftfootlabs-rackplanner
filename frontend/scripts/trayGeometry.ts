@@ -5,6 +5,7 @@ import {
   KEY_CUT_OUTER_X,
   WEDGE_CLEARANCE,
   FIT_CLEARANCE,
+  GRID_TOP_Z,
   RETAINING_LIP,
   FLOOR_THICKNESS,
   GRID_BOSS_RISE,
@@ -54,13 +55,23 @@ const EAR_HOLE_DIAMETER = 6.6;
 // - each ear slot gets a 45° roof over its round top, capped EAR_ROOF_CAP
 //   above it (a 3.1mm flat bridge) so the top slot stays 1.8mm below the
 //   tray's top edge — the ears print standing, and the round tops sagged;
-// - the outer bottom edges are chamfered BOTTOM_CHAMFER at 45°, taking out
-//   the first layer's flare (and easing the tray into a rack);
 // - a 45° fillet WALL_FILLET tall runs along the foot of each side wall,
 //   inside, where the wall meets the floor.
+// The outer bottom edges were briefly chamfered too. That took about 30%
+// off the ears' grip on the bed, and that tray arched the most, so they're
+// square again.
 export const EAR_ROOF_CAP = 1;
-export const BOTTOM_CHAMFER = 0.5;
-export const WALL_FILLET = 1.5;
+export const WALL_FILLET = 3;
+
+// A low beam across the tray just behind the faceplate, wall to wall. As
+// printed, the front edge arched up in the middle and tipped the walls
+// (and the faceplate's slots) outward; the beam makes that strip of floor
+// about 3.7 times stiffer. It starts behind the faceplate's 10mm keystone
+// cages, ends before the honeycomb, and stays 0.5mm below the boss tops,
+// so nothing rests on it, and it's hidden behind the plate's bottom strip.
+export const FRONT_BEAM_Y0 = 10.5;
+export const FRONT_BEAM_Y1 = 14.5;
+export const FRONT_BEAM_TOP_Z = GRID_TOP_Z - 0.5; // 5
 
 // Honeycomb floor — matched to the leftfootLabs frame's foot panel
 // (measured from its STL): 3.5mm cells, corner pointing front to back,
@@ -293,29 +304,9 @@ export async function generateTray(depth: TrayDepth): Promise<ManifoldT> {
     )
   );
 
-  const body = Manifold.union([floor, wall, mirrored(wall), cornerBlock, mirrored(cornerBlock), ear, mirrored(ear), fillet, mirrored(fillet), ...bosses]);
+  const frontBeam = box(-WALL_INNER_X - OVERCUT, WALL_INNER_X + OVERCUT, FRONT_BEAM_Y0, FRONT_BEAM_Y1, FLOOR_THICKNESS - OVERCUT, FRONT_BEAM_TOP_Z);
 
-  // Bottom chamfers: a 45° triangle removed along each outer bottom edge.
-  // An edge runs along X (at y, solid on the side `inward` points to) or
-  // along Y (at x). The cut's slope meets the bottom face BOTTOM_CHAMFER in
-  // from the edge and the side face BOTTOM_CHAMFER up.
-  const e = OVERCUT;
-  const c = BOTTOM_CHAMFER;
-  const tri = (inward: number): [number, number][] => [[-inward * e, -e], [inward * (c + e), -e], [-inward * e, c + e]];
-  const alongX = (x0: number, x1: number, y: number, inward: number) =>
-    prism([x0, x1].flatMap((x) => tri(inward).map(([d, z]) => [x, y + d, z] as [number, number, number])));
-  const alongY = (y0: number, y1: number, x: number, inward: number) =>
-    prism([y0, y1].flatMap((y) => tri(inward).map(([d, z]) => [x + d, y, z] as [number, number, number])));
-  const half = TRAY_WIDTH / 2;
-  const chamfers = [
-    alongX(-half - e, half + e, 0, 1), // front, ears included
-    alongX(-WALL_OUTER_X - e, WALL_OUTER_X + e, depth, -1), // back
-    ...[1, -1].flatMap((side) => [
-      alongY(EAR_THICKNESS - e, depth + e, side * WALL_OUTER_X, -side), // side wall
-      alongY(-e, EAR_THICKNESS + e, side * half, -side), // ear's outer edge
-      side === 1 ? alongX(WALL_OUTER_X - e, half + e, EAR_THICKNESS, -1) : alongX(-half - e, -WALL_OUTER_X + e, EAR_THICKNESS, -1), // ear's back edge
-    ]),
-  ];
+  const body = Manifold.union([floor, wall, mirrored(wall), cornerBlock, mirrored(cornerBlock), ear, mirrored(ear), fillet, mirrored(fillet), frontBeam, ...bosses]);
 
   // Faceplate slots: open at the top and toward the face, so the plate's
   // tabs drop straight down into them.
@@ -379,7 +370,7 @@ export async function generateTray(depth: TrayDepth): Promise<ManifoldT> {
   const inside = (side: 1 | -1) => markShape(side).translate([WALL_INNER_X - OVERCUT, 0, 0]);
   const marks = [outside(1), mirrored(outside(-1)), inside(1), mirrored(inside(-1))];
 
-  const tray = body.subtract(Manifold.union([slot, mirrored(slot), keyCut, mirrored(keyCut), wedgeCut, mirrored(wedgeCut), ...earSlots, ...vents, ...pilots, ...leadIns, ...marks, ...chamfers]));
+  const tray = body.subtract(Manifold.union([slot, mirrored(slot), keyCut, mirrored(keyCut), wedgeCut, mirrored(wedgeCut), ...earSlots, ...vents, ...pilots, ...leadIns, ...marks]));
   if (tray.status() !== "NoError") throw new Error(`Tray geometry is invalid: ${tray.status()}`);
   return tray;
 }

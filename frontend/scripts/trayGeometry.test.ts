@@ -7,6 +7,8 @@ import {
   FOOT_DEBOSS,
   FOOT_HEEL_Y,
   FOOT_LENGTH,
+  FRONT_BEAM_TOP_Z,
+  FRONT_BEAM_Y0,
   GRID_BOSS_DIAMETER,
   GRID_PILOT_DEPTH,
   GRID_PILOT_DIAMETER,
@@ -21,7 +23,7 @@ import {
   ventPositions,
   wallHeightAt,
 } from "./trayGeometry";
-import { exportFaceplateSTL, generateFaceplateGeometry } from "../src/lib/faceplateGeneration";
+import { exportFaceplateSTL, generateFaceplateGeometry, KEYSTONE_CAGE_DEPTH } from "../src/lib/faceplateGeneration";
 import type { Keystone, PlacedShelf, Shelf } from "../src/lib/api";
 import {
   FACE_WIDTH,
@@ -29,8 +31,10 @@ import {
   FACEPLATE_KEY_HEIGHT,
   FACEPLATE_THICKNESS,
   FIT_CLEARANCE,
+  DEVICE_LIFT,
   FLOOR_THICKNESS,
   GRID_BOSS_RISE,
+  GRID_TOP_Z,
   SLOT_BOTTOM_Z,
   SLOT_FRONT_Y,
   SLOT_OUTER_X,
@@ -236,21 +240,34 @@ describe.each(TRAY_DEPTHS)("tray geometry, %imm deep", (depth) => {
     expect(EAR_HOLE_Z[2] + 3.3 + 1).toBeCloseTo(TRAY_HEIGHT - 1.8, 5); // the top slot's cap stays 1.8mm below the top
   });
 
-  it("chamfers the outer bottom edges 0.5mm at 45°", () => {
-    expect(solidAt(0, 0.12, 0.12)).toBe(false); // front edge, centre
-    expect(solidAt(0, 0.7, 0.12)).toBe(true);
-    expect(solidAt(0, depth - 0.12, 0.12)).toBe(false); // back edge
-    for (const side of [-1, 1]) {
-      expect(solidAt(side * 110.88, depth / 2, 0.12)).toBe(false); // side wall's outer edge
-      expect(solidAt(side * 110.3, depth / 2, 0.12)).toBe(true);
-      expect(solidAt(side * 126.88, 1.5, 0.12)).toBe(false); // ear's outer edge
+  it("keeps the outer bottom edges square, so the front and ears hold the bed over their full width", () => {
+    for (const side of [1, -1]) {
+      expect(solidAt(side * 126.9, 1.5, 0.1)).toBe(true); // ear tip
+      expect(solidAt(side * 119, 2.9, 0.1)).toBe(true); // ear's back edge
+      expect(solidAt(side * 110.9, depth / 2, 0.1)).toBe(true); // side wall
     }
+    expect(solidAt(0, 0.1, 0.1)).toBe(true); // front
+    expect(solidAt(0, depth - 0.1, 0.1)).toBe(true); // back
   });
 
-  it("runs a 1.5mm 45° fillet along the inside foot of each side wall", () => {
+  it("stiffens the front with a low beam, wall to wall, clear of keystone cages, the honeycomb and whatever sits on the bosses", () => {
+    for (const x of [-106, -60, 0, 60, 106]) {
+      expect(solidAt(x, 12.5, 4.8)).toBe(true);
+      if (Math.abs(x) < 100) {
+        expect(solidAt(x, 12.5, FRONT_BEAM_TOP_Z + 0.1)).toBe(false);
+        expect(solidAt(x, 10.3, 4)).toBe(false); // behind the cages (10mm deep)
+      }
+    }
+    expect(FRONT_BEAM_Y0).toBeGreaterThan(KEYSTONE_CAGE_DEPTH);
+    expect(FRONT_BEAM_TOP_Z).toBeLessThan(GRID_TOP_Z);
+    // Hidden: no higher than the strip under a device's opening.
+    expect(FRONT_BEAM_TOP_Z).toBeLessThanOrEqual(FLOOR_THICKNESS + DEVICE_LIFT - 0.5);
+  });
+
+  it("runs a 3mm 45° fillet along the inside foot of each side wall", () => {
     for (const side of [-1, 1]) {
-      expect(solidAt(side * 106.6, depth / 2, FLOOR_THICKNESS + 0.2)).toBe(true); // in the fillet
-      expect(solidAt(side * 105.8, depth / 2, FLOOR_THICKNESS + 1.0)).toBe(false); // above its slope
+      expect(solidAt(side * 105.5, depth / 2, FLOOR_THICKNESS + 1.2)).toBe(true); // in the fillet
+      expect(solidAt(side * 105, depth / 2, FLOOR_THICKNESS + 1.4)).toBe(false); // above its slope
     }
   });
 

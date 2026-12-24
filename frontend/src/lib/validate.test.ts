@@ -1,278 +1,248 @@
 import { describe, it, expect } from "vitest";
-import { booleans, measurements, primitives } from "@jscad/modeling";
-import type { Geom3 } from "@jscad/modeling/src/geometries/types";
-import {
-  generateFaceplateGeometry,
-  exportFaceplateSTL,
-  DEVICE_CUTOUT_BOTTOM_STRIP,
-  DEVICE_CUTOUT_TOP_STRIP,
-  DEVICE_CUTOUT_CLEARANCE,
-  KEYSTONE_CAGE_DEPTH,
-} from "./faceplateGeneration";
-import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_KEY_HEIGHT, KEY_CLEARANCE, FACEPLATE_THICKNESS, FIT_CLEARANCE, FACEPLATE_TAB_BACK_FILL, TAB_THICKNESS } from "./trayFit";
-import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
+import { validateLayoutClient } from "./validate";
+import type { Device, Keystone, PlacedShelf, RackProfile, Shelf } from "./api";
 
-const { cuboid } = primitives;
-const H = FACEPLATE_HEIGHT;
-
-// The leftfootLabs tray: a 208mm face between its front flanges.
-const TRAY_SHELF: Shelf = {
-  id: "leftfootlabs-tray-10in-1u-200mm",
-  name: "leftfootLabs 10-inch Tray",
-  manufacturer: "leftfootLabs",
-  widthMm: 254,
-  uHeight: 1,
-  maxDepthMm: 192,
-  maxWeightKg: null,
-  usableWidthMm: FACE_WIDTH,
-  isStandard: true,
-  isRetired: false,
-  source: "curated",
-  status: "approved",
-};
-
-const NO_WIDTH_SHELF: Shelf = { ...TRAY_SHELF, id: "no-width", usableWidthMm: null };
-
-// Seeded footprints: the cage cavity each needs, not the bare jack.
-const SINGLE: Keystone = { id: "keystone-standard", name: "Standard Keystone Jack", widthMm: 15.0, heightMm: 22.2, stackCount: 1 };
-const PAIR: Keystone = { id: "keystone-stacked-pair", name: "Keystone Jacks ×2, stacked", widthMm: 22.2, heightMm: 34.7, stackCount: 2 };
-const keystonesById = new Map([
-  [SINGLE.id, SINGLE],
-  [PAIR.id, PAIR],
-]);
-
-// Lenovo M920q as seeded: 179mm wide, 37mm tall on its feet.
-const M920Q: Device = {
-  id: "lenovo-thinkcentre-m920q",
-  name: "Lenovo ThinkCentre M920q Tiny",
-  manufacturer: "Lenovo",
-  productLine: "ThinkCentre Tiny",
-  uHeight: 1,
-  depthMm: 182.9,
-  weightKg: 1.32,
-  wattage: 35,
-  widthMm: 179,
-  heightMm: 37,
-  source: "curated",
-  status: "approved",
-  isKitItem: false,
-  sourceUrl: null,
-  category: "pc",
-  board: null,
-};
-const UNMEASURED: Device = { ...M920Q, id: "unmeasured", heightMm: null };
-const SWITCH: Device = { ...M920Q, id: "switch", widthMm: 158, heightMm: 25 };
-const devicesById = new Map([
-  [M920Q.id, M920Q],
-  [UNMEASURED.id, UNMEASURED],
-  [SWITCH.id, SWITCH],
-]);
-
-function placement(keystones: [Keystone, number][] = [], devices: [Device, number][] = []): PlacedShelf {
+function makeShelf(overrides: Partial<Shelf> & { id: string }): Shelf {
   return {
-    shelfId: TRAY_SHELF.id,
-    startU: 1,
-    placedDevices: devices.map(([d, xPositionMm]) => ({ deviceId: d.id, xPositionMm })),
-    placedKeystones: keystones.map(([k, xPositionMm]) => ({ keystoneId: k.id, xPositionMm })),
+    name: `Test Shelf ${overrides.id}`,
+    manufacturer: null,
+    widthMm: 254,
+    uHeight: 1,
+    maxDepthMm: 200,
+    maxWeightKg: null,
+    usableWidthMm: null,
+    isStandard: false,
+    isRetired: false,
+    source: "curated",
+    status: "approved",
+    ...overrides,
   };
 }
-const generate = (p: PlacedShelf) => generateFaceplateGeometry(TRAY_SHELF, p, keystonesById, devicesById);
 
-// Is there plastic at this point? Given in design coordinates — x from the
-// face's left edge, y up from the plate's bottom, d behind the front face —
-// and converted to the print orientation the generator outputs (front
-// face down, plate upside down: y_print = H − y, z_print = d).
-function solidAt(geometry: Geom3, x: number, y: number, d: number): boolean {
-  const probe = cuboid({ size: [0.1, 0.1, 0.1], center: [x, H - y, d] });
-  return measurements.measureVolume(booleans.intersect(geometry, probe)) > 0.0005;
+function makeDevice(overrides: Partial<Device> & { id: string }): Device {
+  return {
+    name: `Test Device ${overrides.id}`,
+    manufacturer: null,
+    category: "misc",
+    board: null,
+    productLine: null,
+    uHeight: 1,
+    depthMm: 50,
+    weightKg: 1,
+    wattage: 10,
+    widthMm: null,
+    heightMm: null,
+    source: "curated",
+    status: "approved",
+    isKitItem: false,
+    sourceUrl: null,
+    ...overrides,
+  };
 }
 
-// Open edges in the exported STL — every edge must be shared by exactly
-// two triangles, or a slicer has to guess (the coupons once shipped with
-// 18 open edges where two cut shapes shared a side plane).
-function openEdges(geometry: Geom3): number {
-  const stl = new DataView(exportFaceplateSTL(geometry));
-  const ids = new Map<string, number>();
-  const id = (p: number[]) => {
-    const key = p.map((v) => v.toFixed(4)).join(",");
-    if (!ids.has(key)) ids.set(key, ids.size);
-    return ids.get(key)!;
+function makeKeystone(overrides: Partial<Keystone> & { id: string }): Keystone {
+  return {
+    name: `Test Keystone ${overrides.id}`,
+    widthMm: 14.5,
+    heightMm: 16,
+    stackCount: 1,
+    ...overrides,
   };
-  const edges = new Map<string, number>();
-  for (let t = 0; t < stl.getUint32(80, true); t++) {
-    const v = [0, 1, 2].map((k) => id([0, 1, 2].map((c) => stl.getFloat32(84 + t * 50 + 12 + k * 12 + c * 4, true))));
-    for (const [a, b] of [[v[0], v[1]], [v[1], v[2]], [v[2], v[0]]]) {
-      const key = a < b ? `${a}-${b}` : `${b}-${a}`;
-      edges.set(key, (edges.get(key) ?? 0) + 1);
-    }
+}
+
+const RACK_PROFILE: RackProfile = {
+  widthMm: 254, toleranceMm: 2, uHeightMm: 44.45,
+  minSpacingMm: 4, edgeMarginMm: 2.5, deviceKeystoneGapMm: 3, keystoneGapMm: 2, keystoneEdgeMarginMm: 1.3,
+  faceplateHeightMm: 41.7, faceplateThicknessMm: 5,
+};
+
+describe("validateLayoutClient — parity with the backend's validateLayout", () => {
+  const compliantShelf = makeShelf({ id: "compliant", widthMm: 254 });
+  const boundaryShelf = makeShelf({ id: "boundary", widthMm: 252 }); // delta exactly 2mm
+  const badWidthShelf = makeShelf({ id: "bad-width", widthMm: 300 });
+  const capacityShelf = makeShelf({ id: "capacity", widthMm: 254, maxDepthMm: 100, maxWeightKg: 5 });
+  const nullWeightShelf = makeShelf({ id: "null-weight", widthMm: 254, maxWeightKg: null });
+  const measuredWidthShelf = makeShelf({ id: "measured-width", widthMm: 254, usableWidthMm: 214 });
+
+  const shelvesById = new Map(
+    [compliantShelf, boundaryShelf, badWidthShelf, capacityShelf, nullWeightShelf, measuredWidthShelf].map((s) => [
+      s.id,
+      s,
+    ])
+  );
+
+  const shallowLight = makeDevice({ id: "shallow-light", depthMm: 50, weightKg: 2 });
+  const deep = makeDevice({ id: "deep", depthMm: 150, weightKg: 2 });
+  const mediumWeight = makeDevice({ id: "medium-weight", depthMm: 50, weightKg: 3 });
+  const unweighed = makeDevice({ id: "unweighed", depthMm: 50, weightKg: null });
+  const wideDevice = makeDevice({ id: "wide", widthMm: 20 });
+  const narrowDevice = makeDevice({ id: "narrow", widthMm: 10 });
+  const noWidthDevice = makeDevice({ id: "no-width", widthMm: null });
+
+  const devicesById = new Map(
+    [shallowLight, deep, mediumWeight, unweighed, wideDevice, narrowDevice, noWidthDevice].map((d) => [d.id, d])
+  );
+
+  const realKeystone = makeKeystone({ id: "keystone-standard", widthMm: 14.5, heightMm: 16 });
+  const keystonesById = new Map([realKeystone].map((k) => [k.id, k]));
+
+  function build(placedShelves: PlacedShelf[], rackSizeU = 5) {
+    return validateLayoutClient(rackSizeU, placedShelves, shelvesById, devicesById, keystonesById, RACK_PROFILE);
   }
-  return [...edges.values()].filter((n) => n !== 2).length;
-}
 
-// The plain plate, worked out by hand: the 5mm body between the flanges
-// (less the fit play), plus a 2mm-thick tab at each end reaching 4.5mm
-// past the face, and a key in front of each tab at the top: 3mm thick,
-// reaching 3mm past the face, KEY_CLEARANCE short of the tray's 5mm key cut.
-const play = FIT_CLEARANCE / 2;
-const KEY_HEIGHT = FACEPLATE_KEY_HEIGHT - KEY_CLEARANCE; // 4.5
-const keyVolume = (3 + play) * KEY_HEIGHT * (FACEPLATE_THICKNESS - TAB_THICKNESS);
-// And a 45° wedge under each tab, 3 × 3mm, the full height (less where
-// the key already fills it).
-const wedgeVolume = 0.5 * 3 * 3 * (H - KEY_HEIGHT);
-// Less a 0.5mm 45° chamfer along the front face's two long edges, each
-// running the plate's full width. Along the keys' edge it takes the
-// triangle off key tip to key tip; along the other it takes it off the
-// body and runs on through each wedge's front corner, trimming c³/6 there.
-const chamferArea = 0.5 * 0.5 * 0.5;
-const wedgeCornerTrim = 0.5 ** 3 / 6;
-// Each tab is TAB_THICKNESS plus the back fill, standing proud of the plate.
-const TAB_DEPTH = TAB_THICKNESS + FACEPLATE_TAB_BACK_FILL;
-const plainVolume =
-  (FACE_WIDTH - 2 * play) * H * FACEPLATE_THICKNESS + 2 * (4.5 + play) * H * TAB_DEPTH + 2 * keyVolume + 2 * wedgeVolume -
-  chamferArea * (FACE_WIDTH - 2 * play) -
-  2 * wedgeCornerTrim -
-  chamferArea * (FACE_WIDTH + 6);
-
-describe("generateFaceplateGeometry — the plate", () => {
-  it("throws for a shelf with no measured usable width, rather than guessing one", () => {
-    expect(() => generateFaceplateGeometry(NO_WIDTH_SHELF, placement(), keystonesById)).toThrow(/usable width/);
+  it("an empty layout is trivially valid", () => {
+    const result = build([]);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
   });
 
-  it("is the tray's faceplate shape, printed front face down: 5mm body, tabs 4.5mm past the face at the back, standing proud of it by the back fill", () => {
-    const plate = generate(placement());
-    expect(measurements.measureVolume(plate)).toBeCloseTo(plainVolume, 3);
-    const [min, max] = measurements.measureBoundingBox(plate);
-    [-4.5, 0, 0].forEach((v, i) => expect(min[i]).toBeCloseTo(v, 6));
-    [FACE_WIDTH + 4.5, H, FACEPLATE_THICKNESS + FACEPLATE_TAB_BACK_FILL].forEach((v, i) => expect(max[i]).toBeCloseTo(v, 6));
-    // The tabs sit at the back of the plate (3mm to 5mm plus the fill behind the front face).
-    expect(solidAt(plate, -2, 20, 4)).toBe(true);
-    expect(solidAt(plate, -2, 20, 2)).toBe(false);
+  it("two shelves at the same U position collide", () => {
+    const result = build([
+      { shelfId: compliantShelf.id, startU: 1, placedDevices: [] },
+      { shelfId: boundaryShelf.id, startU: 1, placedDevices: [] },
+    ]);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.kind === "collision")).toBe(true);
   });
 
-  it("is watertight", () => {
-    expect(openEdges(generate(placement()))).toBe(0);
-  });
-});
-
-describe("keystone cages", () => {
-  it("adds a 10mm-deep cage only around keystones; the rest of the plate stays 5mm", () => {
-    const plate = generate(placement([[SINGLE, 50]])); // footprint 50–65, cage 48–67
-    expect(measurements.measureBoundingBox(plate)[1][2]).toBe(KEYSTONE_CAGE_DEPTH);
-    expect(solidAt(plate, 48.5, 5, 9)).toBe(true); // cage wall
-    expect(solidAt(plate, 47, 5, 9)).toBe(false); // just outside the cage
-    expect(solidAt(plate, 47, 5, 4)).toBe(true); // …where the 5mm plate still is
-    expect(solidAt(plate, 120, 20, 7)).toBe(false); // nothing behind the plate elsewhere
+  it("a shelf placed past the top of the rack fails with exceeds_rack_height", () => {
+    const result = build([{ shelfId: compliantShelf.id, startU: 3, placedDevices: [] }], 2);
+    expect(result.valid).toBe(false);
+    expect(result.errors[0].kind).toBe("exceeds_rack_height");
   });
 
-  it("cuts a single upright jack's profile: 16.4 × 15.0 opening, 1.7mm panel, ramped lip end, rear lip at 10mm with a flat land", () => {
-    const plate = generate(placement([[SINGLE, 50]]));
-    // Footprint 50–65 × 9.75–31.95 (22.2 tall, centred); front opening x 50–65, y 14.4–30.8.
-    expect(solidAt(plate, 57.5, 22.6, 0.5)).toBe(false); // front opening
-    expect(solidAt(plate, 50.2, 22.6, 0.5)).toBe(false); // 15.0 wide: open just inside each side…
-    expect(solidAt(plate, 49.8, 22.6, 0.5)).toBe(true); // …solid just outside
-    // Latch end (top): square through the 1.7mm panel, then 1.15mm of hook room.
-    expect(solidAt(plate, 57.5, 31.2, 0.5)).toBe(true);
-    expect(solidAt(plate, 57.5, 31.2, 3)).toBe(false);
-    // Rear lip at the latch end: ramp from 8.55, then a flat land 9.6–10.
-    expect(solidAt(plate, 57.5, 31.2, 9.0)).toBe(false);
-    expect(solidAt(plate, 57.5, 31.2, 9.8)).toBe(true);
-    // Lip end (bottom): the opening widens across the panel so the jack
-    // can rotate in — from 13.31 at the face (the ramp starts at the 1mm
-    // overcut, as printed on the coupons) to 11.45 at the panel's back.
-    expect(solidAt(plate, 57.5, 12.8, 0.1)).toBe(true);
-    expect(solidAt(plate, 57.5, 12.8, 1.2)).toBe(false);
+  it("a shelf right at the tolerance boundary passes — inclusive, not strict", () => {
+    const result = build([{ shelfId: boundaryShelf.id, startU: 1, placedDevices: [] }]);
+    expect(result.valid).toBe(true);
   });
 
-  it("cuts a stacked pair as two sideways openings 4.7mm apart, lip end toward the nearer edge", () => {
-    // Left half: lip end faces left. Front openings x 5.95–22.35 (the lip
-    // end already 1.09mm wider at the face); rows centred at y 11 and 30.7.
-    const left = generate(placement([[PAIR, 1.3]]));
-    expect(solidAt(left, 6.3, 11, 0.5)).toBe(false);
-    expect(solidAt(left, 4.5, 11, 0.05)).toBe(true);
-    expect(solidAt(left, 22.7, 11, 0.5)).toBe(true); // latch end: square
-    expect(solidAt(left, 22.0, 11, 0.5)).toBe(false);
-    expect(solidAt(left, 14, 30.7, 0.5)).toBe(false); // the upper opening
-    expect(solidAt(left, 14, 20.85, 0.5)).toBe(true); // the 4.7mm bar between them
-    // Right half: mirrored, lip end faces right. Front openings x 181.15–197.55.
-    const right = generate(placement([[PAIR, 180]]));
-    expect(solidAt(right, 181.5, 11, 0.5)).toBe(false);
-    expect(solidAt(right, 180.8, 11, 0.5)).toBe(true); // latch end, now on the left: square
-    expect(solidAt(right, 199.6, 11, 0.05)).toBe(true);
-    expect(solidAt(right, 198.2, 11, 0.5)).toBe(false); // lip end ramping out to the right
+  it("a shelf clearly outside the rack-width tolerance fails with exceeds_rack_width", () => {
+    const result = build([{ shelfId: badWidthShelf.id, startU: 1, placedDevices: [] }]);
+    expect(result.valid).toBe(false);
+    expect(result.errors[0].kind).toBe("exceeds_rack_width");
   });
 
-  it("never cuts into the tab, even for a pair at the keystone edge margin", () => {
-    const plate = generate(placement([[PAIR, 1.3]]));
-    const tabOnly = booleans.intersect(plate, cuboid({ size: [10, 100, 100], center: [-5 + play, 0, 0] }));
-    expect(measurements.measureVolume(tabOnly)).toBeCloseTo((4.5 + play) * H * TAB_DEPTH + keyVolume + wedgeVolume - wedgeCornerTrim - chamferArea * (3 + play), 3);
+  it("a device with no published weight is left out of the total, not counted as 0, and the message says so", () => {
+    const result = build([
+      {
+        shelfId: capacityShelf.id,
+        startU: 1,
+        placedDevices: [{ deviceId: mediumWeight.id }, { deviceId: unweighed.id }, { deviceId: mediumWeight.id }],
+      },
+    ]);
+    const weightErrors = result.errors.filter((e) => e.kind === "weight_exceeds_shelf");
+    expect(weightErrors).toHaveLength(1);
+    expect(weightErrors[0].message).toContain("6kg");
+    expect(weightErrors[0].message).toContain("not counting 1 device with no published weight");
   });
 
-  it("merges neighbouring keystones' cages into one block with a shared wall", () => {
-    const plate = generate(placement([[SINGLE, 50], [SINGLE, 67]])); // 2mm apart
-    expect(solidAt(plate, 66, 5, 9)).toBe(true); // the shared wall
-    expect(openEdges(plate)).toBe(0);
+  it("a device that individually exceeds a shelf's depth fails with depth_exceeds_shelf", () => {
+    const result = build([{ shelfId: capacityShelf.id, startU: 1, placedDevices: [{ deviceId: deep.id }] }]);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.kind === "depth_exceeds_shelf" && e.deviceId === deep.id)).toBe(true);
   });
 
-  it("skips a placed keystone id that isn't in the catalog, rather than throwing", () => {
-    const p: PlacedShelf = { ...placement(), placedKeystones: [{ keystoneId: "nope", xPositionMm: 30 }] };
-    expect(measurements.measureVolume(generate(p))).toBeCloseTo(plainVolume, 3);
+  it("two devices individually within weight limits fail once their combined total exceeds capacity", () => {
+    const result = build([
+      {
+        shelfId: capacityShelf.id,
+        startU: 1,
+        placedDevices: [{ deviceId: mediumWeight.id }, { deviceId: mediumWeight.id }],
+      },
+    ]);
+    expect(result.valid).toBe(false);
+    const weightErrors = result.errors.filter((e) => e.kind === "weight_exceeds_shelf");
+    expect(weightErrors).toHaveLength(1);
   });
 
-  it("is watertight for a single, a pair, and a mirrored pair", () => {
-    expect(openEdges(generate(placement([[SINGLE, 50]])))).toBe(0);
-    expect(openEdges(generate(placement([[PAIR, 1.3]])))).toBe(0);
-    expect(openEdges(generate(placement([[PAIR, 180]])))).toBe(0);
-  });
-});
-
-describe("device cutouts", () => {
-  it("cuts a device's front face plus 0.5mm all round, lifted 3mm onto the grid bosses", () => {
-    // A 25mm switch rests on the bosses at 3mm: its face runs 3–28mm up the
-    // plate, so the opening is 2.5–28.5mm, 0.5mm wider each side.
-    expect(DEVICE_LIFT).toBe(3);
-    const opening = (158 + 2 * DEVICE_CUTOUT_CLEARANCE) * (28.5 - 2.5);
-    const removed = plainVolume - measurements.measureVolume(generate(placement([], [[SWITCH, 20]])));
-    expect(removed).toBeCloseTo(opening * FACEPLATE_THICKNESS, 3);
-    const plate = generate(placement([], [[SWITCH, 20]]));
-    expect(solidAt(plate, 60, 2.2, 2)).toBe(true); // bottom strip, below the lifted device
-    expect(solidAt(plate, 60, 2.8, 2)).toBe(false); // opening starts 0.5mm under the device
-    expect(solidAt(plate, 60, 28.3, 2)).toBe(false); // ...and ends 0.5mm over it
-    expect(solidAt(plate, 60, 28.7, 2)).toBe(true);
+  it("a shelf with an unmeasured (null) weight capacity skips the weight check entirely", () => {
+    const heavyDevice = makeDevice({ id: "heavy", depthMm: 50, weightKg: 999 });
+    const localDevicesById = new Map([...devicesById, [heavyDevice.id, heavyDevice]]);
+    const result = validateLayoutClient(
+      5,
+      [{ shelfId: nullWeightShelf.id, startU: 1, placedDevices: [{ deviceId: heavyDevice.id }] }],
+      shelvesById,
+      localDevicesById,
+      keystonesById,
+      RACK_PROFILE
+    );
+    expect(result.valid).toBe(true);
   });
 
-  it("stops a tall device's opening at the top strip, keeping the frame closed", () => {
-    // The M920q (37mm) lifted 3mm reaches 40mm — past the 38.7mm the 3mm top strip allows.
-    expect(DEVICE_CUTOUT_TOP_STRIP).toBe(3);
-    const opening = (179 + 2 * DEVICE_CUTOUT_CLEARANCE) * (FACEPLATE_HEIGHT - 3 - (DEVICE_LIFT - DEVICE_CUTOUT_CLEARANCE));
-    const removed = plainVolume - measurements.measureVolume(generate(placement([], [[M920Q, 26.5]])));
-    expect(removed).toBeCloseTo(opening * FACEPLATE_THICKNESS, 3);
-    expect(DEVICE_CUTOUT_BOTTOM_STRIP).toBeLessThan(DEVICE_LIFT - DEVICE_CUTOUT_CLEARANCE);
+  it("an item too close to the face's left edge fails with insufficient_ear_clearance, checked from position alone", () => {
+    const result = build([
+      { shelfId: nullWeightShelf.id, startU: 1, placedDevices: [{ deviceId: wideDevice.id, xPositionMm: 2 }] }, // under the 2.5mm edge margin
+    ]);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.kind === "insufficient_ear_clearance" && e.deviceId === wideDevice.id)).toBe(true);
   });
 
-  it("skips a device whose height isn't measured, rather than guessing an opening", () => {
-    expect(measurements.measureVolume(generate(placement([], [[UNMEASURED, 26.5]])))).toBeCloseTo(plainVolume, 3);
+  it("left-ear clearance is still checked even when the item's own width is unmeasured", () => {
+    const result = build([
+      { shelfId: nullWeightShelf.id, startU: 1, placedDevices: [{ deviceId: noWidthDevice.id, xPositionMm: 1 }] },
+    ]);
+    expect(result.valid).toBe(false);
+    expect(result.errors[0].kind).toBe("insufficient_ear_clearance");
   });
 
-  it("builds the real M920q layout: pair at 1.3, a 2mm cage wall, then the PC's opening — watertight", () => {
-    const plate = generate(placement([[PAIR, 1.3]], [[M920Q, 26.5]]));
-    // Pair footprint 1.3–23.5, cage wall 23.5–25.5, plate 25.5–26, PC opening from 26.
-    expect(solidAt(plate, 24.5, 20, 7)).toBe(true); // the cage wall, full cage depth
-    expect(solidAt(plate, 25.8, 20, 2)).toBe(true); // the extra 0.5mm of plate from the tighter clearance
-    expect(solidAt(plate, 26.3, 20, 2)).toBe(false); // the PC opening
-    expect(solidAt(plate, 205.7, 20, 2)).toBe(false); // opening ends 0.5mm past the PC (205.5)…
-    expect(solidAt(plate, 206.2, 20, 2)).toBe(true); // …then plate
-    expect(openEdges(plate)).toBe(0);
+  it("right-ear clearance and exceeds_shelf_face_width are both genuinely unchecked when usableWidthMm is unmeasured", () => {
+    const result = build([
+      { shelfId: nullWeightShelf.id, startU: 1, placedDevices: [{ deviceId: wideDevice.id, xPositionMm: 1000 }] },
+    ]);
+    expect(result.errors.some((e) => e.kind === "exceeds_shelf_face_width")).toBe(false);
   });
-});
 
-describe("exportFaceplateSTL", () => {
-  it("produces a structurally valid binary STL buffer", () => {
-    const buffer = exportFaceplateSTL(generate(placement([[SINGLE, 50]])));
-    // Binary STL: an 80-byte header, a 4-byte little-endian triangle
-    // count, then 50 bytes per triangle.
-    const view = new DataView(buffer);
-    const triangleCount = view.getUint32(80, true);
-    expect(triangleCount).toBeGreaterThan(0);
-    expect(buffer.byteLength).toBe(84 + triangleCount * 50);
+  it("an item that overflows a real measured usable width fails with exceeds_shelf_face_width", () => {
+    const result = build([
+      { shelfId: measuredWidthShelf.id, startU: 1, placedDevices: [{ deviceId: wideDevice.id, xPositionMm: 200 }] },
+    ]);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.kind === "exceeds_shelf_face_width")).toBe(true);
+  });
+
+  it("an item that fits within usable width but violates the right-ear buffer fails with insufficient_ear_clearance", () => {
+    const result = build([
+      { shelfId: measuredWidthShelf.id, startU: 1, placedDevices: [{ deviceId: narrowDevice.id, xPositionMm: 202 }] }, // ends 2mm from the 214mm edge
+    ]);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.kind === "insufficient_ear_clearance")).toBe(true);
+    expect(result.errors.some((e) => e.kind === "exceeds_shelf_face_width")).toBe(false);
+  });
+
+  it("two devices closer together than 4mm fail with insufficient_spacing", () => {
+    const result = build([
+      {
+        shelfId: nullWeightShelf.id,
+        startU: 1,
+        placedDevices: [
+          { deviceId: wideDevice.id, xPositionMm: 20 },
+          { deviceId: narrowDevice.id, xPositionMm: 43 }, // 3mm after the 20mm-wide device
+        ],
+      },
+    ]);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.kind === "insufficient_spacing")).toBe(true);
+  });
+
+  it("a real placed keystone gets the same width-fit checks as a device", () => {
+    const result = build([
+      {
+        shelfId: nullWeightShelf.id,
+        startU: 1,
+        placedDevices: [],
+        placedKeystones: [{ keystoneId: realKeystone.id, xPositionMm: 1 }], // under the 1.3mm keystone edge margin
+      },
+    ]);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.kind === "insufficient_ear_clearance" && e.deviceId === realKeystone.id)).toBe(true);
+  });
+
+  it("a fully compliant multi-shelf layout with devices passes with zero errors", () => {
+    const result = build([
+      { shelfId: compliantShelf.id, startU: 1, placedDevices: [{ deviceId: shallowLight.id }] },
+      { shelfId: nullWeightShelf.id, startU: 2, placedDevices: [] },
+    ]);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
   });
 });

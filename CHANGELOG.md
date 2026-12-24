@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-12-24 — A stiffer front on the leftfootLabs tray
+
+### Summary
+The tray's front edge was printing with an arch, which tipped the walls out
+and changed how the faceplate fit from one print to the next. All four tray
+depths now have a stiffer front. Faceplates still fit any tray.
+
+### Added
+- **A low beam across the tray**, 4mm deep and 2.5mm tall, just behind the
+  faceplate. It sits below the tops of the mounting bosses, so nothing rests
+  on it. It adds about 4g of filament.
+
+### Changed
+- The fillet along the inside foot of each side wall is 3mm, up from 1.5mm.
+- The outer bottom edges are square again. The chamfer added on 12-22 cut
+  how much of the ears touched the bed, and that tray arched the most.
+- All four tray STLs regenerated.
+
+### Fixed
+- `validate.test.ts` had been overwritten with a copy of the faceplate
+  tests since 12-17. Its 17 layout-checking tests are back, and all pass.
+
+### Investigated
+- **Printed in black PETG, 125mm deep.** The front arched about 0.6mm at the
+  center and 0.3mm under the slots. The tray before it, in white, measured
+  about 0.9mm and 0.5mm. An older black tray without the beam also measured
+  about 0.6mm at the center, so some of the difference may be the filament.
+- **Faceplate fit.** Plates with 0.3mm and 0.4mm of extra tab thickness both
+  hold once this tray is bolted in. On the white tray, a 0.3mm test piece had
+  to be forced.
+- Thickening the tabs only toward the top, with the plate's ends trimmed, was
+  too loose. Not used.
+
 ## 2026-12-23 (late night) — Electric bill on the Power page
 
 ### Summary

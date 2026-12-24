@@ -9,7 +9,7 @@ import {
   DEVICE_CUTOUT_CLEARANCE,
   KEYSTONE_CAGE_DEPTH,
 } from "./faceplateGeneration";
-import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_KEY_HEIGHT, KEY_CLEARANCE, FACEPLATE_THICKNESS, FIT_CLEARANCE, FACEPLATE_TAB_BACK_FILL, TAB_THICKNESS } from "./trayFit";
+import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_KEY_HEIGHT, KEY_CLEARANCE, FACEPLATE_THICKNESS, FIT_CLEARANCE, FACEPLATE_LAYER_HEIGHT, FACEPLATE_TAB_BACK_FILL, TAB_THICKNESS } from "./trayFit";
 import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
 
 const { cuboid } = primitives;
@@ -134,6 +134,13 @@ const plainVolume =
   chamferArea * (FACE_WIDTH + 6);
 
 describe("generateFaceplateGeometry — the plate", () => {
+  it("builds the extra on the tabs' backs in whole layers, so every slicer prints it the same", () => {
+    const layers = FACEPLATE_TAB_BACK_FILL / FACEPLATE_LAYER_HEIGHT;
+    expect(layers).toBeCloseTo(Math.round(layers), 9);
+    expect(layers).toBeGreaterThan(0);
+    expect((FACEPLATE_THICKNESS / FACEPLATE_LAYER_HEIGHT) % 1).toBeCloseTo(0, 9); // and it starts on a layer
+  });
+
   it("throws for a shelf with no measured usable width, rather than guessing one", () => {
     expect(() => generateFaceplateGeometry(NO_WIDTH_SHELF, placement(), keystonesById)).toThrow(/usable width/);
   });
@@ -170,7 +177,7 @@ describe("generateFaceplateGeometry — the plate", () => {
     expect(solidAt(plate, -2, H - 0.12, 0.12)).toBe(false); // along the keys too
   });
 
-  it("thickens each tab 0.2mm at its back, standing proud of the plate, and leaves the body alone", () => {
+  it("thickens each tab 0.4mm at its back, standing proud of the plate, and leaves the body alone", () => {
     const plate = generate(placement());
     for (const y of [5, 20, 35]) {
       expect(solidAt(plate, -2, y, FACEPLATE_THICKNESS + 0.12)).toBe(true); // left tab

@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-24 (afternoon) — Faceplate tabs drawn in whole layers
+
+### Summary
+The extra thickness on the back of a faceplate's tabs is now 0.4mm, exactly
+two 0.2mm layers, instead of 0.3mm. Any faceplate downloaded before this can
+print tighter on one side than the other and is worth regenerating.
+
+### Changed
+- `FACEPLATE_TAB_BACK_FILL` is two layers of the new `FACEPLATE_LAYER_HEIGHT`
+  (0.2mm), the same from top to bottom.
+- The Build page and README say to print faceplates in 0.2mm layers.
+
+### Fixed
+- **Uneven fit.** Faceplates print face down, so their backs are built in
+  whole layers, and 0.3mm is one and a half. One plate measured 5.1mm on the
+  left tab and up to 5.3mm on the right: loose on one side, snug on the
+  other. A 0.4mm plate measured 5.2mm everywhere and stayed flat bolted in.
+
+### Investigated
+- **Thinner at the bottom, thicker at the top.** Two end pieces had one layer
+  all the way down and a second on the top 5mm or 12mm. Both snapped over the
+  top of the tray's lip and damaged it. A third, two layers all the way,
+  slid in easily and sat snug.
+- **Older trays.** That third piece takes a little more force in a tray
+  printed before the stiffer front.
+
 ## 2026-12-24 — A stiffer front on the leftfootLabs tray
 
 ### Summary

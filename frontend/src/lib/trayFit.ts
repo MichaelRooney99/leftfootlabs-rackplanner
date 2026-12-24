@@ -71,17 +71,24 @@ export const SLOT_WIDTH = TAB_THICKNESS + SLOT_CLEARANCE; // 2.5mm, front to bac
 // Centre the slot on the tab so the clearance splits evenly in front of
 // and behind it. The plate's front face is flush with the tray's front.
 export const SLOT_FRONT_Y = FACEPLATE_THICKNESS - TAB_THICKNESS - SLOT_CLEARANCE / 2; // 2.75
+// Faceplates are drawn for this layer height. They print front face down,
+// so anything on the back is built in whole layers.
+export const FACEPLATE_LAYER_HEIGHT = 0.2;
 // The faceplate's tabs are thicker than the TAB_THICKNESS the slots are
-// drawn around: the extra goes on their backs. With the wedge printed, a
-// 2mm tab rocked front to back in the 2.5mm slot (2026-12-23). Shimmed
-// with paper, the slots took 0.45mm (snug) to 0.54mm (tight) behind the
-// tab. A 0.4mm fill printed a little too tight, so it's 0.3mm. The plate
-// itself prints about 0.2mm thin (4.8mm against 5), which pulls the real
-// tab back forward; drawn, the tab's back reaches 0.05mm past the slot's
-// back wall (TAB_BACK_OVERHANG), and the assembled check allows exactly
-// that. The front of the tab, the wedge and the key don't move.
-export const FACEPLATE_TAB_BACK_FILL = 0.3;
-export const TAB_BACK_OVERHANG = Math.max(0, FACEPLATE_THICKNESS + FACEPLATE_TAB_BACK_FILL - (SLOT_FRONT_Y + SLOT_WIDTH)); // 0.05
+// drawn around: the extra goes on their backs, or a 2mm tab rocks front to
+// back in the 2.5mm slot. It's exactly two layers, the same all the way
+// down. Tried in print (2026-12-23 and 24):
+// - 0.3mm is one and a half layers, and came out uneven: the same plate
+//   measured 5.1mm at one corner and 5.3 at another, tight on one side and
+//   loose on the other. 0.4 measured 5.2 everywhere.
+// - One layer with a second only near the top caught the top of the tray's
+//   lip going in, with a snap that damaged it. An even back has no step.
+// The plate prints about 0.2mm thin, which pulls the real tab back forward;
+// drawn, the tab's back reaches 0.15mm past the slot's back wall
+// (TAB_BACK_OVERHANG), and the assembled check allows exactly that. The
+// front of the tab, the wedge and the key don't move.
+export const FACEPLATE_TAB_BACK_FILL = 2 * FACEPLATE_LAYER_HEIGHT; // 0.4
+export const TAB_BACK_OVERHANG = Math.max(0, FACEPLATE_THICKNESS + FACEPLATE_TAB_BACK_FILL - (SLOT_FRONT_Y + SLOT_WIDTH)); // 0.15
 // Solid behind each slot, holding the tab in; it ends 7.95mm behind the
 // tray's front, where it always has, so the grid doesn't move.
 export const RETAINING_LIP = 2.7;

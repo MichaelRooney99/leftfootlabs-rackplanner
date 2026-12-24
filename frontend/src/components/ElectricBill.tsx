@@ -14,8 +14,14 @@ const wholeDollars = new Intl.NumberFormat("en-US", { style: "currency", currenc
 
 // The Power page's electric bill section: a typical-load slider and a
 // price, and what they come to for this rack.
-export function ElectricBill({ estimatedWatts }: { estimatedWatts: number }) {
-  const [loadPercent, setLoadPercent] = useState(() => loadBillSettings().loadPercent);
+// The load belongs to the page, because the UPS section uses it too.
+interface ElectricBillProps {
+  estimatedWatts: number;
+  loadPercent: number;
+  onLoadPercentChange: (loadPercent: number) => void;
+}
+
+export function ElectricBill({ estimatedWatts, loadPercent, onLoadPercentChange }: ElectricBillProps) {
   // Kept as typed, so a half-typed "14." isn't rewritten under the cursor.
   const [centsText, setCentsText] = useState(() => String(loadBillSettings().centsPerKwh));
   const cents = parseCents(centsText);
@@ -40,7 +46,7 @@ export function ElectricBill({ estimatedWatts }: { estimatedWatts: number }) {
             max={MAX_LOAD_PERCENT}
             step={LOAD_STEP_PERCENT}
             value={loadPercent}
-            onChange={(e) => setLoadPercent(Number(e.target.value))}
+            onChange={(e) => onLoadPercentChange(Number(e.target.value))}
             aria-valuetext={`${loadPercent}%, about ${averageWatts} watts`}
           />
           <span className="bill-control-value">

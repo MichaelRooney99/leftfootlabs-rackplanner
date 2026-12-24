@@ -4,6 +4,7 @@ import { devicesRouter } from "./routes/devices.js";
 import { layoutsRouter } from "./routes/layouts.js";
 import { shelvesRouter } from "./routes/shelves.js";
 import { keystonesRouter } from "./routes/keystones.js";
+import { powerRouter } from "./routes/power.js";
 import { getRackProfile } from "./db/shelves.js";
 
 // Extracted out of index.ts so the app itself is importable without also
@@ -20,6 +21,7 @@ export function createApp() {
   app.use("/api/layouts", layoutsRouter);
   app.use("/api/shelves", shelvesRouter);
   app.use("/api/keystones", keystonesRouter);
+  app.use("/api/power", powerRouter);
 
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });

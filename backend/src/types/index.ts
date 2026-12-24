@@ -195,6 +195,18 @@ export interface ValidationError {
 //                              using the nearest real curve directly
 export type RuntimeEstimateConfidence = "measured" | "interpolated" | "extrapolated-by-load";
 
+// GET /api/power/runtime: how long the measured UPS would hold `watts`.
+export interface UpsRuntime {
+  watts: number;
+  upsWatts: number; // what that UPS is rated for
+  seconds: number; // from full down to floorChargePct
+  floorChargePct: number; // the lowest charge the tests reached, not empty
+  confidence: "measured" | "interpolated" | "extrapolated-by-load";
+  // "below" and "above": the draw is outside the tested loads, so `seconds`
+  // is the least (below) or the most (above) it would last.
+  testedRange: "below" | "inside" | "above";
+}
+
 export interface PowerBudget {
   totalWattage: number;
   deviceCount: number;

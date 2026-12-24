@@ -215,3 +215,19 @@ export async function fetchLayout(id: string): Promise<Layout> {
   if (!res.ok) throw new Error(`Failed to fetch layout: ${res.status}`);
   return res.json();
 }
+
+// Matches backend/src/types/index.ts's UpsRuntime.
+export interface UpsRuntime {
+  watts: number;
+  upsWatts: number; // what the measured UPS is rated for
+  seconds: number; // from full down to floorChargePct
+  floorChargePct: number; // the lowest charge the tests reached, not empty
+  confidence: "measured" | "interpolated" | "extrapolated-by-load";
+  testedRange: "below" | "inside" | "above"; // outside it, `seconds` is a limit
+}
+
+export async function fetchUpsRuntime(watts: number, signal?: AbortSignal): Promise<UpsRuntime> {
+  const res = await fetch(`${API_BASE}/power/runtime?watts=${watts}`, { signal });
+  if (!res.ok) throw new Error(`Failed to fetch UPS runtime: ${res.status}`);
+  return res.json();
+}

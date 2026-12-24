@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { ElectricBill } from "../components/ElectricBill";
+import { UpsAdvice } from "../components/UpsAdvice";
+import { loadBillSettings } from "../lib/electricBill";
 import { formatWatts, powerSegments, type PowerSummary } from "../lib/power";
 
 interface PowerProps {
@@ -15,6 +17,8 @@ const swatchClass = (colorIndex: number | null) => (colorIndex === null ? "power
 // nothing depends on telling colors apart or on hovering.
 export function Power({ summary, onOpenBuild }: PowerProps) {
   const [activeKey, setActiveKey] = useState<string | null>(null);
+  // Shared by the electric bill's slider and the UPS section.
+  const [loadPercent, setLoadPercent] = useState(() => loadBillSettings().loadPercent);
   const segments = powerSegments(summary);
   const colorOf = new Map(segments.map((s) => [s.key, s.colorIndex]));
   const hasOther = colorOf.has("other");
@@ -122,7 +126,12 @@ export function Power({ summary, onOpenBuild }: PowerProps) {
         </section>
       )}
 
-      {summary.totalWatts > 0 && <ElectricBill estimatedWatts={summary.totalWatts} />}
+      {summary.totalWatts > 0 && (
+        <>
+          <ElectricBill estimatedWatts={summary.totalWatts} loadPercent={loadPercent} onLoadPercentChange={setLoadPercent} />
+          <UpsAdvice summary={summary} loadPercent={loadPercent} />
+        </>
+      )}
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useBuildSelection, useShelfSelection } from "./lib/buildSelection";
 import { powerSummary, type PowerSummary } from "./lib/power";
 import { Library } from "./pages/Library";
@@ -26,28 +26,45 @@ export default function App() {
   // the Power page can show it.
   const [power, setPower] = useState<PowerSummary>(() => powerSummary([], new Map()));
 
+  // Each page keeps its own scroll position. They share one window, and with
+  // the nav always in reach, switching from halfway down one page would
+  // otherwise land halfway down the next.
+  const scrollPositions = useRef<Partial<Record<View, number>>>({});
+  const showView = useCallback(
+    (next: View) => {
+      scrollPositions.current[view] = window.scrollY;
+      setView(next);
+    },
+    [view]
+  );
+  useLayoutEffect(() => {
+    // In braces so nothing is returned: newer browsers return a promise
+    // from scrollTo, and React would try to run it as the effect's cleanup.
+    window.scrollTo(0, scrollPositions.current[view] ?? 0);
+  }, [view]);
+
   // Switches page and moves focus to its nav button. For links inside a
   // page: the one just pressed is about to be hidden, which would
   // otherwise drop keyboard focus.
-  const openView = useCallback((next: View) => {
-    setView(next);
-    document.getElementById(`view-${next}`)?.focus();
-  }, []);
+  const openView = (next: View) => {
+    showView(next);
+    document.getElementById(`view-${next}`)?.focus({ preventScroll: true });
+  };
 
   return (
     <>
       <nav className="view-nav">
-        <button type="button" id="view-build" className={view === "build" ? "active" : ""} onClick={() => setView("build")}>
+        <button type="button" id="view-build" className={view === "build" ? "active" : ""} onClick={() => showView("build")}>
           Build
         </button>
-        <button type="button" id="view-catalog" className={view === "catalog" ? "active" : ""} onClick={() => setView("catalog")}>
+        <button type="button" id="view-catalog" className={view === "catalog" ? "active" : ""} onClick={() => showView("catalog")}>
           Catalog
         </button>
-        <button type="button" id="view-power" className={view === "power" ? "active" : ""} onClick={() => setView("power")}>
+        <button type="button" id="view-power" className={view === "power" ? "active" : ""} onClick={() => showView("power")}>
           Power
         </button>
         {sharedId && (
-          <button type="button" className={view === "shared" ? "active" : ""} onClick={() => setView("shared")}>
+          <button type="button" className={view === "shared" ? "active" : ""} onClick={() => showView("shared")}>
             Shared layout
           </button>
         )}
@@ -59,7 +76,7 @@ export default function App() {
         <RackBuilder
           selectedDeviceIds={buildSelection.selected}
           savedShelfIds={shelfSelection.saved}
-          onOpenCatalog={() => setView("catalog")}
+          onOpenCatalog={() => showView("catalog")}
           onPowerChange={setPower}
           onOpenPower={() => openView("power")}
           active={view === "build"}

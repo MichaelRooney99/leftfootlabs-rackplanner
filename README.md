@@ -67,6 +67,8 @@ until community submissions are supported.
 - `POST /api/layouts` (validates; rejects invalid layouts), `GET /api/layouts/:id`
 - `GET /api/layouts/:id/power` — wattage rollup, plus a runtime estimate
   built from real UPS discharge data
+- `GET /api/power/runtime?watts=` — how long the measured UPS would hold
+  that draw, for a rack that isn't saved yet
 - `GET /api/health`
 
 ## Using the builder
@@ -97,8 +99,7 @@ behind the plate, only around them, that holds a jack at two depths so
 it clicks in flush and doesn't rock — the profile was tuned over ten
 test prints with real CAT6A jacks. The STL comes in print orientation,
 front face down; print it in 0.2mm layers, which the fit in the tray's
-slots depends on, with supports set to build plate only (for the two
-tabs).
+slots depends on. It doesn't need supports.
 
 The Build page shows the rack's estimated watts as you place things.
 Clicking it opens the Power page: the total, each device's share as one
@@ -108,6 +109,11 @@ most the rack would draw than to an everyday average.
 The same page estimates the electric bill, a month and a year, from a
 typical-load slider (starts at 40% of the estimate) and a price per kWh
 (starts at 18¢). Both are saved in your browser.
+
+It also sizes a UPS for a clean shutdown: a wattage that keeps the battery
+at half load or less at the rack's busiest, how many battery outlets the
+rack needs, and what to check before buying. A small table shows how long
+one real UPS (a CyberPower SX950U) held similar loads.
 
 Generated faceplates slide into the leftfootLabs tray — a one-time
 print (254mm wide, 44.2mm tall, honeycomb floor, mounting grid) in four
@@ -186,7 +192,6 @@ zero slack) land where they fit.
 
 - Accounts
 - Community shelf/device submissions
-- UPS runtime and UPS sizing on the Power page
 
 ## Local dev
 

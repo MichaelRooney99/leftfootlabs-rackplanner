@@ -1,5 +1,40 @@
 # Changelog
 
+## 2026-12-24 (evening) — UPS sizing on the Power page, and a nav bar that stays put
+
+### Summary
+The Power page now helps size a UPS for a clean shutdown and shows how long
+one real UPS held similar loads. The Build / Catalog / Power bar stays at the
+top of the screen.
+
+### Added
+- **UPS sizing.** The suggested watts are twice the rack's busiest draw (the
+  estimate plus 15%), so the battery is at half load or less. The battery
+  outlet count is one for each device that draws power.
+- **What to check before buying:** watts and not VA, battery outlets and not
+  surge-only, room for the network switch, a data port that works with
+  Network UPS Tools (NUT), and how to test it. Links NUT's hardware list; no
+  models are recommended.
+- **Runtime table** for the typical load and the full estimate, from battery
+  tests on one CyberPower SX950U. It names the charge each test stopped at,
+  and says "at least" or "under" when a draw is outside what was tested.
+- `GET /api/power/runtime?watts=`, so an unsaved rack can use the measured
+  data without a copy of it in the browser.
+
+### Changed
+- The nav bar sticks to the top while scrolling. The Build page's parts list
+  and keyboard focus stop below it.
+- Each page keeps its own scroll position, so going back to Build returns to
+  the same spot.
+- The faceplate note and README no longer say to turn supports on. The 45°
+  slope under the tabs printed clean without them.
+
+### Investigated
+- **Why 15%.** Six real PCs under a full stress test drew 114% of their
+  estimate.
+- **Why half load.** The heaviest battery test ran at 47%: 2.5 minutes used
+  about a third of the charge. Nothing heavier has been measured.
+
 ## 2026-12-24 (afternoon) — Faceplate tabs drawn in whole layers
 
 ### Summary

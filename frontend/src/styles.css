@@ -1,4 +1,5 @@
 :root {
+  --nav-height: 2.75rem;
   --bg: #1a1d1f;
   --panel: #232628;
   --border: #3a3e41;
@@ -17,6 +18,10 @@
 }
 
 html,
+html {
+  scroll-padding-top: calc(var(--nav-height) + 0.5rem);
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -71,8 +76,8 @@ a {
    matter how far down the page you are, so a drag never needs a scroll. */
 .builder-parts {
   position: sticky;
-  top: 1rem;
-  max-height: calc(100vh - 2rem);
+  top: calc(var(--nav-height) + 1rem);
+  max-height: calc(100vh - var(--nav-height) - 2rem);
   overflow-y: auto;
   padding-right: 0.5rem;
 }
@@ -106,14 +111,26 @@ a {
   }
 }
 
+/* Stays at the top of the screen while the page scrolls. The Build page's
+   sticky parts list and anything focused with the keyboard stop below it. */
 .view-nav {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  box-sizing: border-box;
+  height: var(--nav-height);
+  background: var(--bg);
   display: flex;
+  align-items: flex-end;
   gap: 0.5rem;
   margin-bottom: 2rem;
   border-bottom: 1px solid var(--border);
 }
 
 .view-nav button {
+  /* Cancels the page's scroll padding: the nav is always in view, so
+     focusing it must not scroll the page. */
+  scroll-margin-top: calc(-1 * (var(--nav-height) + 0.5rem));
   background: none;
   border: none;
   color: var(--text-dim);
@@ -1230,6 +1247,53 @@ a {
 }
 
 .electric-bill .section-note {
+  max-width: 65ch;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+/* UPS section. Sizes share the electric bill's result styles. */
+.ups-advice {
+  margin-top: 3rem;
+}
+
+.ups-advice h2 {
+  font-size: 1.25rem;
+  margin: 0 0 0.35rem;
+}
+
+.ups-advice h3 {
+  font-size: 1rem;
+  margin: 2rem 0 0.75rem;
+}
+
+.ups-intro {
+  max-width: 65ch;
+  margin: 0;
+  color: var(--text-dim);
+}
+
+.ups-checklist {
+  max-width: 65ch;
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.ups-checklist li + li {
+  margin-top: 0.5rem;
+}
+
+.ups-table {
+  overflow-x: auto;
+}
+
+.ups-table .numeric {
+  white-space: nowrap;
+}
+
+.ups-advice .section-note {
   max-width: 65ch;
   font-size: 0.85rem;
   color: var(--text-dim);

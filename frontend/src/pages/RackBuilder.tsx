@@ -1209,8 +1209,7 @@ export function RackBuilder({
                   leftfootLabs {generatedTrayDepth ?? 200}mm tray (STL)
                 </a>{" "}
                 — or any of its depths; the front is the same on all four. The STL comes ready to print front face down, so keystone cages print without bridging. Use{" "}
-                <strong>0.2mm layers</strong>, which the fit in the slots depends on. Turn supports on, set to <strong>build plate only</strong> — that supports the two tabs and nothing inside the
-                cages.
+                <strong>0.2mm layers</strong>, which the fit in the slots depends on. It doesn't need supports.
               </p>
               {/* Collapsing unmounts the three.js scene rather than hiding
                   it with CSS — no point keeping a WebGL render loop running

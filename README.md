@@ -155,9 +155,11 @@ generated faceplate's opening. Many other makers' boards share it, each checked 
 Radxa ROCK 4C+, 5A and 5C, Banana Pi BPI-M5, ODROID-C4, and Libre
 Computer's Le Potato, Sweet Potato, Alta and Renegade. The layouts live
 in `frontend/src/lib/boardLayouts.ts`, read by both the plate generator
-and the planner. These boards are in the catalog data and can be placed on a
-local copy (see Local dev), but they stay out of the live Catalog until
-the planner cuts their faceplate openings.
+and the planner. The boards are in the Catalog like any other device, and
+the planner cuts each one's faceplate opening to its own ports. A board
+takes its own width plus 25mm of cable room on its cable side, nothing
+else can sit in that room, and it mounts only on a leftfootLabs tray,
+whose grid its carrier plate bolts to.
 
 Dragging is optional. Click a part (or focus it and press Enter) to
 pick it up, then click a spot on a shelf — or use ←/→ to move 2mm
@@ -204,18 +206,9 @@ cd backend && npm install && npm run seed && npm run dev   # :3002
 cd frontend && npm install && npm run dev                   # :5173, proxies /api to :3002
 ```
 
-Single-board computers are in the catalog data but stay out of the
-Catalog until the planner can cut their faceplate openings. To place
-them on a local copy, start the backend with them shown:
-
-```bash
-cd backend && RACKPLANNER_SHOW_PENDING_BOARDS=1 npm run dev
-```
-
-Never set that on the live site. A board takes its board's width plus
-25mm of cable room on its cable side, nothing else can sit in that room,
-and it mounts only on a leftfootLabs tray, whose grid its carrier plate
-bolts to.
+A device marked `pending` in the seed data stays out of the Catalog.
+`RACKPLANNER_SHOW_PENDING_BOARDS=1` shows pending boards on a local copy.
+Never set it on the live site.
 
 ## Testing
 

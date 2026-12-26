@@ -21,7 +21,7 @@ import { CABLE_ALLOWANCE_MM, faceWidthOf, shelfHasMountingGrid } from "../lib/bo
 import { movePlacedItem, removePlacedItem, type PlacedItemRef } from "../lib/shelfEdits";
 import { initialCursor, moveCursor, type CursorKey, type PlacementCursor } from "../lib/placementCursor";
 import { edgeMarginFor } from "../lib/faceGaps";
-import { trayDepthOf, trayDownloadPath } from "../lib/trayFit";
+import { isPanel, trayDepthOf, trayDownloadPath } from "../lib/trayFit";
 import { CategorySwatch, categoryColorClass, type ColorKey } from "../components/CategorySwatch";
 import { offeredShelfIds } from "../lib/buildSelection";
 import { formatWatts, powerSummary, type PowerSummary } from "../lib/power";
@@ -368,6 +368,7 @@ export function RackBuilder({
       kind: payload.kind,
       widthMm: widthOf(payload),
       existingItems,
+      needsTray: payload.kind === "device" && isPanel(shelf.id),
       needsMountingGrid: payload.kind === "device" && !!devicesById.get(payload.id)?.board && !shelfHasMountingGrid(shelf.id),
     });
   }
@@ -680,7 +681,7 @@ export function RackBuilder({
       setGenerationState({
         status: "blocked",
         startU,
-        reason: `This layout has ${validation.errors.length} real issue${validation.errors.length === 1 ? "" : "s"} — fix them before generating a faceplate.`,
+        reason: `This layout has ${validation.errors.length} real issue${validation.errors.length === 1 ? "" : "s"} — fix them before generating a ${isPanel(placedShelves.find((p) => p.startU === startU)?.shelfId ?? "") ? "panel" : "faceplate"}.`,
       });
       return;
     }
@@ -699,8 +700,9 @@ export function RackBuilder({
     }
 
     try {
-      const { generateFaceplateGeometry } = await import("../lib/faceplateGeneration");
-      const geometry = generateFaceplateGeometry(shelf, placement, keystonesById, devicesById);
+      const geometry = isPanel(shelf.id)
+        ? (await import("../lib/panelGeneration")).generatePanelGeometry(placement, keystonesById)
+        : (await import("../lib/faceplateGeneration")).generateFaceplateGeometry(shelf, placement, keystonesById, devicesById);
       setGenerationState({ status: "ready", startU, geometry });
       setPreviewCollapsed(false);
     } catch (err) {
@@ -721,6 +723,9 @@ export function RackBuilder({
   // Everything else that shelf needs: its tray, carrier plates, hardware.
   const generatedPlacement =
     generationState.status === "ready" ? placedShelves.find((p) => p.startU === generationState.startU) : undefined;
+  // A panel is the whole part: no tray behind it and nothing else to print.
+  const generatedIsPanel = generatedPlacement !== undefined && isPanel(generatedPlacement.shelfId);
+  const generatedPart = generatedIsPanel ? "panel" : "faceplate";
   const generatedPrintList = generatedPlacement ? printListFor(generatedPlacement, devicesById, generatedTrayDepth) : null;
 
   async function handleDownloadSTL() {
@@ -731,7 +736,7 @@ export function RackBuilder({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `faceplate-u${generationState.startU}.stl`;
+    link.download = `${generatedPart}-u${generationState.startU}.stl`;
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -794,7 +799,7 @@ export function RackBuilder({
                   className="generate-faceplate-button"
                   onClick={() => handleGenerateFaceplate(u)}
                 >
-                  Generate Faceplate
+                  {shelf && isPanel(shelf.id) ? "Generate Panel" : "Generate Faceplate"}
                 </button>
               )}
               <button
@@ -961,8 +966,8 @@ export function RackBuilder({
         <header className="page-header">
           <h1>Build a rack</h1>
           <p>
-            Pick a shelf and click an open slot to place it, then drag devices and keystones from the parts list onto the
-            shelf's face — or click one and then click a spot. Move a placed item the same way.
+            Pick a tray or panel and click an open slot to place it, then drag devices and keystones from the parts list onto
+            its face — or click one and then click a spot. Move a placed item the same way.
           </p>
         </header>
         <button type="button" className="stat-card" onClick={onOpenPower}>
@@ -999,8 +1004,9 @@ export function RackBuilder({
           <section className="catalog-section" aria-labelledby="shelf-picker-heading">
             <h2 id="shelf-picker-heading">Shelf</h2>
             <p className="section-note">
-              leftfootLabs trays in four depths — pick the ones you print in the Catalog. Every depth takes the same
-              faceplate; a device deeper than the tray is flagged.
+              Trays hold devices: every depth takes the same faceplate, and a device deeper than the tray is flagged. The
+              panel bolts flat to the posts, front or back, for a patch panel or a blank cover. Pick the ones you print in
+              the Catalog.
             </p>
             {!error && shelves === null && <p className="state-message">Loading shelves…</p>}
             {shelves !== null && offeredShelves.length === 0 && (
@@ -1025,7 +1031,7 @@ export function RackBuilder({
                       >
                         <span className="item-name">{s.name}</span>
                         <span className="shelf-picker-spec">
-                          {s.widthMm}mm × {s.uHeight}U · devices up to {s.maxDepthMm}mm deep
+                          {s.widthMm}mm × {s.uHeight}U · {isPanel(s.id) ? "keystones or blank, no devices" : `devices up to ${s.maxDepthMm}mm deep`}
                         </span>
                       </button>
                       {trayDepth !== null && (
@@ -1095,9 +1101,9 @@ export function RackBuilder({
           </section>
 
           <section className="catalog-section" aria-labelledby="keystone-picker-heading">
-            <h2 id="keystone-picker-heading">Keystones</h2>
+            <h2 id="keystone-picker-heading">Cabling</h2>
             <p className="section-note">
-              Drag a keystone onto a placed shelf's face — or click it (or press Enter), then click a spot.
+              Keystones go on a tray's faceplate or a panel. Drag one onto a placed shelf's face — or click it (or press Enter), then click a spot.
             </p>
             {!error && keystones === null && <p className="state-message">Loading keystones…</p>}
             {keystones !== null && keystones.length === 0 && (
@@ -1156,12 +1162,12 @@ export function RackBuilder({
 
           {generationState.status === "blocked" && (
             <div ref={faceplatePanelRef} className="state-message error faceplate-blocked">
-              <span>Faceplate not generated: {generationState.reason}</span>
+              <span>Not generated: {generationState.reason}</span>
               <button
                 type="button"
                 className="rack-row-remove"
                 onClick={() => setGenerationState({ status: "idle" })}
-                aria-label="Dismiss faceplate message"
+                aria-label="Dismiss message"
               >
                 ×
               </button>
@@ -1171,7 +1177,7 @@ export function RackBuilder({
           {generationState.status === "ready" && (
             <div ref={faceplatePanelRef} className="faceplate-generation-result">
               <div className="faceplate-generation-header">
-                <h2 className="validation-panel-heading">Generated Faceplate — U{generationState.startU}</h2>
+                <h2 className="validation-panel-heading">Generated {generatedIsPanel ? "Panel" : "Faceplate"} — U{generationState.startU}</h2>
                 <div className="faceplate-generation-actions">
                   <button type="button" className="save-button" onClick={handleDownloadSTL}>
                     Download STL
@@ -1189,7 +1195,7 @@ export function RackBuilder({
                     type="button"
                     className="rack-row-remove"
                     onClick={() => setGenerationState({ status: "idle" })}
-                    aria-label="Close faceplate preview"
+                    aria-label={`Close ${generatedPart} preview`}
                   >
                     ×
                   </button>
@@ -1202,7 +1208,7 @@ export function RackBuilder({
                   </h3>
                   <ul>
                     <li>
-                      <span className="print-list-count">1 ×</span> this faceplate —{" "}
+                      <span className="print-list-count">1 ×</span> this {generatedPart} —{" "}
                       <button type="button" className="link-button" onClick={handleDownloadSTL}>
                         Download STL
                       </button>
@@ -1213,14 +1219,21 @@ export function RackBuilder({
                   </ul>
                 </section>
               )}
-              <p className="faceplate-fit-note">
-                Drops into the slots of the{" "}
-                <a href={trayDownloadPath(generatedTrayDepth ?? 200)} download>
-                  leftfootLabs {generatedTrayDepth ?? 200}mm tray (STL)
-                </a>{" "}
-                — or any of its depths; the front is the same on all four. The STL comes ready to print front face down, so keystone cages print without bridging. Use{" "}
-                <strong>0.2mm layers</strong>, which the fit in the slots depends on. It doesn't need supports.
-              </p>
+              {generatedIsPanel ? (
+                <p className="faceplate-fit-note">
+                  Bolts straight to the rack's posts, front or back, through the same six holes as the trays. The STL comes ready to
+                  print front face down. Use <strong>0.2mm layers</strong>. It doesn't need supports.
+                </p>
+              ) : (
+                <p className="faceplate-fit-note">
+                  Drops into the slots of the{" "}
+                  <a href={trayDownloadPath(generatedTrayDepth ?? 200)} download>
+                    leftfootLabs {generatedTrayDepth ?? 200}mm tray (STL)
+                  </a>{" "}
+                  — or any of its depths; the front is the same on all four. The STL comes ready to print front face down, so keystone cages print without bridging. Use{" "}
+                  <strong>0.2mm layers</strong>, which the fit in the slots depends on. It doesn't need supports.
+                </p>
+              )}
               {/* Collapsing unmounts the three.js scene rather than hiding
                   it with CSS — no point keeping a WebGL render loop running
                   for a canvas nobody can see. The geometry stays in state,

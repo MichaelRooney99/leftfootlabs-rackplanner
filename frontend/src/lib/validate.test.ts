@@ -246,3 +246,29 @@ describe("validateLayoutClient — parity with the backend's validateLayout", ()
     expect(result.errors).toEqual([]);
   });
 });
+
+describe("the panel", () => {
+  const panel = makeShelf({ id: "leftfootlabs-panel-10in-1u", maxDepthMm: 0, usableWidthMm: 208 });
+  const jack = makeKeystone({ id: "jack", widthMm: 15, heightMm: 22.2 });
+  const pc = makeDevice({ id: "pc" });
+  const check = (placement: Partial<PlacedShelf>) =>
+    validateLayoutClient(
+      5,
+      [{ shelfId: panel.id, startU: 1, placedDevices: [], ...placement }],
+      new Map([[panel.id, panel]]),
+      new Map([[pc.id, pc]]),
+      new Map([[jack.id, jack]]),
+      RACK_PROFILE
+    );
+
+  it("takes twelve keystones, or none", () => {
+    expect(check({ placedKeystones: Array.from({ length: 12 }, (_, i) => ({ keystoneId: "jack", xPositionMm: 1.3 + 17 * i })) }).valid).toBe(true);
+    expect(check({}).valid).toBe(true);
+  });
+
+  it("takes no device, and says so once", () => {
+    const result = check({ placedDevices: [{ deviceId: "pc", xPositionMm: 10 }] });
+    expect(result.errors.map((e) => e.kind)).toEqual(["depth_exceeds_shelf"]);
+    expect(result.errors[0].message).toMatch(/needs a tray/);
+  });
+});

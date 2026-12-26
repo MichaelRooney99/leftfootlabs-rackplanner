@@ -20,6 +20,14 @@ const KIT_SKU = "lfl-5u-10in";
 const LEFTFOOTLABS_TRAY_DEPTHS = [125, 150, 175, 200];
 const leftfootlabsTrayId = (depth: number) => `leftfootlabs-tray-10in-1u-${depth}mm`;
 
+// The leftfootLabs panel: a flat 1U part that bolts to the posts, with no
+// depth behind it. The same id as PANEL_SHELF_ID in trayFit.ts.
+const LEFTFOOTLABS_PANEL_ID = "leftfootlabs-panel-10in-1u";
+
+export function shelfIsPanel(shelfId: string): boolean {
+  return shelfId === LEFTFOOTLABS_PANEL_ID;
+}
+
 // Only the leftfootLabs trays have the grid of footholds a carrier plate
 // bolts to.
 export function shelfHasMountingGrid(shelfId: string): boolean {
@@ -2716,6 +2724,21 @@ export function seed(): void {
     });
   }
 
+  // leftfootLabs' panel, made in the browser like a faceplate: a patch
+  // panel with keystones on it, a blank cover without. It holds nothing
+  // behind its face, so its max depth is 0. The face is the tray's.
+  shelves.push({
+    id: LEFTFOOTLABS_PANEL_ID,
+    name: "leftfootLabs 10-inch Panel (1U, no depth)",
+    manufacturer: "leftfootLabs",
+    widthMm: 254,
+    uHeight: 1,
+    maxDepthMm: 0,
+    maxWeightKg: null,
+    usableWidthMm: 208,
+    isStandard: 1,
+  });
+
   for (const shelf of shelves) {
     insertShelf.run({ ...shelf, source: "curated", status: "approved" });
   }
@@ -2739,6 +2762,7 @@ export function seed(): void {
   for (const depth of LEFTFOOTLABS_TRAY_DEPTHS) {
     db.prepare(`UPDATE shelves SET is_standard = 1 WHERE id = ?`).run(leftfootlabsTrayId(depth));
   }
+  db.prepare(`UPDATE shelves SET is_standard = 1 WHERE id = ?`).run(LEFTFOOTLABS_PANEL_ID);
   db.prepare(`UPDATE shelves SET usable_width_mm = 200 WHERE id = 'community-universal-tray-13cm'`).run();
   // ...and leftfootLabs' tray's face widened from 200 to 208mm (2026-12-12).
   db.prepare(`UPDATE shelves SET usable_width_mm = 208 WHERE id = 'leftfootlabs-tray-10in-1u-200mm'`).run();

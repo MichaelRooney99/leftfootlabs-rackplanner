@@ -33,6 +33,12 @@ describe("previewDrop", () => {
     expect(previewDrop(input()).status).toBe("ok");
   });
 
+  it("blocks a device over a panel, and says why", () => {
+    const result = previewDrop(input({ needsTray: true }));
+    expect(result.status).toBe("blocked");
+    expect(result.reason).toMatch(/needs a tray/i);
+  });
+
   it("warns when the item would run past the usable width (the screenshot case: 208 + 14.5 = 222.5)", () => {
     const result = previewDrop(input({ rawMm: 208 }));
     expect(result.status).toBe("warning");

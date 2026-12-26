@@ -1,6 +1,6 @@
 import { getShelf, getRackProfile } from "./shelves.js";
 import { getPlaceableDevice } from "./devices.js";
-import { shelfHasMountingGrid } from "./seed.js";
+import { shelfHasMountingGrid, shelfIsPanel } from "./seed.js";
 import { depthOnTrayOf, faceWidthOf } from "../lib/boardFootprint.js";
 import { getKeystone } from "./keystones.js";
 import type { PlacedShelf, RackProfile, ValidationError, ValidationResult } from "../types/index.js";
@@ -112,7 +112,18 @@ export function validateLayout(rackSizeU: number, placedShelves: PlacedShelf[]):
 
       // A bare board screws to a carrier plate, and the plate bolts to the
       // grid of footholds only the leftfootLabs trays have.
-      if (device.board && !shelfHasMountingGrid(shelf.id)) {
+      // A panel has nothing behind its face to stand on, so one message says
+      // that, in place of a 0mm depth limit or a missing grid.
+      const onPanel = shelfIsPanel(shelf.id);
+      if (onPanel) {
+        errors.push({
+          deviceId: devicePlacement.deviceId,
+          kind: "depth_exceeds_shelf",
+          message: `${device.name} needs a tray to stand on — ${shelf.name} has nothing behind its face.`,
+        });
+      }
+
+      if (!onPanel && device.board && !shelfHasMountingGrid(shelf.id)) {
         errors.push({
           deviceId: devicePlacement.deviceId,
           kind: "needs_mounting_grid",
@@ -123,7 +134,7 @@ export function validateLayout(rackSizeU: number, placedShelves: PlacedShelf[]):
       // A board's depth counts its gap behind the faceplate and the room
       // its cables need behind it.
       const depthOnTray = depthOnTrayOf(device);
-      if (depthOnTray > shelf.maxDepthMm) {
+      if (!onPanel && depthOnTray > shelf.maxDepthMm) {
         const what = device.board ? `${depthOnTray}mm deep with its cable room` : `${device.depthMm}mm deep`;
         errors.push({
           deviceId: devicePlacement.deviceId,

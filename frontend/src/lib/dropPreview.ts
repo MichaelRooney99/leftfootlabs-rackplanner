@@ -41,6 +41,8 @@ export interface DropPreviewInput {
   // A bare board over a shelf without the leftfootLabs grid: its plate
   // has nothing to bolt to, so it can't go there at all.
   needsMountingGrid?: boolean;
+  // A device over a panel, which has nothing behind it to stand on.
+  needsTray?: boolean;
 }
 
 // Exact positions where the item just clears something: the left edge,
@@ -77,6 +79,9 @@ export function previewDrop(input: DropPreviewInput): DropPreview {
   const { rawMm, gridMm, faceWidthMm, usableWidthMm, gaps, kind, widthMm, existingItems } = input;
   const x = snapWithAnchors(rawMm, gridMm, clearanceAnchors(input));
 
+  if (input.needsTray) {
+    return { xPositionMm: x, status: "blocked", reason: "Needs a tray — a panel has nothing behind it" };
+  }
   if (input.needsMountingGrid) {
     return { xPositionMm: x, status: "blocked", reason: NEEDS_GRID_REASON };
   }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CategorySwatch } from "../components/CategorySwatch";
 import { fetchDevices, fetchKeystones, fetchShelves, type Device, type DeviceCategory, type Keystone, type Shelf } from "../lib/api";
+import { isPanel } from "../lib/trayFit";
 import { countSelected, offeredShelfIds } from "../lib/buildSelection";
 import { groupByCategory, matchesQuery, type CategoryGroup } from "../lib/catalogSearch";
 
@@ -135,7 +136,8 @@ export function Library({
           The part that clips into a 10-inch rack's rails. Width is
           checked against the universal rack standard; max depth and max
           weight are this shelf's real capacity for whatever sits on it.
-          Tick the tray depths you print to make them available on the
+          A panel has no depth: it holds keystones, or nothing.
+          Tick the trays and panel you print to make them available on the
           Build page; until you pick, all of them are. Your picks are saved
           in this browser.
         </p>
@@ -172,7 +174,7 @@ export function Library({
                     {s.manufacturer && <span className="item-manufacturer">{s.manufacturer}</span>}
                   </td>
                   <td className="numeric">{s.widthMm}</td>
-                  <td className="numeric">{s.maxDepthMm}</td>
+                  <td className="numeric">{isPanel(s.id) ? <span className="unmeasured">no depth</span> : s.maxDepthMm}</td>
                   <td className="numeric">{s.uHeight}</td>
                   <td className="numeric">
                     {s.maxWeightKg === null ? <span className="unmeasured">—</span> : s.maxWeightKg}
@@ -368,10 +370,10 @@ export function Library({
       </section>
 
       <section className="catalog-section" aria-labelledby="keystones-heading">
-        <h2 id="keystones-heading">Keystones</h2>
+        <h2 id="keystones-heading">Cabling</h2>
         <p className="section-note">
-          Snap-in jacks that sit in a faceplate beside your devices — always available on the Build page, so there's
-          nothing to pick here. Every keystone shares one standard face; the faceplate prints a cage for each.
+          Keystones are snap-in jacks that sit in a faceplate beside your devices, or fill a panel to make a patch panel — always available on the Build page, so there's
+          nothing to pick here. Every keystone shares one standard face; the plate prints a cage for each.
         </p>
         {!error && keystones === null && <p className="state-message">Loading keystones…</p>}
         {keystones !== null && keystones.length === 0 && <p className="state-message">No keystones in the catalog yet.</p>}

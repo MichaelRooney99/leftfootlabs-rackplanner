@@ -1,3 +1,4 @@
+import { isPanel } from "./trayFit";
 import type { Device, Keystone, PlacedShelf, RackProfile, Shelf, ValidationError, ValidationResult } from "./api";
 import { edgeMarginFor, gapBetween, type ItemKind } from "./faceGaps";
 import { depthOnTrayOf, faceWidthOf, shelfHasMountingGrid } from "./boardFootprint";
@@ -82,7 +83,18 @@ export function validateLayoutClient(
         continue;
       }
 
-      if (device.board && !shelfHasMountingGrid(shelf.id)) {
+      // A panel has nothing behind its face to stand on, so one message says
+      // that, in place of a 0mm depth limit or a missing grid.
+      const onPanel = isPanel(shelf.id);
+      if (onPanel) {
+        errors.push({
+          deviceId: devicePlacement.deviceId,
+          kind: "depth_exceeds_shelf",
+          message: `${device.name} needs a tray to stand on — ${shelf.name} has nothing behind its face.`,
+        });
+      }
+
+      if (!onPanel && device.board && !shelfHasMountingGrid(shelf.id)) {
         errors.push({
           deviceId: devicePlacement.deviceId,
           kind: "needs_mounting_grid",
@@ -91,7 +103,7 @@ export function validateLayoutClient(
       }
 
       const depthOnTray = depthOnTrayOf(device);
-      if (depthOnTray > shelf.maxDepthMm) {
+      if (!onPanel && depthOnTray > shelf.maxDepthMm) {
         const what = device.board ? `${depthOnTray}mm deep with its cable room` : `${device.depthMm}mm deep`;
         errors.push({
           deviceId: devicePlacement.deviceId,

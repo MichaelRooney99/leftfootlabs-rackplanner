@@ -57,10 +57,11 @@ describe("shelf row -> Shelf shape", () => {
     }
   });
 
-  it("seeds thirteen shelves: nine real third-party ones and leftfootLabs' tray in four depths", () => {
+  it("seeds fourteen shelves: nine real third-party ones, leftfootLabs' tray in four depths, and its panel", () => {
     const shelves = getAllApprovedShelves();
-    expect(shelves.length).toBe(13);
+    expect(shelves.length).toBe(14);
     expect(shelves.filter((s) => s.manufacturer === "leftfootLabs").map((s) => s.id).sort()).toEqual([
+      "leftfootlabs-panel-10in-1u",
       "leftfootlabs-tray-10in-1u-125mm",
       "leftfootlabs-tray-10in-1u-150mm",
       "leftfootlabs-tray-10in-1u-175mm",
@@ -73,10 +74,14 @@ describe("shelf row -> Shelf shape", () => {
     expect(depths).toEqual([117, 142, 167, 192]);
   });
 
-  it("retires every reference shelf, keeping it so layouts that use it still load, and leaves only the trays offered", () => {
+  it("gives the panel no depth", () => {
+    expect(getShelf("leftfootlabs-panel-10in-1u")!.maxDepthMm).toBe(0);
+  });
+
+  it("retires every reference shelf, keeping it so layouts that use it still load, and leaves only the trays and panel offered", () => {
     const shelves = getAllApprovedShelves();
     const offered = shelves.filter((s) => !s.isRetired);
-    expect(offered.map((s) => s.manufacturer)).toEqual(["leftfootLabs", "leftfootLabs", "leftfootLabs", "leftfootLabs"]);
+    expect(offered.map((s) => s.manufacturer)).toEqual(Array(5).fill("leftfootLabs"));
     expect(shelves.filter((s) => s.isRetired)).toHaveLength(9);
     // Still there by id, with its real dimensions.
     expect(getShelf("community-6x-ssd-mount")!.isRetired).toBe(true);
@@ -116,11 +121,11 @@ describe("shelf row -> Shelf shape", () => {
     }
   });
 
-  it("every seeded shelf except the faceplate trays has usableWidthMm as an unmeasured null, not a guessed value", () => {
+  it("every seeded shelf except the faceplate trays and the panel has usableWidthMm as an unmeasured null, not a guessed value", () => {
     // Real fact, not the same for every shelf anymore — the universal tray
     // (see below) has a real measured usableWidthMm, the first one.
     const shelves = getAllApprovedShelves();
-    const measured = ["community-universal-tray-13cm", ...[125, 150, 175, 200].map((d) => `leftfootlabs-tray-10in-1u-${d}mm`)];
+    const measured = ["community-universal-tray-13cm", "leftfootlabs-panel-10in-1u", ...[125, 150, 175, 200].map((d) => `leftfootlabs-tray-10in-1u-${d}mm`)];
     const unmeasured = shelves.filter((s) => !measured.includes(s.id));
     expect(unmeasured).toHaveLength(8);
     for (const shelf of unmeasured) {
@@ -162,10 +167,10 @@ describe("shelf row -> Shelf shape", () => {
     expect(profile.faceplateThicknessMm).toBe(5);
   });
 
-  it("flags the four leftfootLabs trays as standard — the trays the faceplates are designed for", () => {
+  it("flags the four leftfootLabs trays and the panel as standard", () => {
     const shelves = getAllApprovedShelves();
     const standard = shelves.filter((s) => s.isStandard);
-    expect(standard.map((s) => s.id).sort()).toEqual([125, 150, 175, 200].map((d) => `leftfootlabs-tray-10in-1u-${d}mm`));
+    expect(standard.map((s) => s.id).sort()).toEqual(["leftfootlabs-panel-10in-1u", ...[125, 150, 175, 200].map((d) => `leftfootlabs-tray-10in-1u-${d}mm`)]);
     for (const tray of standard) {
       expect(tray.widthMm).toBe(254);
       expect(tray.uHeight).toBe(1);

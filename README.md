@@ -3,7 +3,7 @@
 Plan a homelab build for any 10-inch rack: place shelves into a rack
 elevation, place devices and keystone jacks along each shelf's face,
 validate that everything actually fits, and export a printable faceplate
-(STL) that matches the layout. Live at `planner.leftfootlabs.com`.
+or patch panel (STL) that matches the layout. Live at `planner.leftfootlabs.com`.
 
 The planner works for any compliant 10-inch rack, not just leftfootLabs'
 own — the leftfootLabs kit is an informational catalog record, never
@@ -32,12 +32,14 @@ rack → shelf → device / keystone.
   ±2mm tolerance, 44.45mm/U, the gaps between items on a face (see
   Validation), and the faceplate constants (41.7mm tall, 5mm thick —
   sized to stand in the leftfootLabs tray)
-- `shelves` — the leftfootLabs tray in four depths, plus the community
-  shelf designs it was developed against, with capacity numbers
+- `shelves` — the leftfootLabs tray in four depths, its panel (a flat
+  part with a `max_depth_mm` of 0), plus the community shelf designs the
+  tray was developed against, with capacity numbers
   (`max_depth_mm`, `max_weight_kg`) and an optional `usable_width_mm`.
   `is_standard` marks the shelves the Build page offers by default (the
-  trays); `is_retired` hides a shelf from the Catalog and Build page while
-  keeping it, so saved and shared layouts that use it still load
+  trays and the panel); `is_retired` hides a shelf from the Catalog and
+  Build page while keeping it, so saved and shared layouts that use it
+  still load
 - `manufacturers` → `product_lines` → `devices` — the catalog hierarchy
   (e.g. Lenovo → ThinkCentre Tiny → M920q). A device has U height, depth,
   watts, a weight (null when the maker doesn't publish one), an optional
@@ -77,7 +79,7 @@ Start in the Catalog: search devices by name, maker, product line or
 category (results are grouped by category — PCs, switches, routers and
 firewalls, SBCs, miscellaneous — then by manufacturer, each row linking
 its spec sheet),
-tick the ones you own, and tick the tray depths you print (all four are
+tick the ones you own, and tick the trays and panel you print (all are
 offered until you pick). Only those appear on the
 Build page (keystones are always there), and your picks are saved in
 this browser. Each category shows how many of its devices you've ticked,
@@ -100,6 +102,13 @@ it clicks in flush and doesn't rock — the profile was tuned over ten
 test prints with real CAT6A jacks. The STL comes in print orientation,
 front face down; print it in 0.2mm layers, which the fit in the tray's
 slots depends on. It doesn't need supports.
+
+The panel is a flat 1U part that bolts straight to the rack's posts, front
+or back, with no tray behind it. Fill it with keystones for a patch panel
+(12 single jacks, or 8 stacked pairs, fit across it) or leave it empty for a
+blank cover. It takes no devices, since there's nothing behind it for them to
+stand on. Generate Panel builds it, with the same keystone cages as a
+faceplate and the same bolt holes as the tray, and it prints the same way.
 
 Each device category has its own color, the same on the Build, Catalog
 and Power pages. Names always sit beside the colors.

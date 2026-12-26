@@ -31,6 +31,12 @@ export function trayDepthOf(shelfId: string): TrayDepth | null {
   return TRAY_DEPTHS.find((d) => trayShelfId(d) === shelfId) ?? null;
 }
 
+// The panel: a flat 1U part that bolts straight to the posts, front or
+// back, with no depth behind it. The backend seeds the same id. Its shape is
+// in panelGeneration.ts.
+export const PANEL_SHELF_ID = "leftfootlabs-panel-10in-1u";
+export const isPanel = (shelfId: string) => shelfId === PANEL_SHELF_ID;
+
 // ── The fit ──────────────────────────────────────────────────────────
 export const FIT_CLEARANCE = 0.3;
 // Visible face between the tray's front flanges. 208mm, not the reference

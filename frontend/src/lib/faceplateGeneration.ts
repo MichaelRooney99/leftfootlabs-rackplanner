@@ -79,7 +79,7 @@ export const DEVICE_CUTOUT_TOP_STRIP = 3;
 // edge (as seen from the front), y up from the plate's bottom edge, d the
 // depth behind the front face — and placed straight into print
 // coordinates (y flipped, d → z). Hulls of these boxes keep their slopes.
-function makeBox(height: number) {
+export function makeBox(height: number) {
   return (x0: number, x1: number, y0: number, y1: number, d0: number, d1: number): Geom3 =>
     primitives.cuboid({
       size: [x1 - x0, y1 - y0, d1 - d0],
@@ -145,6 +145,61 @@ function keystoneCut(box: Box, cx: number, cy: number, axis: "x" | "y", latchDir
     ),
     r(0, latchEdge - LATCH_STEP, cage - KEYSTONE_REAR_LIP_LAND - 0.01, cage + 1)
   );
+}
+
+export interface KeystoneFace {
+  height: number; // of the plate the jacks are centred on
+  minX: number; // the cage never reaches past these
+  maxX: number;
+  face: number; // width positions are measured along
+  cage: [bottom: number, top: number]; // how far up and down the cage block runs
+}
+
+// Every placed keystone's cage and opening, in print coordinates. Shared by
+// the tray's faceplate and the panel, so a jack that holds in one holds in
+// the other.
+export function keystoneParts(
+  placement: PlacedShelf,
+  keystonesById: Map<string, Keystone>,
+  { height, minX, maxX, face, cage }: KeystoneFace
+): { solids: Geom3[]; cutters: Geom3[] } {
+  const box = makeBox(height);
+  const solids: Geom3[] = [];
+  const cutters: Geom3[] = [];
+  for (const placedKeystone of placement.placedKeystones ?? []) {
+    const keystone = keystonesById.get(placedKeystone.keystoneId);
+    if (!keystone) continue; // already reported by validation; generation just skips what it can't resolve
+
+    const x0 = placedKeystone.xPositionMm;
+    const x1 = x0 + keystone.widthMm;
+    // The cage: the keystone's footprint plus a wall on each side, from the
+    // plate's back to the cage depth. Clamped to the plate body so it
+    // never reaches a tab or a rail. Neighbouring keystones' cages
+    // overlap and merge into one block with a shared wall.
+    solids.push(
+      box(Math.max(x0 - KEYSTONE_CAGE_WALL, minX), Math.min(x1 + KEYSTONE_CAGE_WALL, maxX), cage[0], cage[1], FACEPLATE_THICKNESS - 0.01, KEYSTONE_CAGE_DEPTH)
+    );
+
+    if (keystone.stackCount > 1) {
+      // Jacks turned sideways, stacked in one column. The lip end — the
+      // longer reach — faces whichever plate edge is nearer.
+      const lipEndLeft = x0 + keystone.widthMm / 2 <= face / 2;
+      const cx = lipEndLeft ? x0 + LIP_END_SPAN + KEYSTONE_OPENING_LATCH / 2 : x1 - LIP_END_SPAN - KEYSTONE_OPENING_LATCH / 2;
+      const n = keystone.stackCount;
+      const column = n * KEYSTONE_OPENING_SHORT + (n - 1) * KEYSTONE_STACK_GAP;
+      for (let k = 0; k < n; k++) {
+        const cy = (height - column) / 2 + KEYSTONE_OPENING_SHORT / 2 + k * (KEYSTONE_OPENING_SHORT + KEYSTONE_STACK_GAP);
+        cutters.push(keystoneCut(box, cx, cy, "x", lipEndLeft ? 1 : -1));
+      }
+    } else {
+      // A single jack stands upright, latch end at the top, footprint
+      // centred on the plate's height.
+      const footprintBottom = (height - keystone.heightMm) / 2;
+      const cy = footprintBottom + LIP_END_SPAN + KEYSTONE_OPENING_LATCH / 2;
+      cutters.push(keystoneCut(box, (x0 + x1) / 2, cy, "y", 1));
+    }
+  }
+  return { solids, cutters };
 }
 
 export function generateFaceplateGeometry(
@@ -214,39 +269,9 @@ export function generateFaceplateGeometry(
     hulls.hull(box(-keyReach - overcut, face + keyReach + overcut, height - c, height + e, -e, 0), box(-keyReach - overcut, face + keyReach + overcut, height, height + e, -e, c))
   );
 
-  for (const placedKeystone of placement.placedKeystones ?? []) {
-    const keystone = keystonesById.get(placedKeystone.keystoneId);
-    if (!keystone) continue; // already reported by validation; generation just skips what it can't resolve
-
-    const x0 = placedKeystone.xPositionMm;
-    const x1 = x0 + keystone.widthMm;
-    // The cage: the keystone's footprint plus a wall all round, the full
-    // height of the plate, from its back to the cage depth. Clamped to the
-    // plate body so it never reaches the tab. Neighbouring keystones' cages
-    // overlap and merge into one block with a shared wall.
-    solids.push(
-      box(Math.max(x0 - KEYSTONE_CAGE_WALL, play), Math.min(x1 + KEYSTONE_CAGE_WALL, face - play), 0, height, thickness - 0.01, KEYSTONE_CAGE_DEPTH)
-    );
-
-    if (keystone.stackCount > 1) {
-      // Jacks turned sideways, stacked in one column. The lip end — the
-      // longer reach — faces whichever plate edge is nearer.
-      const lipEndLeft = x0 + keystone.widthMm / 2 <= face / 2;
-      const cx = lipEndLeft ? x0 + LIP_END_SPAN + KEYSTONE_OPENING_LATCH / 2 : x1 - LIP_END_SPAN - KEYSTONE_OPENING_LATCH / 2;
-      const n = keystone.stackCount;
-      const column = n * KEYSTONE_OPENING_SHORT + (n - 1) * KEYSTONE_STACK_GAP;
-      for (let k = 0; k < n; k++) {
-        const cy = (height - column) / 2 + KEYSTONE_OPENING_SHORT / 2 + k * (KEYSTONE_OPENING_SHORT + KEYSTONE_STACK_GAP);
-        cutters.push(keystoneCut(box, cx, cy, "x", lipEndLeft ? 1 : -1));
-      }
-    } else {
-      // A single jack stands upright, latch end at the top, footprint
-      // centred on the plate's height.
-      const footprintBottom = (height - keystone.heightMm) / 2;
-      const cy = footprintBottom + LIP_END_SPAN + KEYSTONE_OPENING_LATCH / 2;
-      cutters.push(keystoneCut(box, (x0 + x1) / 2, cy, "y", 1));
-    }
-  }
+  const keystones = keystoneParts(placement, keystonesById, { height, minX: play, maxX: face - play, face, cage: [0, height] });
+  solids.push(...keystones.solids);
+  cutters.push(...keystones.cutters);
 
   for (const placedDevice of placement.placedDevices) {
     const device = devicesById.get(placedDevice.deviceId);

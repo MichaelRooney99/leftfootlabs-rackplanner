@@ -408,6 +408,15 @@ describe("validateLayout — collision, height, and rack-width checks against sh
       expect(result.errors).toEqual([]);
     });
 
+    it("a panel takes twelve keystones, but no device", () => {
+      const panel = "leftfootlabs-panel-10in-1u";
+      const keystones = Array.from({ length: 12 }, (_, i) => ({ keystoneId: REAL_KEYSTONE, xPositionMm: 1.3 + 17 * i }));
+      expect(validateLayout(5, [{ shelfId: panel, startU: 1, placedDevices: [], placedKeystones: keystones }]).valid).toBe(true);
+      const result = validateLayout(5, [{ shelfId: panel, startU: 1, placedDevices: [{ deviceId: M920Q, xPositionMm: 10 }] }]);
+      expect(kinds(result)).toEqual(["depth_exceeds_shelf"]);
+      expect(result.errors[0].message).toMatch(/needs a tray/);
+    });
+
     it("a board on a shelf without the grid fails with needs_mounting_grid", () => {
       showBoards(true);
       const result = validateLayout(5, [{ shelfId: MEASURED_WIDTH_SHELF, startU: 1, placedDevices: [{ deviceId: PI5, xPositionMm: 10 }] }]);

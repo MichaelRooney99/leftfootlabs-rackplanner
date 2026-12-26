@@ -103,7 +103,8 @@ an STL download. Each placed device with a measured width and height
 gets an opening in the plate. Keystones get a cage: a 10mm-deep block
 behind the plate, only around them, that holds a jack at two depths so
 it clicks in flush and doesn't rock — the profile was tuned over ten
-test prints with real CAT6A jacks. The STL comes in print orientation,
+test prints with real CAT6A jacks. Jacks go in latch up; in a stacked pair
+they lie sideways, latches toward the middle of the plate. The STL comes in print orientation,
 front face down; print it in 0.2mm layers, which the fit in the tray's
 slots depends on. It doesn't need supports.
 

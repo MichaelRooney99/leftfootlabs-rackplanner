@@ -216,41 +216,43 @@ describe("keystone cages", () => {
     expect(solidAt(plate, 120, 20, 7)).toBe(false); // nothing behind the plate elsewhere
   });
 
-  it("cuts a single upright jack's profile: 16.4 × 15.0 opening, 1.7mm panel, ramped lip end, rear lip at 10mm with a flat land", () => {
+  it("cuts a single upright jack's profile: 16.4 × 15.0 opening, 1.7mm panel, sloped end on top for the latch, rear lip at 10mm with a flat land", () => {
     const plate = generate(placement([[SINGLE, 50]]));
-    // Footprint 50–65 × 9.75–31.95 (22.2 tall, centred); front opening x 50–65, y 14.4–30.8.
-    expect(solidAt(plate, 57.5, 22.6, 0.5)).toBe(false); // front opening
-    expect(solidAt(plate, 50.2, 22.6, 0.5)).toBe(false); // 15.0 wide: open just inside each side…
-    expect(solidAt(plate, 49.8, 22.6, 0.5)).toBe(true); // …solid just outside
-    // Latch end (top): square through the 1.7mm panel, then 1.15mm of hook room.
-    expect(solidAt(plate, 57.5, 31.2, 0.5)).toBe(true);
-    expect(solidAt(plate, 57.5, 31.2, 3)).toBe(false);
-    // Rear lip at the latch end: ramp from 8.55, then a flat land 9.6–10.
-    expect(solidAt(plate, 57.5, 31.2, 9.0)).toBe(false);
-    expect(solidAt(plate, 57.5, 31.2, 9.8)).toBe(true);
-    // Lip end (bottom): the opening widens across the panel so the jack
-    // can rotate in — from 13.31 at the face (the ramp starts at the 1mm
-    // overcut, as printed on the coupons) to 11.45 at the panel's back.
-    expect(solidAt(plate, 57.5, 12.8, 0.1)).toBe(true);
-    expect(solidAt(plate, 57.5, 12.8, 1.2)).toBe(false);
+    // Footprint 50–65 × 9.75–31.95 (22.2 tall, centred); front opening x 50–65, y 10.9–27.3.
+    expect(solidAt(plate, 57.5, 19.1, 0.5)).toBe(false); // front opening
+    expect(solidAt(plate, 50.2, 19.1, 0.5)).toBe(false); // 15.0 wide: open just inside each side…
+    expect(solidAt(plate, 49.8, 19.1, 0.5)).toBe(true); // …solid just outside
+    // Square end (bottom): square through the 1.7mm panel, then 1.15mm of hook room.
+    expect(solidAt(plate, 57.5, 10.5, 0.5)).toBe(true);
+    expect(solidAt(plate, 57.5, 10.5, 3)).toBe(false);
+    // Rear lip at the square end: ramp from 8.55, then a flat land 9.6–10.
+    expect(solidAt(plate, 57.5, 10.5, 9.0)).toBe(false);
+    expect(solidAt(plate, 57.5, 10.5, 9.8)).toBe(true);
+    // Sloped end (top), where the latch goes: the opening widens across the
+    // panel so the jack can rotate in — from 28.39 at the face (the ramp
+    // starts at the 1mm overcut, as printed on the coupons) to 30.25 at the
+    // panel's back.
+    expect(solidAt(plate, 57.5, 28.9, 0.1)).toBe(true);
+    expect(solidAt(plate, 57.5, 28.9, 1.2)).toBe(false);
   });
 
-  it("cuts a stacked pair as two sideways openings 4.7mm apart, lip end toward the nearer edge", () => {
-    // Left half: lip end faces left. Front openings x 5.95–22.35 (the lip
-    // end already 1.09mm wider at the face); rows centred at y 11 and 30.7.
+  it("cuts a stacked pair as two sideways openings 4.7mm apart, latches toward the middle of the plate", () => {
+    // Left half: the sloped (latch) end faces right. Front openings x
+    // 2.45–18.85, the sloped end already 1.09mm wider at the face; rows
+    // centred at y 11 and 30.7.
     const left = generate(placement([[PAIR, 1.3]]));
-    expect(solidAt(left, 6.3, 11, 0.5)).toBe(false);
-    expect(solidAt(left, 4.5, 11, 0.05)).toBe(true);
-    expect(solidAt(left, 22.7, 11, 0.5)).toBe(true); // latch end: square
-    expect(solidAt(left, 22.0, 11, 0.5)).toBe(false);
-    expect(solidAt(left, 14, 30.7, 0.5)).toBe(false); // the upper opening
-    expect(solidAt(left, 14, 20.85, 0.5)).toBe(true); // the 4.7mm bar between them
-    // Right half: mirrored, lip end faces right. Front openings x 181.15–197.55.
+    expect(solidAt(left, 2.8, 11, 0.5)).toBe(false);
+    expect(solidAt(left, 2.1, 11, 0.5)).toBe(true); // square end
+    expect(solidAt(left, 20.4, 11, 0.05)).toBe(true);
+    expect(solidAt(left, 19.5, 11, 0.5)).toBe(false); // sloping out to the right
+    expect(solidAt(left, 10, 30.7, 0.5)).toBe(false); // the upper opening
+    expect(solidAt(left, 10, 20.85, 0.5)).toBe(true); // the 4.7mm bar between them
+    // Right half: mirrored, latches to the left. Front openings x 184.65–201.05.
     const right = generate(placement([[PAIR, 180]]));
-    expect(solidAt(right, 181.5, 11, 0.5)).toBe(false);
-    expect(solidAt(right, 180.8, 11, 0.5)).toBe(true); // latch end, now on the left: square
-    expect(solidAt(right, 199.6, 11, 0.05)).toBe(true);
-    expect(solidAt(right, 198.2, 11, 0.5)).toBe(false); // lip end ramping out to the right
+    expect(solidAt(right, 200.7, 11, 0.5)).toBe(false);
+    expect(solidAt(right, 201.4, 11, 0.5)).toBe(true); // square end, now on the right
+    expect(solidAt(right, 183.1, 11, 0.05)).toBe(true);
+    expect(solidAt(right, 184.0, 11, 0.5)).toBe(false); // sloping out to the left
   });
 
   it("never cuts into the tab, even for a pair at the keystone edge margin", () => {

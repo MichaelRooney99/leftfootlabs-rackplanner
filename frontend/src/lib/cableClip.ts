@@ -25,7 +25,7 @@ export function cableClipCount(placement: PlacedShelf, keystonesById: Map<string
 }
 
 // One opening in a plate, in the plate's print coordinates: its centre, the
-// axis its latch runs along, and which way along it the latch end points.
+// axis its latch runs along, and which way along it the latch points.
 export interface KeystoneOpening {
   cx: number;
   cy: number;
@@ -33,14 +33,19 @@ export interface KeystoneOpening {
   latchDir: 1 | -1;
 }
 
+// How far along the latch axis a clip sits from the opening's centre, toward
+// its latch: its middle, given the room it has.
+export const CABLE_CLIP_SEAT = 3.3;
+
 // Where a clip sits in an opening, as a rotation and a move from the clip's
 // own file (latch axis, depth, width) to the plate's print coordinates. Row
 // by row, ready for a 4×4 matrix. Always a turn, never a mirror image, so
 // the foot on its face stays a left foot.
 export function clipPose({ cx, cy, axis, latchDir }: KeystoneOpening): number[] {
   const s = latchDir;
+  const seat = s * CABLE_CLIP_SEAT;
   const half = CABLE_CLIP_WIDTH / 2;
   return axis === "x"
-    ? [s, 0, 0, cx, 0, 0, -s, cy + s * half, 0, 1, 0, 0, 0, 0, 0, 1]
-    : [0, 0, s, cx - s * half, s, 0, 0, cy, 0, 1, 0, 0, 0, 0, 0, 1];
+    ? [s, 0, 0, cx + seat, 0, 0, -s, cy + s * half, 0, 1, 0, 0, 0, 0, 0, 1]
+    : [0, 0, s, cx - s * half, s, 0, 0, cy + seat, 0, 1, 0, 0, 0, 0, 0, 1];
 }

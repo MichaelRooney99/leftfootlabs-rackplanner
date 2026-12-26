@@ -38,25 +38,30 @@ import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_KEY_HEIGHT, FACEPL
 //   front face (on the bed)
 
 // ── Keystone opening, by depth from the front face ──────────────────
+// The two ends differ. The front opening is square at one and slopes at the
+// other, and the jack's flexible latch goes in the SLOPED end. The other way
+// round a jack sits too low, and the plate covers part of its port. (Tried in
+// print, 2026-12-25, with an HDMI coupler.) So the sloped end goes on top.
+//
 // The latch axis is the jack's long direction: vertical for an upright
 // single, horizontal for a stacked pair turned sideways.
 export const FRONT_CHAMFER = 0.5; // the front face's top and bottom edges
 export const KEYSTONE_OPENING_LATCH = 16.4; // front opening along the latch axis
 export const KEYSTONE_OPENING_SHORT = 15.0; // across it — straight the full cage depth, guiding the jack
-export const KEYSTONE_PANEL = 1.7; // front panel the latch hooks behind
-export const KEYSTONE_LIP_RAMP = 2.95; // the lip end widens this much across the panel, so the jack can rotate in
-export const KEYSTONE_CAVITY_LIP = 1.7; // cavity behind the panel, lip end
-export const KEYSTONE_CAVITY_LATCH = 1.15; // cavity behind the panel, latch end — room for the hook
+export const KEYSTONE_PANEL = 1.7; // front panel the jack hooks behind
+export const KEYSTONE_SLOPE = 2.95; // the sloped end widens this much across the panel, so the jack can rotate in
+export const KEYSTONE_CAVITY_SLOPED = 1.7; // cavity behind the panel, sloped end
+export const KEYSTONE_CAVITY_SQUARE = 1.15; // cavity behind the panel, square end — room for the fixed hook
 export const KEYSTONE_CAGE_DEPTH = 10; // back face of the rear lips; the jack catches here — 11 left it 1mm recessed
-export const KEYSTONE_REAR_LIP_START = 8.55; // latch-end rear lip starts ramping in here
-export const KEYSTONE_REAR_LIP_LAND = 0.4; // flat land at the back of the latch-end lip — what actually holds the jack
+export const KEYSTONE_REAR_LIP_START = 8.55; // square-end rear lip starts ramping in here
+export const KEYSTONE_REAR_LIP_LAND = 0.4; // flat land at the back of the square-end lip — what actually holds the jack
 export const KEYSTONE_STACK_GAP = 4.7; // between the two openings of a stacked pair
 export const KEYSTONE_CAGE_WALL = 2; // cage wall around the cavities (shared between neighbouring keystones)
 // Along the latch axis, the cavity spans 2.95 + 1.7 + 16.4 + 1.15 = 22.2mm
 // — the keystone's footprint, as seeded in the catalog.
-const LIP_END_SPAN = KEYSTONE_LIP_RAMP + KEYSTONE_CAVITY_LIP; // footprint edge → front opening, lip end
-const LIP_STEP = KEYSTONE_CAVITY_LIP; // lip-end rear lip: steps in by the cavity's extra width, 45°
-const LATCH_STEP = KEYSTONE_CAVITY_LATCH; // latch-end rear lip: back to the front opening's edge
+const SLOPED_END_SPAN = KEYSTONE_SLOPE + KEYSTONE_CAVITY_SLOPED; // footprint edge → front opening, sloped end
+const SLOPED_STEP = KEYSTONE_CAVITY_SLOPED; // sloped-end rear lip: steps in by the cavity's extra width, 45°
+const SQUARE_STEP = KEYSTONE_CAVITY_SQUARE; // square-end rear lip: back to the front opening's edge
 
 // A device's opening is its front face plus this all round. It started at
 // 1mm, copied from a real M920q mount (a 181mm opening for the 179mm PC),
@@ -107,44 +112,45 @@ function wedge(edgeX: number, dir: 1 | -1, depth: number, height: number): Geom3
 
 // One keystone opening's full cut, cage cavity included. (cx, cy) is the
 // centre of the front opening. The latch axis runs along x ("x") or y
-// ("y"); latchDir says which way along it the latch end points.
+// ("y"); latchDir says which way along it the latch, so the sloped
+// end, points.
 function keystoneCut(box: Box, cx: number, cy: number, axis: "x" | "y", latchDir: 1 | -1): Geom3 {
   const s = KEYSTONE_OPENING_SHORT / 2;
   // a0..a1 run along the latch axis from the opening's centre, + toward
-  // the latch end; sHalf is the half-width across it.
+  // the square end; sHalf is the half-width across it.
   const r = (a0: number, a1: number, d0: number, d1: number, sHalf = s): Geom3 => {
-    const [lo, hi] = latchDir > 0 ? [a0, a1] : [-a1, -a0];
+    const [lo, hi] = latchDir < 0 ? [a0, a1] : [-a1, -a0];
     return axis === "x" ? box(cx + lo, cx + hi, cy - sHalf, cy + sHalf, d0, d1) : box(cx - sHalf, cx + sHalf, cy + lo, cy + hi, d0, d1);
   };
   const h = KEYSTONE_OPENING_LATCH / 2;
-  const lipEdge = -h - LIP_END_SPAN;
-  const latchEdge = h + KEYSTONE_CAVITY_LATCH;
+  const slopedEdge = -h - SLOPED_END_SPAN;
+  const squareEdge = h + KEYSTONE_CAVITY_SQUARE;
   const cage = KEYSTONE_CAGE_DEPTH;
   const panel = KEYSTONE_PANEL;
   return booleans.union(
-    // Front panel: square at the latch end; the lip end ramps out across
+    // Front panel: square at the square end; the sloped end ramps out across
     // it. The slope runs from 1mm in front of the face (the cutter's
     // overcut) to the back of the panel, exactly as on the coupons that
-    // printed and passed — which makes the lip end 1.09mm wider at the
+    // printed and passed — which makes the sloped end 1.09mm wider at the
     // face itself (17.5mm along the latch axis there, not 16.4).
-    hulls.hull(r(-h, h, -1, 0), r(-h - KEYSTONE_LIP_RAMP, h, panel - 0.001, panel)),
-    // Cavity behind the panel, full width up to where the lip-end ramp starts…
-    r(lipEdge, latchEdge, panel, cage - LIP_STEP),
-    // …and on the latch side up to its own ramp.
-    r(0, latchEdge, panel, KEYSTONE_REAR_LIP_START - 0.3),
-    // Lip-end rear lip: a 45° ramp ending at the back face. Widened by
+    hulls.hull(r(-h, h, -1, 0), r(-h - KEYSTONE_SLOPE, h, panel - 0.001, panel)),
+    // Cavity behind the panel, full width up to where the sloped-end ramp starts…
+    r(slopedEdge, squareEdge, panel, cage - SLOPED_STEP),
+    // …and on the square side up to its own ramp.
+    r(0, squareEdge, panel, KEYSTONE_REAR_LIP_START - 0.3),
+    // Sloped-end rear lip: a 45° ramp ending at the back face. Widened by
     // 0.002mm across the latch axis so its side walls don't share a plane
-    // with the latch-side cuts (coplanar cut walls leave open edges).
+    // with the square-side cuts (coplanar cut walls leave open edges).
     hulls.hull(
-      r(lipEdge, 0, cage - LIP_STEP - 0.001, cage - LIP_STEP, s + 0.002),
-      r(lipEdge + LIP_STEP, 0, cage, cage + 1, s + 0.002)
+      r(slopedEdge, 0, cage - SLOPED_STEP - 0.001, cage - SLOPED_STEP, s + 0.002),
+      r(slopedEdge + SLOPED_STEP, 0, cage, cage + 1, s + 0.002)
     ),
-    // Latch-end rear lip: a steeper ramp, then a flat land to the back face.
+    // Square-end rear lip: a steeper ramp, then a flat land to the back face.
     hulls.hull(
-      r(0, latchEdge, KEYSTONE_REAR_LIP_START - 0.5, KEYSTONE_REAR_LIP_START),
-      r(0, latchEdge - LATCH_STEP, cage - KEYSTONE_REAR_LIP_LAND - 0.001, cage - KEYSTONE_REAR_LIP_LAND)
+      r(0, squareEdge, KEYSTONE_REAR_LIP_START - 0.5, KEYSTONE_REAR_LIP_START),
+      r(0, squareEdge - SQUARE_STEP, cage - KEYSTONE_REAR_LIP_LAND - 0.001, cage - KEYSTONE_REAR_LIP_LAND)
     ),
-    r(0, latchEdge - LATCH_STEP, cage - KEYSTONE_REAR_LIP_LAND - 0.01, cage + 1)
+    r(0, squareEdge - SQUARE_STEP, cage - KEYSTONE_REAR_LIP_LAND - 0.01, cage + 1)
   );
 }
 
@@ -153,23 +159,23 @@ function keystoneCut(box: Box, cx: number, cy: number, axis: "x" | "y", latchDir
 // where the preview shows whatever snaps into them.
 export function keystoneOpenings(x0: number, keystone: Keystone, height: number, face: number): KeystoneOpening[] {
   if (keystone.stackCount > 1) {
-    // Jacks turned sideways, stacked in one column. The lip end — the
-    // longer reach — faces whichever plate edge is nearer.
-    const lipEndLeft = x0 + keystone.widthMm / 2 <= face / 2;
-    const reach = LIP_END_SPAN + KEYSTONE_OPENING_LATCH / 2;
-    const cx = lipEndLeft ? x0 + reach : x0 + keystone.widthMm - reach;
+    // Jacks turned sideways, stacked in one column. The latches
+    // point toward the middle of the plate.
+    const latchLeft = x0 + keystone.widthMm / 2 > face / 2;
+    const reach = SLOPED_END_SPAN + KEYSTONE_OPENING_LATCH / 2;
+    const cx = latchLeft ? x0 + reach : x0 + keystone.widthMm - reach;
     const n = keystone.stackCount;
     const column = n * KEYSTONE_OPENING_SHORT + (n - 1) * KEYSTONE_STACK_GAP;
     return Array.from({ length: n }, (_, k) => ({
       cx,
       cy: height - ((height - column) / 2 + KEYSTONE_OPENING_SHORT / 2 + k * (KEYSTONE_OPENING_SHORT + KEYSTONE_STACK_GAP)),
       axis: "x" as const,
-      latchDir: lipEndLeft ? (1 as const) : (-1 as const),
+      latchDir: latchLeft ? (-1 as const) : (1 as const),
     }));
   }
-  // A single jack stands upright, latch end at the top, footprint centred
+  // A single jack stands upright, latch at the top, footprint centred
   // on the plate's height.
-  const fromBottom = (height - keystone.heightMm) / 2 + LIP_END_SPAN + KEYSTONE_OPENING_LATCH / 2;
+  const fromBottom = (height - keystone.heightMm) / 2 + KEYSTONE_CAVITY_SQUARE + KEYSTONE_OPENING_LATCH / 2;
   return [{ cx: x0 + keystone.widthMm / 2, cy: height - fromBottom, axis: "y", latchDir: -1 }];
 }
 

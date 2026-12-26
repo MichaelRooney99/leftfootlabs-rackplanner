@@ -23,7 +23,7 @@ import { initialCursor, moveCursor, type CursorKey, type PlacementCursor } from 
 import { edgeMarginFor } from "../lib/faceGaps";
 import { FACEPLATE_HEIGHT, isPanel, TRAY_HEIGHT, trayDepthOf, trayDownloadPath } from "../lib/trayFit";
 import { placedCarrierPlates, type PlacedCarrierPlate } from "../lib/carrierPlateFit";
-import type { KeystoneOpening } from "../lib/cableClip";
+import { isCableClip, type KeystoneOpening } from "../lib/cableClip";
 import { CategorySwatch, categoryColorClass, type ColorKey } from "../components/CategorySwatch";
 import { offeredCablingIds, offeredShelfIds } from "../lib/buildSelection";
 import { formatWatts, powerSummary, type PowerSummary } from "../lib/power";
@@ -1251,6 +1251,12 @@ export function RackBuilder({
                   </a>{" "}
                   — or any of its depths; the front is the same on all four. The STL comes ready to print front face down, so keystone cages print without bridging. Use{" "}
                   <strong>0.2mm layers</strong>, which the fit in the slots depends on. It doesn't need supports.
+                </p>
+              )}
+              {generatedPlacement?.placedKeystones?.some((k) => !isCableClip(k.keystoneId)) && (
+                <p className="faceplate-fit-note">
+                  Keystone jacks go in from behind, latch up. In a stacked pair they lie sideways, latches toward the middle of the
+                  plate.
                 </p>
               )}
               {generationState.clips.length > 0 && (

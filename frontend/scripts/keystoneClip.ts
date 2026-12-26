@@ -1,7 +1,7 @@
 import type { Manifold as ManifoldT } from "manifold-3d";
 import { CABLE_CLIP_OPENING, CABLE_CLIP_WIDTH } from "../src/lib/cableClip";
 import {
-  KEYSTONE_CAGE_DEPTH, KEYSTONE_CAVITY_LATCH, KEYSTONE_CAVITY_LIP, KEYSTONE_LIP_RAMP, KEYSTONE_OPENING_LATCH,
+  KEYSTONE_CAGE_DEPTH, KEYSTONE_CAVITY_SQUARE, KEYSTONE_CAVITY_SLOPED, KEYSTONE_SLOPE, KEYSTONE_OPENING_LATCH,
 } from "../src/lib/faceplateGeneration";
 import { footprintPolygons } from "./footprint";
 import { loadManifold } from "./trayGeometry";
@@ -12,13 +12,19 @@ import { loadManifold } from "./trayGeometry";
 // It's one flat outline pulled straight up, printed lying down, so the
 // latch and the ring's arms bend along their layers instead of across them,
 // where prints snap. In the outline, `a` runs along the opening's latch axis
-// from its centre, + toward the latch end, and `d` is depth behind the
-// plate's front face — so a clip in place shares the plate's own depths.
+// toward the latch, and `d` is depth behind the plate's front face — so a
+// clip in place shares the plate's own depths.
+//
+// The latch goes in the opening's SLOPED end, like a jack's. The outline was
+// first drawn around the opening the other way round (the wall positions
+// below still read that way), but every test print was fitted latch-to-slope,
+// and that's the fit that passed: the cavity behind the panel is close enough
+// to the same at both ends. In that seat it sits CABLE_CLIP_SEAT along.
 //
 //      ╲  ╱      opening: cables press in one at a time
 //     (    )     ring, 18mm inside
 //  ┌───┴──┴──┐   base, resting on the back of the cage at both ends
-//   ╲█████ │╱    lug under the lip end's rear lip | latch
+//   ╲█████ │╱    lug under the square end's rear lip | latch
 //    ╲█████╱     front face, with the leftfootLabs mark
 //
 // It goes in lug first and swings until the latch clicks.
@@ -26,8 +32,8 @@ import { loadManifold } from "./trayGeometry";
 type Pt = [number, number];
 
 const HALF = KEYSTONE_OPENING_LATCH / 2; // 8.2
-const LIP_WALL = -(HALF + KEYSTONE_LIP_RAMP + KEYSTONE_CAVITY_LIP); // -12.85: the cavity's wall at the lip end
-const LATCH_WALL = HALF + KEYSTONE_CAVITY_LATCH; // 9.35: and at the latch end
+const LIP_WALL = -(HALF + KEYSTONE_SLOPE + KEYSTONE_CAVITY_SLOPED); // -12.85: where the lug's outline is measured from
+const LATCH_WALL = HALF + KEYSTONE_CAVITY_SQUARE; // 9.35: and the latch's
 
 const FRONT = 0.3; // the front face sits this far back from the plate's
 const RING_RADIUS = 9;
@@ -53,9 +59,9 @@ const LUG_SEAT = 0.05;
 // ...at its tip. Toward the top it falls away by this much, or the brace
 // would leave it no room to swing out.
 const LUG_RELIEF = 0.5;
-const rearLip = (a: number) => KEYSTONE_CAGE_DEPTH - KEYSTONE_CAVITY_LIP + (a - LIP_WALL) - LUG_SEAT * Math.SQRT2;
+const rearLip = (a: number) => KEYSTONE_CAGE_DEPTH - KEYSTONE_CAVITY_SLOPED + (a - LIP_WALL) - LUG_SEAT * Math.SQRT2;
 
-// The latch side follows the arc it swings through, or its front corner
+// The square side follows the arc it swings through, or its front corner
 // catches on the opening on the way in.
 const SWING_CENTRE: Pt = [-12, 7.6];
 const SWING_RADIUS = 19;
@@ -76,7 +82,7 @@ export async function generateCableClip(opening = CABLE_CLIP_OPENING): Promise<M
   const { CrossSection, Manifold } = await loadManifold();
   const poly = (points: Pt[]) => new CrossSection([area(points) < 0 ? [...points].reverse() : points]);
 
-  const seatEnd = LIP_WALL + (9.95 - (KEYSTONE_CAGE_DEPTH - KEYSTONE_CAVITY_LIP)) + LUG_SEAT * Math.SQRT2 + LUG_RELIEF;
+  const seatEnd = LIP_WALL + (9.95 - (KEYSTONE_CAGE_DEPTH - KEYSTONE_CAVITY_SLOPED)) + LUG_SEAT * Math.SQRT2 + LUG_RELIEF;
   const body = poly([
     [-9.3, FRONT], [-7, FRONT], [-7, 3], [4.2, 3], [4.2, BASE_BACK], [-10.6, BASE_BACK], [-10.6, 10.1],
     [seatEnd, 9.95], [LUG, rearLip(LUG)], [LUG, 5.5], [-10.85, 3.8], [-10.85, 1.9],

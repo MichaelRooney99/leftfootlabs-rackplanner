@@ -8,7 +8,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "generate:tray": "vite-node scripts/generate-tray.ts",
-    "generate:plates": "vite-node scripts/generate-carrier-plates.ts"
+    "generate:plates": "vite-node scripts/generate-carrier-plates.ts",
+    "generate:clip": "vite-node scripts/generate-cable-clip.ts"
   },
   "dependencies": {
     "@jscad/modeling": "^2.13.0",

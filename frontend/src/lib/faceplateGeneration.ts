@@ -3,6 +3,7 @@ import { serialize } from "@jscad/stl-serializer";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
 import { boardOffsetInFootprint, boardUndersideOnFaceplate } from "./boardFootprint";
+import { isCableClip, type KeystoneOpening } from "./cableClip";
 import { boardLayoutById } from "./boardLayouts";
 import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_KEY_HEIGHT, FACEPLATE_KEY_REACH, FACEPLATE_TAB_BACK_FILL, FACEPLATE_THICKNESS, FIT_CLEARANCE, KEY_CLEARANCE, TAB_REACH, TAB_THICKNESS } from "./trayFit";
 
@@ -147,6 +148,39 @@ function keystoneCut(box: Box, cx: number, cy: number, axis: "x" | "y", latchDir
   );
 }
 
+// Each opening a placed keystone gets, in print coordinates (y runs down
+// from the plate's top edge). The cuts are made from these, and so is
+// where the preview shows whatever snaps into them.
+export function keystoneOpenings(x0: number, keystone: Keystone, height: number, face: number): KeystoneOpening[] {
+  if (keystone.stackCount > 1) {
+    // Jacks turned sideways, stacked in one column. The lip end — the
+    // longer reach — faces whichever plate edge is nearer.
+    const lipEndLeft = x0 + keystone.widthMm / 2 <= face / 2;
+    const reach = LIP_END_SPAN + KEYSTONE_OPENING_LATCH / 2;
+    const cx = lipEndLeft ? x0 + reach : x0 + keystone.widthMm - reach;
+    const n = keystone.stackCount;
+    const column = n * KEYSTONE_OPENING_SHORT + (n - 1) * KEYSTONE_STACK_GAP;
+    return Array.from({ length: n }, (_, k) => ({
+      cx,
+      cy: height - ((height - column) / 2 + KEYSTONE_OPENING_SHORT / 2 + k * (KEYSTONE_OPENING_SHORT + KEYSTONE_STACK_GAP)),
+      axis: "x" as const,
+      latchDir: lipEndLeft ? (1 as const) : (-1 as const),
+    }));
+  }
+  // A single jack stands upright, latch end at the top, footprint centred
+  // on the plate's height.
+  const fromBottom = (height - keystone.heightMm) / 2 + LIP_END_SPAN + KEYSTONE_OPENING_LATCH / 2;
+  return [{ cx: x0 + keystone.widthMm / 2, cy: height - fromBottom, axis: "y", latchDir: -1 }];
+}
+
+// The openings that hold cable clips, for the preview.
+export function clipOpenings(placement: PlacedShelf, keystonesById: Map<string, Keystone>, height: number, face: number): KeystoneOpening[] {
+  return (placement.placedKeystones ?? []).flatMap((placed) => {
+    const keystone = keystonesById.get(placed.keystoneId);
+    return keystone && isCableClip(keystone.id) ? keystoneOpenings(placed.xPositionMm, keystone, height, face) : [];
+  });
+}
+
 export interface KeystoneFace {
   height: number; // of the plate the jacks are centred on
   minX: number; // the cage never reaches past these
@@ -180,23 +214,9 @@ export function keystoneParts(
       box(Math.max(x0 - KEYSTONE_CAGE_WALL, minX), Math.min(x1 + KEYSTONE_CAGE_WALL, maxX), cage[0], cage[1], FACEPLATE_THICKNESS - 0.01, KEYSTONE_CAGE_DEPTH)
     );
 
-    if (keystone.stackCount > 1) {
-      // Jacks turned sideways, stacked in one column. The lip end — the
-      // longer reach — faces whichever plate edge is nearer.
-      const lipEndLeft = x0 + keystone.widthMm / 2 <= face / 2;
-      const cx = lipEndLeft ? x0 + LIP_END_SPAN + KEYSTONE_OPENING_LATCH / 2 : x1 - LIP_END_SPAN - KEYSTONE_OPENING_LATCH / 2;
-      const n = keystone.stackCount;
-      const column = n * KEYSTONE_OPENING_SHORT + (n - 1) * KEYSTONE_STACK_GAP;
-      for (let k = 0; k < n; k++) {
-        const cy = (height - column) / 2 + KEYSTONE_OPENING_SHORT / 2 + k * (KEYSTONE_OPENING_SHORT + KEYSTONE_STACK_GAP);
-        cutters.push(keystoneCut(box, cx, cy, "x", lipEndLeft ? 1 : -1));
-      }
-    } else {
-      // A single jack stands upright, latch end at the top, footprint
-      // centred on the plate's height.
-      const footprintBottom = (height - keystone.heightMm) / 2;
-      const cy = footprintBottom + LIP_END_SPAN + KEYSTONE_OPENING_LATCH / 2;
-      cutters.push(keystoneCut(box, (x0 + x1) / 2, cy, "y", 1));
+    for (const { cx, cy, axis, latchDir } of keystoneOpenings(x0, keystone, height, face)) {
+      // keystoneCut works in design coordinates (y up); an opening's are print ones.
+      cutters.push(keystoneCut(box, cx, height - cy, axis, axis === "y" ? ((-latchDir) as 1 | -1) : latchDir));
     }
   }
   return { solids, cutters };

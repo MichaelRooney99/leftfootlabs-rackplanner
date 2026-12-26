@@ -51,7 +51,7 @@ rack → shelf → device / keystone.
   38.7mm (a 1U tray's room above its floor, less the 3mm the grid
   bosses lift every device).
 - `keystones` — a single jack and a stacked pair turned sideways
-  (`stack_count` 2). Their sizes are the footprint of the cage each needs
+  (`stack_count` 2), and a cable clip for each, which uses the same opening. Their sizes are the footprint of the cage each needs
   in the faceplate, not the bare 14.5 × 16mm jack: single 15.0 × 22.2mm,
   pair 22.2 × 34.7mm
 - `layouts` — immutable snapshots, with `placed_shelves` (including each
@@ -109,6 +109,16 @@ or back, with no tray behind it. Fill it with keystones for a patch panel
 blank cover. It takes no devices, since there's nothing behind it for them to
 stand on. Generate Panel builds it, with the same keystone cages as a
 faceplate and the same bolt holes as the tray, and it prints the same way.
+
+Cable clips snap into a keystone opening from behind, in place of a jack, and
+hold a bundle of cables: sideways in an upright opening, up and down in a
+stacked pair's. The plate is cut the same either way, so a jack can take a
+clip's place later. A clip goes in heel first (there's a footprint on its
+face) until the toes click; pressing the toes from the front lets it out.
+It's one ready-made STL, on the print list with a count.
+
+The 3D preview opens from the front, with a Back button. It shows the clips
+where they'll sit, in their own color, but the plate's STL never includes them.
 
 Each device category has its own color, the same on the Build, Catalog
 and Power pages. Names always sit beside the colors.
@@ -230,11 +240,12 @@ The frontend suite includes an assembly test: a generated faceplate is
 placed in each depth of tray mesh and checked for zero overlap, flush
 front and top, and a collision if shifted 0.6mm.
 
-## Regenerating the tray and carrier plates
+## Regenerating the tray, carrier plates and cable clip
 
 ```bash
 cd frontend && npm run generate:tray     # writes public/downloads/leftfootlabs-tray-10in-1u-{125,150,175,200}mm.stl
 cd frontend && npm run generate:plates   # writes public/downloads/leftfootlabs-carrier-plate-<board>.stl and -stand-in-<board>.stl
+cd frontend && npm run generate:clip     # writes public/downloads/leftfootlabs-keystone-cable-clip.stl
 ```
 
 ## Docker

@@ -372,8 +372,9 @@ export function Library({
       <section className="catalog-section" aria-labelledby="keystones-heading">
         <h2 id="keystones-heading">Cabling</h2>
         <p className="section-note">
-          Keystones are snap-in jacks that sit in a faceplate beside your devices, or fill a panel to make a patch panel — always available on the Build page, so there's
-          nothing to pick here. Every keystone shares one standard face; the plate prints a cage for each.
+          Snap-in jacks that sit in a faceplate beside your devices, or fill a panel to make a patch panel. A cable clip (a
+          D-ring that snaps shut) fits the same opening and holds a bundle of cables behind it. All of them are always available on the Build page, so there's
+          nothing to pick here. Every one shares the same standard opening; the plate prints a cage for each.
         </p>
         {!error && keystones === null && <p className="state-message">Loading keystones…</p>}
         {keystones !== null && keystones.length === 0 && <p className="state-message">No keystones in the catalog yet.</p>}
@@ -384,7 +385,7 @@ export function Library({
                 <th>Name</th>
                 <th className="numeric">Width (mm)</th>
                 <th className="numeric">Height (mm)</th>
-                <th className="numeric">Jacks</th>
+                <th className="numeric">Openings</th>
               </tr>
             </thead>
             <tbody>

@@ -1,8 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 import { geom3ToThreeGeometry } from "../lib/geom3ToThree";
+import { CABLE_CLIP_DOWNLOAD_PATH, clipPose, type KeystoneOpening } from "../lib/cableClip";
+import { CategorySwatch } from "./CategorySwatch";
 import { fitDistance, type Vec3 } from "../lib/cameraFit";
 
 // A fairly narrow field of view: with a wide one the camera has to sit
@@ -11,14 +14,41 @@ import { fitDistance, type Vec3 } from "../lib/cameraFit";
 const FOV_DEG = 30;
 // Mostly face-on, tipped slightly up and to the side so the plate's
 // thickness and the cutouts' depth still read as 3D.
-const VIEW_DIRECTION: Vec3 = [0.2, 0.3, 1];
+const VIEW_DIRECTIONS: Record<View, Vec3> = {
+  front: [0.2, 0.3, 1],
+  back: [-0.35, 0.45, -1],
+};
+type View = "front" | "back";
+const CLIP_DEPTH = 36.4; // how far a clip reaches behind the plate's front face
+const PLATE_COLOR = 0x7597ac;
+const CLIP_COLOR = 0xe8a33d; // --accent-amber, the color of everything that goes in a keystone opening
 
 // A real three.js scene, not a static image — the whole point of a
 // preview is confirming the actual generated geometry looks right
 // before committing to a download, rather than a blind download with
 // no way to check it first.
-export function FaceplatePreview({ geometry }: { geometry: Geom3 }) {
+//
+// Cable clips are drawn where they'll sit, in their own color. They're
+// separate prints, so they're never part of the plate's STL.
+interface FaceplatePreviewProps {
+  geometry: Geom3;
+  clips?: KeystoneOpening[];
+  part?: string; // what the plate is called: "faceplate" or "panel"
+}
+
+const NO_CLIPS: KeystoneOpening[] = [];
+
+export function FaceplatePreview({ geometry, clips = NO_CLIPS, part = "faceplate" }: FaceplatePreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const turnTo = useRef<(view: View) => void>(() => {});
+  const backButton = useRef<HTMLButtonElement>(null);
+  const [view, setView] = useState<View>("front");
+  const [clipsFailed, setClipsFailed] = useState(false);
+
+  function show(next: View) {
+    setView(next);
+    turnTo.current(next);
+  }
 
   useEffect(() => {
     const container = containerRef.current;
@@ -43,7 +73,11 @@ export function FaceplatePreview({ geometry }: { geometry: Geom3 }) {
     // upside down. Turn it 180° about X so the preview shows the front, the
     // right way up, the way it'll look in the rack.
     threeGeometry.rotateX(Math.PI);
-    threeGeometry.center(); // real generated coordinates start at the origin corner, not centered — center for a sane default view
+    // Real generated coordinates start at the origin corner; center them for
+    // a sane default view, and keep the move so the clips can follow it.
+    threeGeometry.computeBoundingBox();
+    const centre = threeGeometry.boundingBox!.getCenter(new THREE.Vector3());
+    threeGeometry.translate(-centre.x, -centre.y, -centre.z);
     threeGeometry.computeBoundingBox();
     const size = new THREE.Vector3();
     threeGeometry.boundingBox!.getSize(size);
@@ -51,23 +85,61 @@ export function FaceplatePreview({ geometry }: { geometry: Geom3 }) {
     // Places the camera so the whole plate fills the view (see
     // lib/cameraFit.ts). Re-run on resize: a narrower preview needs the
     // camera further back.
-    const direction = new THREE.Vector3(...VIEW_DIRECTION).normalize();
+    let currentView: View = "front";
     function fitCamera(aspect: number) {
-      const distance = fitDistance([size.x, size.y, size.z], VIEW_DIRECTION, FOV_DEG, aspect);
+      const direction = new THREE.Vector3(...VIEW_DIRECTIONS[currentView]).normalize();
+      // From behind, the clips reach toward the camera, so the box it has
+      // to fit is deeper than the plate.
+      const depth = currentView === "back" && clips.length > 0 ? 2 * CLIP_DEPTH : size.z;
+      const distance = fitDistance([size.x, size.y, depth], VIEW_DIRECTIONS[currentView], FOV_DEG, aspect);
       camera.aspect = aspect;
       camera.position.copy(direction).multiplyScalar(distance);
       camera.lookAt(0, 0, 0);
       camera.updateProjectionMatrix();
     }
     fitCamera(width / height);
-    const material = new THREE.MeshStandardMaterial({ color: 0x7597ac, side: THREE.DoubleSide });
+    const material = new THREE.MeshStandardMaterial({ color: PLATE_COLOR, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(threeGeometry, material);
     scene.add(mesh);
+
+    // One clip file, drawn once per opening. If it can't be loaded, the
+    // plate still shows and a line below says what's missing.
+    const clipMaterial = new THREE.MeshStandardMaterial({ color: CLIP_COLOR, side: THREE.DoubleSide });
+    let clipGeometry: THREE.BufferGeometry | null = null;
+    let disposed = false;
+    setClipsFailed(false);
+    if (clips.length > 0) {
+      new STLLoader().load(
+        CABLE_CLIP_DOWNLOAD_PATH,
+        (loaded) => {
+          if (disposed) {
+            loaded.dispose();
+            return;
+          }
+          clipGeometry = loaded;
+          // The same turn and move the plate got above.
+          const plate = new THREE.Matrix4().makeTranslation(-centre.x, -centre.y, -centre.z).multiply(new THREE.Matrix4().makeRotationX(Math.PI));
+          for (const opening of clips) {
+            const clip = new THREE.Mesh(loaded, clipMaterial);
+            clip.matrixAutoUpdate = false;
+            clip.matrix.copy(plate).multiply(new THREE.Matrix4().fromArray(clipPose(opening)).transpose());
+            scene.add(clip);
+          }
+        },
+        undefined,
+        () => {
+          if (!disposed) setClipsFailed(true);
+        }
+      );
+    }
 
     const ambient = new THREE.AmbientLight(0xffffff, 0.6);
     const directional = new THREE.DirectionalLight(0xffffff, 0.8);
     directional.position.set(1, 1, 1);
-    scene.add(ambient, directional);
+    // A second, softer light from behind, so the back view isn't in shadow.
+    const behind = new THREE.DirectionalLight(0xffffff, 0.6);
+    behind.position.set(-1, 1, -1);
+    scene.add(ambient, directional, behind);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(0, 0, 0);
@@ -77,6 +149,14 @@ export function FaceplatePreview({ geometry }: { geometry: Geom3 }) {
     controls.minDistance = fitted * 0.3;
     controls.maxDistance = fitted * 3;
     controls.update();
+
+    turnTo.current = (next) => {
+      currentView = next;
+      controls.target.set(0, 0, 0);
+      fitCamera(camera.aspect);
+      controls.update();
+    };
+    setView("front");
 
     let frameId: number;
     function animate() {
@@ -99,6 +179,10 @@ export function FaceplatePreview({ geometry }: { geometry: Geom3 }) {
     resizeObserver.observe(container);
 
     return () => {
+      disposed = true;
+      turnTo.current = () => {};
+      clipGeometry?.dispose();
+      clipMaterial.dispose();
       cancelAnimationFrame(frameId);
       resizeObserver.disconnect();
       controls.dispose();
@@ -107,7 +191,39 @@ export function FaceplatePreview({ geometry }: { geometry: Geom3 }) {
       material.dispose();
       container.removeChild(renderer.domElement);
     };
-  }, [geometry]);
+  }, [geometry, clips]);
 
-  return <div ref={containerRef} className="faceplate-preview" />;
+  const count = clips.length;
+  const clipWord = count === 1 ? "clip" : "clips";
+  return (
+    <>
+      <div className="preview-views" role="group" aria-label="Preview side">
+        {(["front", "back"] as const).map((side) => (
+          <button key={side} ref={side === "back" ? backButton : undefined} type="button" className="preview-view-button" aria-pressed={view === side} onClick={() => show(side)}>
+            {side === "front" ? "Front" : "Back"}
+          </button>
+        ))}
+        {count > 0 && (
+          <span className="preview-clips-note">
+            <CategorySwatch category="keystone" />
+            {clipsFailed ? (
+              `${count} cable ${clipWord} go behind it, but couldn't be drawn here.`
+            ) : view === "front" ? (
+              <button type="button" className="link-button" onClick={() => {
+                  // The link goes away once it's used, so focus moves to the button that does the same.
+                  backButton.current?.focus();
+                  show("back");
+                }}>
+                {count} cable {clipWord} behind — view from the back
+              </button>
+            ) : (
+              `${count} cable ${clipWord}, printed separately.`
+            )}{" "}
+            The {part} STL doesn't include {count === 1 ? "it" : "them"}.
+          </span>
+        )}
+      </div>
+      <div ref={containerRef} className="faceplate-preview" />
+    </>
+  );
 }

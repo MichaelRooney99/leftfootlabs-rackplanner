@@ -2819,6 +2819,16 @@ export function seed(): void {
     VALUES ('keystone-stacked-pair', 'Keystone Jacks ×2, stacked (turned sideways)', 22.2, 34.7, 2)
   `).run();
 
+  // The cable clip snaps into the same openings as a jack: one upright, or
+  // a stacked pair's two sideways ones. So each is a keystone the same size
+  // as its jack, and the plate is cut the same way for both. The same ids
+  // as frontend/src/lib/cableClip.ts.
+  const insertClip = db.prepare(`
+    INSERT OR IGNORE INTO keystones (id, name, width_mm, height_mm, stack_count) VALUES (?, ?, ?, ?, ?)
+  `);
+  insertClip.run("keystone-cable-clip", "Cable Clip (holds cables running sideways)", 15.0, 22.2, 1);
+  insertClip.run("keystone-cable-clip-pair", "Cable Clips ×2, stacked (hold cables running up and down)", 22.2, 34.7, 2);
+
   // Existing databases seeded the bare jack sizes (14.5 × 16 and
   // 16 × 14.5), and the single 8mm gap / no keystone gaps — INSERT OR
   // IGNORE won't touch those rows, so set the real values explicitly.

@@ -21,7 +21,8 @@ import { CABLE_ALLOWANCE_MM, faceWidthOf, shelfHasMountingGrid } from "../lib/bo
 import { movePlacedItem, removePlacedItem, type PlacedItemRef } from "../lib/shelfEdits";
 import { initialCursor, moveCursor, type CursorKey, type PlacementCursor } from "../lib/placementCursor";
 import { edgeMarginFor } from "../lib/faceGaps";
-import { isPanel, trayDepthOf, trayDownloadPath } from "../lib/trayFit";
+import { FACEPLATE_HEIGHT, isPanel, TRAY_HEIGHT, trayDepthOf, trayDownloadPath } from "../lib/trayFit";
+import type { KeystoneOpening } from "../lib/cableClip";
 import { CategorySwatch, categoryColorClass, type ColorKey } from "../components/CategorySwatch";
 import { offeredShelfIds } from "../lib/buildSelection";
 import { formatWatts, powerSummary, type PowerSummary } from "../lib/power";
@@ -88,7 +89,7 @@ type SaveState =
 type GenerationState =
   | { status: "idle" }
   | { status: "blocked"; startU: number; reason: string }
-  | { status: "ready"; startU: number; geometry: Geom3 };
+  | { status: "ready"; startU: number; geometry: Geom3; clips: KeystoneOpening[] };
 
 interface RackBuilderProps {
   // Devices picked in the Catalog. Only these are offered for placement;
@@ -700,10 +701,14 @@ export function RackBuilder({
     }
 
     try {
-      const geometry = isPanel(shelf.id)
+      const { clipOpenings, generateFaceplateGeometry } = await import("../lib/faceplateGeneration");
+      const panel = isPanel(shelf.id);
+      const geometry = panel
         ? (await import("../lib/panelGeneration")).generatePanelGeometry(placement, keystonesById)
-        : (await import("../lib/faceplateGeneration")).generateFaceplateGeometry(shelf, placement, keystonesById, devicesById);
-      setGenerationState({ status: "ready", startU, geometry });
+        : generateFaceplateGeometry(shelf, placement, keystonesById, devicesById);
+      // Shown in the preview only; the STL is always just the plate.
+      const clips = clipOpenings(placement, keystonesById, panel ? TRAY_HEIGHT : FACEPLATE_HEIGHT, shelf.usableWidthMm);
+      setGenerationState({ status: "ready", startU, geometry, clips });
       setPreviewCollapsed(false);
     } catch (err) {
       setGenerationState({
@@ -726,7 +731,7 @@ export function RackBuilder({
   // A panel is the whole part: no tray behind it and nothing else to print.
   const generatedIsPanel = generatedPlacement !== undefined && isPanel(generatedPlacement.shelfId);
   const generatedPart = generatedIsPanel ? "panel" : "faceplate";
-  const generatedPrintList = generatedPlacement ? printListFor(generatedPlacement, devicesById, generatedTrayDepth) : null;
+  const generatedPrintList = generatedPlacement ? printListFor(generatedPlacement, devicesById, generatedTrayDepth, keystonesById) : null;
 
   async function handleDownloadSTL() {
     if (generationState.status !== "ready") return;
@@ -1103,7 +1108,7 @@ export function RackBuilder({
           <section className="catalog-section" aria-labelledby="keystone-picker-heading">
             <h2 id="keystone-picker-heading">Cabling</h2>
             <p className="section-note">
-              Keystones go on a tray's faceplate or a panel. Drag one onto a placed shelf's face — or click it (or press Enter), then click a spot.
+              Jacks and cable clips fit the same openings, on a tray's faceplate or a panel. Drag one onto a placed shelf's face — or click it (or press Enter), then click a spot.
             </p>
             {!error && keystones === null && <p className="state-message">Loading keystones…</p>}
             {keystones !== null && keystones.length === 0 && (
@@ -1179,9 +1184,6 @@ export function RackBuilder({
               <div className="faceplate-generation-header">
                 <h2 className="validation-panel-heading">Generated {generatedIsPanel ? "Panel" : "Faceplate"} — U{generationState.startU}</h2>
                 <div className="faceplate-generation-actions">
-                  <button type="button" className="save-button" onClick={handleDownloadSTL}>
-                    Download STL
-                  </button>
                   <button
                     type="button"
                     className="generate-faceplate-button"
@@ -1208,10 +1210,12 @@ export function RackBuilder({
                   </h3>
                   <ul>
                     <li>
-                      <span className="print-list-count">1 ×</span> this {generatedPart} —{" "}
-                      <button type="button" className="link-button" onClick={handleDownloadSTL}>
-                        Download STL
+                      <span className="print-list-count">1 ×</span> {/* One line among the rest, not a button above
+                          them: that read as "download everything below". */}
+                      <button type="button" className="link-button print-list-download" onClick={handleDownloadSTL}>
+                        {generatedIsPanel ? "Panel" : "Faceplate"} for U{generationState.startU} (STL)
                       </button>
+                      <span className="print-list-note"> — made for this layout</span>
                     </li>
                     {generatedPrintList.print.map((line) => (
                       <PrintListItem key={line.label} line={line} />
@@ -1234,6 +1238,12 @@ export function RackBuilder({
                   <strong>0.2mm layers</strong>, which the fit in the slots depends on. It doesn't need supports.
                 </p>
               )}
+              {generationState.clips.length > 0 && (
+                <p className="faceplate-fit-note">
+                  Cable clips go in from behind, heel of the footprint first, until the toes click. To take one out, press on the
+                  toes from the front.
+                </p>
+              )}
               {/* Collapsing unmounts the three.js scene rather than hiding
                   it with CSS — no point keeping a WebGL render loop running
                   for a canvas nobody can see. The geometry stays in state,
@@ -1241,7 +1251,7 @@ export function RackBuilder({
               {!previewCollapsed && (
                 <div id="faceplate-preview-region">
                   <Suspense fallback={<p className="state-message">Loading 3D preview…</p>}>
-                    <FaceplatePreview geometry={generationState.geometry} />
+                    <FaceplatePreview geometry={generationState.geometry} clips={generationState.clips} part={generatedPart} />
                   </Suspense>
                 </div>
               )}
@@ -1317,6 +1327,12 @@ function PrintListItem({ line }: { line: PrintLine }) {
         </a>
       ) : (
         line.label
+      )}
+      {line.color && (
+        <>
+          {" "}
+          <CategorySwatch category={line.color} />
+        </>
       )}
       {line.note && <span className="print-list-note"> — {line.note}</span>}
       {line.hardware && line.hardware.length > 0 && (

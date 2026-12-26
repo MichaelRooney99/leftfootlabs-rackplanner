@@ -31,7 +31,7 @@ describe("GET /api/keystones — real requests through the actual Express app", 
 
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.length).toBe(2);
+    expect(res.body.length).toBe(4);
     expect(Object.keys(res.body[0]).sort()).toEqual(["id", "name", "widthMm", "heightMm", "stackCount"].sort());
     expect(res.body[0]).not.toHaveProperty("width_mm");
     expect(res.body[0]).not.toHaveProperty("height_mm");

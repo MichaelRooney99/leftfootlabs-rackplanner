@@ -1,5 +1,6 @@
-import type { Device, PlacedShelf } from "./api";
+import type { Device, Keystone, PlacedShelf } from "./api";
 import { boardLayoutById, carrierPlateDownloadPath } from "./boardLayouts";
+import { CABLE_CLIP_DOWNLOAD_PATH, cableClipCount } from "./cableClip";
 import { trayDownloadPath, type TrayDepth } from "./trayFit";
 
 // Everything a shelf needs besides its faceplate, in one list, so the
@@ -43,6 +44,7 @@ export interface PrintLine {
   count: number;
   href?: string; // a file to download
   note?: string;
+  color?: "keystone"; // the category color this part has in the preview
   hardware?: PrintLine[]; // a carrier plate's own inserts and screws
 }
 
@@ -76,10 +78,21 @@ export function plateHardware(layoutId: string): PrintLine[] {
   return hardware;
 }
 
-export function printListFor(placement: PlacedShelf, devicesById: Map<string, Device>, trayDepth: TrayDepth | null): PrintList {
+export function printListFor(placement: PlacedShelf, devicesById: Map<string, Device>, trayDepth: TrayDepth | null, keystonesById: Map<string, Keystone> = new Map()): PrintList {
   const print: PrintLine[] = [];
   if (trayDepth !== null) {
     print.push({ label: `leftfootLabs tray, ${trayDepth}mm`, count: 1, href: trayDownloadPath(trayDepth), note: "print once; faceplates swap" });
+  }
+
+  const clips = cableClipCount(placement, keystonesById);
+  if (clips > 0) {
+    print.push({
+      label: "Keystone cable clip",
+      count: clips,
+      href: CABLE_CLIP_DOWNLOAD_PATH,
+      note: "snaps into its opening from behind to hold a bundle of cables; print it lying flat, no supports",
+      color: "keystone",
+    });
   }
 
   // A carrier plate for each board, in the order they're placed, each with

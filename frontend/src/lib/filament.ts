@@ -8,8 +8,8 @@ import { isPanel, trayDepthOf, type TrayDepth } from "./trayFit";
 // numbers.
 //
 // Where the numbers come from: three parts (the 125mm tray, a 12-port panel
-// and the cable clip) were sliced with real everyday settings, 0.2mm layers,
-// 2 walls and 15% infill. A second slicer was matched to them, to within 2%
+// and the cable clip) were sliced for PETG on a Bambu Lab A1, with 0.2mm
+// layers, 2 walls and 15% infill. A second slicer was matched to them, to within 2%
 // on weight and 3% on time, and then sliced everything else.
 
 export interface PrintEstimate {

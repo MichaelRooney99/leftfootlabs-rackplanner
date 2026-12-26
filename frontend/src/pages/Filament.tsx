@@ -142,9 +142,13 @@ export function Filament({ summary, printed, onTogglePrinted, onOpenBuild }: Fil
             </p>
           )}
           <p className="section-note">
-            For 0.2mm layers, 2 walls and 15% infill, with no supports. Your slicer has the final number: weight changes with
-            the material and settings, and print time changes with the printer too. Time counts each part as its own print,
-            except cable clips on the same shelf, which print together.
+            <strong>PETG is the filament to use.</strong> These parts sit against warm gear all day, and PLA can soften and
+            sag in that heat. PETG holds its shape at higher temperatures.
+          </p>
+          <p className="section-note">
+            Weight and time are for PETG on a Bambu Lab A1: 0.2mm layers, 2 walls, 15% infill, no supports. Your slicer has the
+            final number, since another printer or other settings will change both. Time counts each part as its own print, except
+            cable clips on the same shelf, which print together.
           </p>
         </section>
       )}

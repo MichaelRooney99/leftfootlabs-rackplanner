@@ -140,8 +140,11 @@ plate and cable clip, shelf by shelf, with its weight, time and cost at your
 price per kg (starts at $20). Parts you already have can be ticked off, so
 the totals are what's left to print.
 
-Those numbers are for 0.2mm layers, 2 walls and 15% infill. Three parts were
-sliced with a real printer's settings, and a second slicer matched to them
+Print in PETG. The parts sit against gear that runs warm all day, and PLA can
+soften and sag in that heat.
+
+The numbers are for PETG on a Bambu Lab A1, with 0.2mm layers, 2 walls and 15%
+infill. Three parts were sliced with those settings, and a second slicer matched to them
 (within 2% on weight and 3% on time) sliced the rest. A faceplate or panel is
 different for every layout, so it's estimated from its volume and surface,
 within 2% on weight and 6% on time of the 18 plates sliced to check it. Your

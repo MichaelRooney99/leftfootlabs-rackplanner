@@ -13,6 +13,9 @@ filament and print time it takes.
 - **Filament page,** with a card on the Build page: weight, print time and cost
   for every printed part. Parts already printed can be ticked off. Changing a
   faceplate's layout unticks it, since it's a new plate.
+- PETG is recommended on the Filament page and the print list. PLA can soften
+  against gear that runs warm. The Filament page also names the printer its
+  numbers are for, a Bambu Lab A1.
 
 ### Changed
 - On a phone, the Build page's two cards sit side by side and the tabs are

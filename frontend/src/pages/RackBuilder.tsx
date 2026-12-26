@@ -1313,6 +1313,9 @@ export function RackBuilder({
                     ))}
                   </ul>
                   <p className="faceplate-fit-note">
+                    Print in <strong>PETG</strong>. PLA can soften and sag against gear that runs warm all day.
+                  </p>
+                  <p className="faceplate-fit-note">
                     <PartsLicense />
                   </p>
                 </section>

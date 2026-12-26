@@ -5,12 +5,13 @@ import {
   countSelected,
   loadSavedSelection,
   loadSelection,
+  offeredCablingIds,
   offeredShelfIds,
   restored,
   saveSelection,
   toggled,
 } from "./buildSelection";
-import type { Shelf } from "./api";
+import type { Keystone, Shelf } from "./api";
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = { ...initial };
@@ -120,5 +121,19 @@ describe("shelf selection", () => {
 
   it("never offers a retired shelf, even one picked before it was retired", () => {
     expect(offeredShelfIds(new Set(["old-mount", "tray-125"]), shelves)).toEqual(new Set(["tray-125"]));
+  });
+});
+
+describe("cabling selection", () => {
+  const part = (id: string) => ({ id, name: id, widthMm: 15, heightMm: 22.2, stackCount: 1 }) as Keystone;
+  const parts = ["keystone-standard", "keystone-stacked-pair", "keystone-cable-clip", "keystone-cable-clip-pair"].map(part);
+
+  it("starts with both keystone jacks ticked, and not the clips", () => {
+    expect(offeredCablingIds(null, parts)).toEqual(new Set(["keystone-standard", "keystone-stacked-pair"]));
+  });
+
+  it("offers exactly what was picked once something is — including nothing", () => {
+    expect(offeredCablingIds(new Set(["keystone-cable-clip"]), parts)).toEqual(new Set(["keystone-cable-clip"]));
+    expect(offeredCablingIds(new Set(), parts)).toEqual(new Set());
   });
 });

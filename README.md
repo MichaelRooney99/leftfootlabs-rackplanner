@@ -80,10 +80,12 @@ category (results are grouped by category — PCs, switches, routers and
 firewalls, SBCs, miscellaneous — then by manufacturer, each row linking
 its spec sheet),
 tick the ones you own, and tick the trays and panel you print (all are
-offered until you pick). Only those appear on the
-Build page (keystones are always there), and your picks are saved in
-this browser. Each category shows how many of its devices you've ticked,
-and Deselect all clears the devices (not the trays) with an Undo.
+offered until you pick). Cabling (keystone jacks and cable clips) is
+ticked the same way, and starts with the jacks. Only what you tick appears
+on the Build page, and your picks are saved in this browser. Categories
+start folded; a search opens the ones it matches. Pressing the page you're
+on in the nav, or Top at its far end, goes back to the top. Each category shows how many of its devices you've ticked,
+and Deselect all clears the devices (not the trays or cabling) with an Undo.
 Switching between Build and Catalog keeps the rack you're
 building.
 
@@ -92,7 +94,9 @@ its tray is flagged. Drag
 devices and keystones from the parts column onto a shelf's face — a
 dashed outline shows where the item will land before you let go:
 slate if it fits, amber if it will be placed but flagged in the Issues
-panel, red if the drop will be refused. Drag a placed item to move it
+panel, red if the drop will be refused because it overlaps something or
+runs past the end. An item you click starts at the first spot with every
+gap it needs; if no shelf has one, the planner says so. Drag a placed item to move it
 along the shelf or onto another one; the × button, or Delete on a
 focused or picked-up item, removes exactly one item. With a valid layout, Generate Faceplate builds a 3D preview and
 an STL download. Each placed device with a measured width and height

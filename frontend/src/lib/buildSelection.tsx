@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
-import type { Shelf } from "./api";
+import type { Keystone, Shelf } from "./api";
+import { isCableClip } from "./cableClip";
 
 // The hardware someone has picked in the Catalog as what they actually
 // use: devices they own, and the shelves (tray depths) they print. Only
@@ -13,6 +14,7 @@ import type { Shelf } from "./api";
 
 export const BUILD_SELECTION_KEY = "rackplanner.buildDevices";
 export const SHELF_SELECTION_KEY = "rackplanner.buildShelves";
+export const CABLING_SELECTION_KEY = "rackplanner.buildCabling";
 
 // Storage can be missing, full, or throw outright (private modes, blocked
 // cookies) — none of that should break the page, so every read falls
@@ -79,6 +81,13 @@ export function offeredShelfIds(saved: Set<string> | null, shelves: Shelf[]): Se
   return new Set(shelves.filter((s) => !s.isRetired && ids.has(s.id)).map((s) => s.id));
 }
 
+// The cabling parts offered on the Build page: whatever was picked, or —
+// until someone picks — the keystone jacks, which were always there before
+// there was anything to pick.
+export function offeredCablingIds(saved: Set<string> | null, keystones: Keystone[]): Set<string> {
+  return new Set(keystones.filter((k) => (saved ? saved.has(k.id) : !isCableClip(k.id))).map((k) => k.id));
+}
+
 function safeStorage(): Storage | undefined {
   try {
     return window.localStorage;
@@ -119,19 +128,26 @@ export function useBuildSelection() {
   return { selected, toggle, clear, cleared, undoClear };
 }
 
-// Shelves keep "never picked" as null, so the defaults can follow the
-// catalog. The first toggle starts from what's currently offered (the
-// defaults), so unticking one tray leaves the other three ticked.
-export function useShelfSelection() {
-  const [saved, setSaved] = useState<Set<string> | null>(() => loadSavedSelection(undefined, SHELF_SELECTION_KEY));
+// Shelves and cabling start with defaults, so they keep "never picked" as
+// null and the defaults can follow the catalog. The first toggle starts
+// from what's currently offered (the defaults), so unticking one tray
+// leaves the other three ticked.
+function useSelectionWithDefaults(key: string) {
+  const [saved, setSaved] = useState<Set<string> | null>(() => loadSavedSelection(undefined, key));
 
-  const toggle = useCallback((id: string, offered: Set<string>) => {
-    setSaved((current) => {
-      const next = toggled(current ?? offered, id);
-      saveSelection(next, undefined, SHELF_SELECTION_KEY);
-      return next;
-    });
-  }, []);
+  const toggle = useCallback(
+    (id: string, offered: Set<string>) => {
+      setSaved((current) => {
+        const next = toggled(current ?? offered, id);
+        saveSelection(next, undefined, key);
+        return next;
+      });
+    },
+    [key]
+  );
 
   return { saved, toggle };
 }
+
+export const useShelfSelection = () => useSelectionWithDefaults(SHELF_SELECTION_KEY);
+export const useCablingSelection = () => useSelectionWithDefaults(CABLING_SELECTION_KEY);

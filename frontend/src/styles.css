@@ -146,6 +146,11 @@ a {
   color: var(--text);
 }
 
+/* Back to the top of a long page, at the far end of the bar. */
+.view-nav button.view-nav-top {
+  margin-left: auto;
+}
+
 .view-nav button.active {
   color: var(--accent-amber);
   border-bottom-color: var(--accent-amber);
@@ -593,6 +598,10 @@ a {
    part was clicked, so the shelf you were about to click jumped out
    from under the pointer. Fixed, it moves nothing — and it stays in
    view while scrolling to a lower shelf. */
+.holding-banner-no-room {
+  color: var(--accent-red);
+}
+
 .holding-banner {
   position: fixed;
   left: 50%;

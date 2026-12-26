@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { previewDrop, type DropPreviewInput } from "./dropPreview";
+import { firstCleanSpot, previewDrop, type DropPreviewInput } from "./dropPreview";
 import type { FaceGaps } from "./faceGaps";
 
 // The rack profile's real gaps.
@@ -39,9 +39,9 @@ describe("previewDrop", () => {
     expect(result.reason).toMatch(/needs a tray/i);
   });
 
-  it("warns when the item would run past the usable width (the screenshot case: 208 + 14.5 = 222.5)", () => {
+  it("blocks an item that would run past the usable width: 208 + 14.5 = 222.5", () => {
     const result = previewDrop(input({ rawMm: 208 }));
-    expect(result.status).toBe("warning");
+    expect(result.status).toBe("blocked");
     expect(result.reason).toContain("222.5mm");
   });
 
@@ -111,5 +111,27 @@ describe("previewDrop", () => {
     expect(previewDrop(input({ rawMm: 208, widthMm: null })).status).toBe("ok");
     // Shelf usable width unmeasured: no overflow warning.
     expect(previewDrop(input({ rawMm: 208, usableWidthMm: null, faceWidthMm: 254 })).status).toBe("ok");
+  });
+});
+
+describe("firstCleanSpot", () => {
+  // One clip and seven stacked pairs, 1.3 to 185.7mm of a 208mm face.
+  const nearlyFull = [
+    { kind: "keystone" as const, xPositionMm: 1.3, widthMm: 15 },
+    ...Array.from({ length: 7 }, (_, i) => ({ kind: "keystone" as const, xPositionMm: 18.3 + 24.2 * i, widthMm: 22.2 })),
+  ];
+  const tray = { gridMm: 0.5, faceWidthMm: 208, usableWidthMm: 208, gaps: GAPS };
+
+  it("finds nothing when what's left is too narrow, rather than a spot that breaks a gap", () => {
+    // 22.3mm is left, but a pair needs 2mm before it and 1.3 after.
+    expect(firstCleanSpot({ ...tray, kind: "keystone", widthMm: 22.2, existingItems: nearlyFull })).toBeNull();
+    expect(firstCleanSpot({ ...tray, kind: "device", widthMm: 179, existingItems: nearlyFull })).toBeNull();
+    // A single jack still goes in, exactly 2mm along.
+    expect(firstCleanSpot({ ...tray, kind: "keystone", widthMm: 15, existingItems: nearlyFull })).toBeCloseTo(187.7);
+  });
+
+  it("starts at the edge margin on an empty face, and finds none for a device over a panel", () => {
+    expect(firstCleanSpot({ ...tray, kind: "device", widthMm: 179, existingItems: [] })).toBe(2.5);
+    expect(firstCleanSpot({ ...tray, kind: "device", widthMm: 20, existingItems: [], needsTray: true })).toBeNull();
   });
 });

@@ -14,7 +14,7 @@ import {
   type ValidationResult,
 } from "../lib/api";
 import { canPlaceAt } from "../lib/placement";
-import { clearanceAnchors, previewDrop, type DropPreview } from "../lib/dropPreview";
+import { firstCleanSpot, previewDrop, type DropPreview, type DropPreviewInput } from "../lib/dropPreview";
 import { validateLayoutClient } from "../lib/validate";
 import { printListFor, type PrintLine } from "../lib/printList";
 import { CABLE_ALLOWANCE_MM, faceWidthOf, shelfHasMountingGrid } from "../lib/boardFootprint";
@@ -25,7 +25,7 @@ import { FACEPLATE_HEIGHT, isPanel, TRAY_HEIGHT, trayDepthOf, trayDownloadPath }
 import { placedCarrierPlates, type PlacedCarrierPlate } from "../lib/carrierPlateFit";
 import type { KeystoneOpening } from "../lib/cableClip";
 import { CategorySwatch, categoryColorClass, type ColorKey } from "../components/CategorySwatch";
-import { offeredShelfIds } from "../lib/buildSelection";
+import { offeredCablingIds, offeredShelfIds } from "../lib/buildSelection";
 import { formatWatts, powerSummary, type PowerSummary } from "../lib/power";
 import { lazy, Suspense } from "react";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
@@ -100,6 +100,8 @@ interface RackBuilderProps {
   // ones — the leftfootLabs trays — are offered). Same rule as devices:
   // a placed shelf keeps rendering even if it's later unpicked or retired.
   savedShelfIds: Set<string> | null;
+  // Cabling parts picked in the Catalog, or null if none yet (then the jacks).
+  savedCablingIds: Set<string> | null;
   onOpenCatalog: () => void;
   // Told whenever what's placed changes the rack's power draw, so the
   // Power page can show the breakdown.
@@ -113,6 +115,7 @@ interface RackBuilderProps {
 export function RackBuilder({
   selectedDeviceIds,
   savedShelfIds,
+  savedCablingIds,
   onOpenCatalog,
   onPowerChange,
   onOpenPower,
@@ -140,6 +143,8 @@ export function RackBuilder({
   // payload shape as a drag, so both paths end in the same placement code.
   const [held, setHeld] = useState<DragPayload | null>(null);
   const [cursor, setCursor] = useState<PlacementCursor | null>(null);
+  // Set when a new part was picked up and no placed shelf has room for it.
+  const [noRoom, setNoRoom] = useState(false);
   // Text for the screen-reader live region — what a sighted user gets
   // from the outline and the hint line, said out loud.
   const [announcement, setAnnouncement] = useState("");
@@ -208,6 +213,11 @@ export function RackBuilder({
     () => (devices ?? []).filter((d) => !d.isKitItem && selectedDeviceIds.has(d.id)),
     [devices, selectedDeviceIds]
   );
+
+  const pickableKeystones = useMemo(() => {
+    const ids = offeredCablingIds(savedCablingIds, keystones ?? []);
+    return (keystones ?? []).filter((k) => ids.has(k.id));
+  }, [keystones, savedCablingIds]);
 
   const keystonesById = useMemo(() => {
     const map = new Map<string, Keystone>();
@@ -331,6 +341,12 @@ export function RackBuilder({
   // dragover, drop, the held item's outline, and click/Enter — so the
   // outline you see and the placement you get can't disagree.
   function computeDropAt(startU: number, rawMm: number, payload: DragPayload): DropPreview | null {
+    const input = dropInputFor(startU, payload);
+    return input && previewDrop({ ...input, rawMm });
+  }
+
+  // Everything previewDrop needs to know about that shelf and item.
+  function dropInputFor(startU: number, payload: DragPayload): Omit<DropPreviewInput, "rawMm"> | null {
     const placement = placedShelves.find((p) => p.startU === startU);
     const shelf = placement ? shelvesById.get(placement.shelfId) : undefined;
     if (!placement || !shelf || !rackProfile) return null;
@@ -361,8 +377,7 @@ export function RackBuilder({
       if (selfIndex !== -1) existingItems.splice(selfIndex, 1);
     }
 
-    return previewDrop({
-      rawMm,
+    return {
       gridMm: HORIZONTAL_GRID_MM,
       faceWidthMm: faceWidthFor(shelf),
       usableWidthMm: shelf.usableWidthMm,
@@ -372,7 +387,7 @@ export function RackBuilder({
       existingItems,
       needsTray: payload.kind === "device" && isPanel(shelf.id),
       needsMountingGrid: payload.kind === "device" && !!devicesById.get(payload.id)?.board && !shelfHasMountingGrid(shelf.id),
-    });
+    };
   }
 
   // A pointer position over a face bar, in mm from the bar's left edge.
@@ -498,44 +513,24 @@ export function RackBuilder({
     }
     pickedUpFromRef.current = trigger;
     setHeld(payload);
-    setCursor(payload.from ? start : firstOpenSpot(start, payload));
+    const spot = payload.from ? start : firstOpenSpot(start, payload);
+    setCursor(spot ?? start);
+    setNoRoom(spot === null);
   }
 
-  // A new part's cursor starts at the leftmost spot on its shelf that
-  // fits cleanly (or, failing that, that would at least be accepted), so
-  // it doesn't open on red just because something already sits at the
-  // default position. Same previewDrop rules as everything else — it only
-  // decides where the cursor starts, not where anything is allowed.
-  function firstOpenSpot(start: PlacementCursor, payload: DragPayload): PlacementCursor {
-    const shelf = cursorShelves.find((s) => s.startU === start.startU);
-    if (!shelf) return start;
-    // Exact clearance spots first (just clearing the edge or a
-    // neighbour), so a tight layout lands where it fits with no slack;
-    // then the grid, as before.
-    const placement = placedShelves.find((p) => p.startU === start.startU);
-    const shelfDef = placement ? shelvesById.get(placement.shelfId) : undefined;
-    if (placement && shelfDef && rackProfile) {
-      const anchors = clearanceAnchors({
-        usableWidthMm: shelfDef.usableWidthMm,
-        gaps: rackProfile,
-        kind: payload.kind,
-        widthMm: widthOf(payload),
-        existingItems: [
-          ...placement.placedDevices.map((pd) => ({ kind: "device" as const, xPositionMm: pd.xPositionMm ?? 0, widthMm: deviceFaceWidth(pd.deviceId) })),
-          ...(placement.placedKeystones ?? []).map((pk) => ({ kind: "keystone" as const, xPositionMm: pk.xPositionMm, widthMm: keystonesById.get(pk.keystoneId)?.widthMm ?? null })),
-        ],
-      });
-      for (const x of anchors) {
-        if (computeDropAt(start.startU, x, payload)?.status === "ok") return { startU: start.startU, xMm: x };
-      }
+  // A new part's cursor starts at the leftmost spot that fits cleanly, on
+  // the topmost shelf that has one, so it doesn't open on red just because
+  // something already sits at the default position. Null when no shelf has
+  // room: then it does open on red, and the banner says why.
+  function firstOpenSpot(start: PlacementCursor, payload: DragPayload): PlacementCursor | null {
+    const topDown = [...cursorShelves].sort((a, b) => b.startU - a.startU);
+    const below = topDown.filter((s) => s.startU <= start.startU);
+    for (const { startU } of [...below, ...topDown.filter((s) => s.startU > start.startU)]) {
+      const input = dropInputFor(startU, payload);
+      const xMm = input && firstCleanSpot(input);
+      if (xMm !== null) return { startU, xMm };
     }
-    let fallback: PlacementCursor | null = null;
-    for (let x = start.xMm; x <= shelf.faceWidthMm; x += HORIZONTAL_GRID_MM) {
-      const status = computeDropAt(start.startU, x, payload)?.status;
-      if (status === "ok") return { startU: start.startU, xMm: x };
-      if (status === "warning" && !fallback) fallback = { startU: start.startU, xMm: x };
-    }
-    return fallback ?? start;
+    return null;
   }
 
   // The first snap-grid position that clears the face's edge margin —
@@ -1052,6 +1047,57 @@ export function RackBuilder({
             )}
           </section>
 
+          <section className="catalog-section" aria-labelledby="keystone-picker-heading">
+            <h2 id="keystone-picker-heading">Cabling</h2>
+            <p className="section-note">
+              Jacks and cable clips fit the same openings, on a tray's faceplate or a panel. Drag one onto a placed shelf's face — or click it (or press Enter), then click a spot.
+            </p>
+            {!error && keystones === null && <p className="state-message">Loading cabling…</p>}
+            {keystones !== null && pickableKeystones.length === 0 && (
+              <p className="state-message">
+                No cabling picked.{" "}
+                <button type="button" className="link-button" onClick={onOpenCatalog}>
+                  Choose jacks and cable clips in the Catalog
+                </button>{" "}
+                and they'll show up here.
+              </p>
+            )}
+            {pickableKeystones.length > 0 && (
+              <ul className="shelf-picker">
+                {pickableKeystones.map((k) => (
+                  <li key={k.id}>
+                    <div
+                      className="shelf-picker-item shelf-picker-item--draggable"
+                      draggable
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={isHeld("keystone", k.id)}
+                      onDragStart={(e) => handleDragStart(e, "keystone", k.id)}
+                      onDragEnd={handleDragEnd}
+                      onClick={(e) => pickUp({ kind: "keystone", id: k.id, grabOffsetMm: 0 }, e.currentTarget)}
+                      onKeyDown={(e) => handlePickUpKey(e, { kind: "keystone", id: k.id, grabOffsetMm: 0 })}
+                    >
+                      <span className="item-name">
+                        <CategorySwatch category="keystone" />
+                        {k.name}
+                      </span>
+                      <span className="shelf-picker-spec">
+                        {k.widthMm}mm × {k.heightMm}mm{k.stackCount > 1 ? ` each, ${k.stackCount} stacked` : ""}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {pickableKeystones.length > 0 && (
+              <p className="section-note">
+                <button type="button" className="link-button" onClick={onOpenCatalog}>
+                  Add or remove cabling in the Catalog
+                </button>
+              </p>
+            )}
+          </section>
+
           <section className="catalog-section" aria-labelledby="device-picker-heading">
             <h2 id="device-picker-heading">Devices</h2>
             <p className="section-note">
@@ -1105,44 +1151,6 @@ export function RackBuilder({
               </p>
             )}
           </section>
-
-          <section className="catalog-section" aria-labelledby="keystone-picker-heading">
-            <h2 id="keystone-picker-heading">Cabling</h2>
-            <p className="section-note">
-              Jacks and cable clips fit the same openings, on a tray's faceplate or a panel. Drag one onto a placed shelf's face — or click it (or press Enter), then click a spot.
-            </p>
-            {!error && keystones === null && <p className="state-message">Loading keystones…</p>}
-            {keystones !== null && keystones.length === 0 && (
-              <p className="state-message">No keystones in the catalog yet.</p>
-            )}
-            {keystones !== null && keystones.length > 0 && (
-              <ul className="shelf-picker">
-                {keystones.map((k) => (
-                  <li key={k.id}>
-                    <div
-                      className="shelf-picker-item shelf-picker-item--draggable"
-                      draggable
-                      role="button"
-                      tabIndex={0}
-                      aria-pressed={isHeld("keystone", k.id)}
-                      onDragStart={(e) => handleDragStart(e, "keystone", k.id)}
-                      onDragEnd={handleDragEnd}
-                      onClick={(e) => pickUp({ kind: "keystone", id: k.id, grabOffsetMm: 0 }, e.currentTarget)}
-                      onKeyDown={(e) => handlePickUpKey(e, { kind: "keystone", id: k.id, grabOffsetMm: 0 })}
-                    >
-                      <span className="item-name">
-                        <CategorySwatch category="keystone" />
-                        {k.name}
-                      </span>
-                      <span className="shelf-picker-spec">
-                        {k.widthMm}mm × {k.heightMm}mm{k.stackCount > 1 ? ` each, ${k.stackCount} stacked` : ""}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
         </aside>
 
         <div className="builder-workspace">
@@ -1157,6 +1165,12 @@ export function RackBuilder({
               <span>
                 <strong>{held.from ? "Moving" : "Placing"} {nameOf(held)}.</strong> Click a spot on a shelf, or use ←/→ to
                 move (Shift for 10mm), ↑/↓ to change shelf, Enter to place{held.from ? ", Delete to remove" : ""}.
+                {noRoom && !held.from && (
+                  <span className="holding-banner-no-room">
+                    {" "}
+                    No shelf you've placed has enough open space for it. Make room, or add another shelf.
+                  </span>
+                )}
               </span>
               <button type="button" className="generate-faceplate-button" onClick={() => dropHeld("Cancelled.")}>
                 Cancel

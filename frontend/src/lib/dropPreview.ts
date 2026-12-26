@@ -101,7 +101,7 @@ export function previewDrop(input: DropPreviewInput): DropPreview {
   if (usableWidthMm !== null && endX !== null && endX > usableWidthMm + EPS) {
     return {
       xPositionMm: x,
-      status: "warning",
+      status: "blocked", // nothing can make this fit, unlike a gap that's a little tight
       reason: `Won't fit — ends at ${endX}mm, past the ${usableWidthMm}mm usable width`,
     };
   }
@@ -129,4 +129,17 @@ export function previewDrop(input: DropPreviewInput): DropPreview {
   }
 
   return { xPositionMm: x, status: "ok", reason: null };
+}
+
+// The leftmost spot where the item fits with every gap it needs, or null
+// when there isn't one. Exact clearance spots first (just clearing the
+// edge or a neighbour), so a tight layout lands where it fits with no
+// slack; then the grid. Never a flagged spot: someone may choose to put a
+// thing too close, but the planner doesn't choose it for them.
+export function firstCleanSpot(input: Omit<DropPreviewInput, "rawMm">): number | null {
+  const isClean = (x: number) => previewDrop({ ...input, rawMm: x }).status === "ok";
+  const anchor = clearanceAnchors(input).find(isClean);
+  if (anchor !== undefined) return anchor;
+  for (let x = 0; x <= input.faceWidthMm; x += input.gridMm) if (isClean(x)) return x;
+  return null;
 }

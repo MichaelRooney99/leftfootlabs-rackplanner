@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CategorySwatch } from "../components/CategorySwatch";
 import { fetchDevices, fetchKeystones, fetchShelves, type Device, type DeviceCategory, type Keystone, type Shelf } from "../lib/api";
 import { isPanel } from "../lib/trayFit";
-import { countSelected, offeredShelfIds } from "../lib/buildSelection";
+import { countSelected, offeredCablingIds, offeredShelfIds } from "../lib/buildSelection";
 import { groupByCategory, matchesQuery, type CategoryGroup } from "../lib/catalogSearch";
 
 // Replaces DeviceLibrary.tsx's placeholder, which only ever proved the API
@@ -25,6 +25,9 @@ interface LibraryProps {
   // yet (then the standard ones — the leftfootLabs trays — are offered).
   savedShelfIds: Set<string> | null;
   onToggleShelf: (shelfId: string, offered: Set<string>) => void;
+  // The same for cabling, which starts with the keystone jacks.
+  savedCablingIds: Set<string> | null;
+  onToggleCabling: (keystoneId: string, offered: Set<string>) => void;
 }
 
 // How many in a category are picked, after its total: "(2)" on screen,
@@ -50,13 +53,15 @@ export function Library({
   onUndoClearDevices,
   savedShelfIds,
   onToggleShelf,
+  savedCablingIds,
+  onToggleCabling,
 }: LibraryProps) {
   const [shelves, setShelves] = useState<Shelf[] | null>(null);
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [keystones, setKeystones] = useState<Keystone[] | null>(null);
-  // Categories the visitor has folded shut. Not saved: every visit starts
-  // with everything open.
-  const [collapsed, setCollapsed] = useState<Set<DeviceCategory>>(new Set());
+  // Categories the visitor has opened. Not saved: every visit starts with
+  // them all folded, so the whole catalog fits on a screen or two.
+  const [opened, setOpened] = useState<Set<DeviceCategory | "cabling">>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
@@ -74,6 +79,8 @@ export function Library({
   // catalog only lists what can be picked.
   const listedShelves = shelves?.filter((s) => !s.isRetired) ?? null;
   const offered = shelves ? offeredShelfIds(savedShelfIds, shelves) : new Set<string>();
+
+  const offeredCabling = offeredCablingIds(savedCablingIds, keystones ?? []);
 
   // The rack kit is a product record, not something you place on a shelf,
   // so the Catalog doesn't list it. It stays in the data (and the API).
@@ -97,12 +104,12 @@ export function Library({
 
   // A search opens every category it matches, whatever was folded.
   const searching = query.trim() !== "";
-  const isOpen = (category: DeviceCategory) => searching || !collapsed.has(category);
-  const setOpen = (category: DeviceCategory, open: boolean) =>
-    setCollapsed((prev) => {
+  const isOpen = (category: DeviceCategory) => searching || opened.has(category);
+  const setOpen = (category: DeviceCategory | "cabling", open: boolean) =>
+    setOpened((prev) => {
       const next = new Set(prev);
-      if (open) next.delete(category);
-      else next.add(category);
+      if (open) next.add(category);
+      else next.delete(category);
       return next;
     });
   const selectedIn = (c: CategoryGroup) =>
@@ -184,6 +191,66 @@ export function Library({
             </tbody>
           </table>
         )}
+      </section>
+
+      <section className="catalog-section" aria-labelledby="cabling-heading">
+        <details
+          className="catalog-category"
+          open={opened.has("cabling")}
+          onToggle={(e) => setOpen("cabling", e.currentTarget.open)}
+        >
+          <summary className="catalog-category-summary">
+            <h2 id="cabling-heading" className="catalog-category-heading">
+              <CategorySwatch category="keystone" />
+              Cabling{" "}
+              <span className="catalog-group-count">
+                {keystones?.length ?? 0} part{keystones?.length === 1 ? "" : "s"}
+              </span>
+              <SelectedCount count={offeredCabling.size} />
+            </h2>
+          </summary>
+          <p className="section-note">
+            Snap-in keystone jacks sit in a faceplate beside your devices, or fill a panel to make a patch panel. A cable
+            clip (a D-ring that snaps shut) fits the same opening and holds a bundle of cables behind it. Every one shares
+            the same standard opening; the plate prints a cage for each. Tick the ones you use to make them available on the
+            Build page; until you pick, the jacks are. Your picks are saved in this browser.
+          </p>
+          {!error && keystones === null && <p className="state-message">Loading cabling…</p>}
+          {keystones !== null && keystones.length > 0 && (
+            <table className="spec-table" aria-labelledby="cabling-heading">
+              <thead>
+                <tr>
+                  <th className="select-col">In build</th>
+                  <th>Name</th>
+                  <th className="numeric">Width (mm)</th>
+                  <th className="numeric">Height (mm)</th>
+                  <th className="numeric">Openings</th>
+                </tr>
+              </thead>
+              <tbody>
+                {keystones.map((k) => (
+                  <tr key={k.id}>
+                    <td className="select-col">
+                      <input
+                        type="checkbox"
+                        className="build-select"
+                        checked={offeredCabling.has(k.id)}
+                        onChange={() => onToggleCabling(k.id, offeredCabling)}
+                        aria-label={`Use ${k.name} in my build`}
+                      />
+                    </td>
+                    <td>
+                      <span className="item-name">{k.name}</span>
+                    </td>
+                    <td className="numeric">{k.widthMm}</td>
+                    <td className="numeric">{k.heightMm}</td>
+                    <td className="numeric">{k.stackCount}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </details>
       </section>
 
       <section className="catalog-section" aria-labelledby="devices-heading">
@@ -367,41 +434,6 @@ export function Library({
             })}
           </details>
         ))}
-      </section>
-
-      <section className="catalog-section" aria-labelledby="keystones-heading">
-        <h2 id="keystones-heading">Cabling</h2>
-        <p className="section-note">
-          Snap-in jacks that sit in a faceplate beside your devices, or fill a panel to make a patch panel. A cable clip (a
-          D-ring that snaps shut) fits the same opening and holds a bundle of cables behind it. All of them are always available on the Build page, so there's
-          nothing to pick here. Every one shares the same standard opening; the plate prints a cage for each.
-        </p>
-        {!error && keystones === null && <p className="state-message">Loading keystones…</p>}
-        {keystones !== null && keystones.length === 0 && <p className="state-message">No keystones in the catalog yet.</p>}
-        {keystones !== null && keystones.length > 0 && (
-          <table className="spec-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th className="numeric">Width (mm)</th>
-                <th className="numeric">Height (mm)</th>
-                <th className="numeric">Openings</th>
-              </tr>
-            </thead>
-            <tbody>
-              {keystones.map((k) => (
-                <tr key={k.id}>
-                  <td>
-                    <span className="item-name">{k.name}</span>
-                  </td>
-                  <td className="numeric">{k.widthMm}</td>
-                  <td className="numeric">{k.heightMm}</td>
-                  <td className="numeric">{k.stackCount}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
       </section>
     </>
   );

@@ -1,5 +1,5 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { useBuildSelection, useShelfSelection } from "./lib/buildSelection";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useBuildSelection, useCablingSelection, useShelfSelection } from "./lib/buildSelection";
 import { powerSummary, type PowerSummary } from "./lib/power";
 import { Library } from "./pages/Library";
 import { Power } from "./pages/Power";
@@ -17,11 +17,17 @@ function sharedLayoutIdFromUrl(): string | null {
   return new URLSearchParams(window.location.search).get("layout");
 }
 
+function scrollToTop() {
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+}
+
 export default function App() {
   const [sharedId] = useState<string | null>(sharedLayoutIdFromUrl);
   const [view, setView] = useState<View>(sharedId ? "shared" : "build");
   const buildSelection = useBuildSelection();
   const shelfSelection = useShelfSelection();
+  const cablingSelection = useCablingSelection();
   // The rack lives in RackBuilder, which reports its power draw here so
   // the Power page can show it.
   const [power, setPower] = useState<PowerSummary>(() => powerSummary([], new Map()));
@@ -32,6 +38,11 @@ export default function App() {
   const scrollPositions = useRef<Partial<Record<View, number>>>({});
   const showView = useCallback(
     (next: View) => {
+      // Pressing the page you're already on goes back to its top.
+      if (next === view) {
+        scrollToTop();
+        return;
+      }
       scrollPositions.current[view] = window.scrollY;
       setView(next);
     },
@@ -42,6 +53,15 @@ export default function App() {
     // from scrollTo, and React would try to run it as the effect's cleanup.
     window.scrollTo(0, scrollPositions.current[view] ?? 0);
   }, [view]);
+
+  // "Top" shows in the nav once there's a good way to scroll back.
+  const [scrolledDown, setScrolledDown] = useState(false);
+  useEffect(() => {
+    const check = () => setScrolledDown(window.scrollY > window.innerHeight * 0.75);
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    return () => window.removeEventListener("scroll", check);
+  }, []);
 
   // Switches page and moves focus to its nav button. For links inside a
   // page: the one just pressed is about to be hidden, which would
@@ -64,8 +84,21 @@ export default function App() {
           Power
         </button>
         {sharedId && (
-          <button type="button" className={view === "shared" ? "active" : ""} onClick={() => showView("shared")}>
+          <button type="button" id="view-shared" className={view === "shared" ? "active" : ""} onClick={() => showView("shared")}>
             Shared layout
+          </button>
+        )}
+        {scrolledDown && (
+          <button
+            type="button"
+            className="view-nav-top"
+            onClick={() => {
+              // This button goes away at the top, so focus moves to the page's own.
+              document.getElementById(`view-${view}`)?.focus({ preventScroll: true });
+              scrollToTop();
+            }}
+          >
+            <span aria-hidden="true">↑</span> Top<span className="sr-only"> of page</span>
           </button>
         )}
       </nav>
@@ -76,6 +109,7 @@ export default function App() {
         <RackBuilder
           selectedDeviceIds={buildSelection.selected}
           savedShelfIds={shelfSelection.saved}
+          savedCablingIds={cablingSelection.saved}
           onOpenCatalog={() => showView("catalog")}
           onPowerChange={setPower}
           onOpenPower={() => openView("power")}
@@ -91,6 +125,8 @@ export default function App() {
           onUndoClearDevices={buildSelection.undoClear}
           savedShelfIds={shelfSelection.saved}
           onToggleShelf={shelfSelection.toggle}
+          savedCablingIds={cablingSelection.saved}
+          onToggleCabling={cablingSelection.toggle}
         />
       </div>
       {view === "power" && <Power summary={power} onOpenBuild={() => openView("build")} />}

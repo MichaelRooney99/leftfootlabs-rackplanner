@@ -308,6 +308,12 @@ a {
   margin-bottom: 1.5rem;
 }
 
+.save-share + .save-share-note {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  margin: -0.75rem 0 1.5rem;
+}
+
 .layout-name-input {
   flex: 1;
   background: var(--panel);
@@ -1065,6 +1071,12 @@ a {
   margin-bottom: 1rem;
 }
 
+.stat-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
 .stat-card {
   display: flex;
   flex-direction: column;
@@ -1110,6 +1122,109 @@ a {
   font-size: 0.8rem;
   color: var(--accent-slate);
   text-decoration: underline;
+}
+
+.stat-card-detail {
+  font-size: 0.9rem;
+}
+
+.print-time {
+  white-space: nowrap;
+}
+
+.print-time svg {
+  vertical-align: -0.12em;
+  margin-right: 0.3em;
+  color: var(--text-dim);
+}
+
+/* Filament page. Sizes share the electric bill's result styles. */
+.filament-result {
+  margin: 0.75rem 0 1rem;
+}
+
+.filament-price {
+  margin: 1.5rem 0;
+}
+
+.filament-table {
+  margin-bottom: 1.25rem;
+}
+
+.filament-table .filament-unit th {
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: left;
+  color: var(--text);
+  background: var(--panel);
+}
+
+.filament-table tr.is-printed td {
+  color: var(--text-dim);
+}
+
+.filament-table .filament-printed {
+  text-align: center;
+}
+
+/* The whole square is the target, not just the small box. */
+.filament-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 1.75rem;
+  cursor: pointer;
+}
+
+.filament-check input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--accent-amber);
+  cursor: pointer;
+}
+
+.filament-check input:focus-visible {
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 2px;
+}
+
+#filament-total-heading ~ .section-note {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  max-width: 65ch;
+}
+
+@media (max-width: 560px) {
+  /* The total cost is above the table; the clocks are only decoration. */
+  .filament-cost,
+  .filament-table .print-time svg {
+    display: none;
+  }
+
+  .filament-table th,
+  .filament-table td {
+    padding-left: 0.4rem;
+    padding-right: 0.4rem;
+  }
+
+  .stat-cards {
+    flex: 1 1 100%;
+  }
+
+  .stat-card {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .view-nav {
+    gap: 0.25rem;
+  }
+
+  .view-nav button {
+    margin-right: 0.6rem;
+  }
 }
 
 /* Power page */

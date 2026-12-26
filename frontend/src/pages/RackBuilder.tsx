@@ -28,6 +28,10 @@ import { PartsLicense } from "../components/PartsLicense";
 import { CategorySwatch, categoryColorClass, type ColorKey } from "../components/CategorySwatch";
 import { offeredCablingIds, offeredShelfIds } from "../lib/buildSelection";
 import { formatWatts, powerSummary, type PowerSummary } from "../lib/power";
+import { filamentParts, filamentSummary, type FilamentSummary } from "../lib/filament";
+import { usePlateEstimates } from "../lib/usePlateEstimates";
+import { PrintTime } from "../components/PrintTime";
+import { knownPartsOnly, loadSavedRack, RACK_SIZE_OPTIONS, saveRack, type SavedRack } from "../lib/savedRack";
 import { lazy, Suspense } from "react";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 
@@ -43,7 +47,6 @@ const FaceplatePreview = lazy(() =>
   import("../components/FaceplatePreview").then((m) => ({ default: m.FaceplatePreview }))
 );
 
-const RACK_SIZE_OPTIONS = [5, 8, 10] as const;
 // Drops and clicks snap to 0.5mm. It was 2mm, but a real layout — an
 // M920q beside a stacked keystone pair on the 208mm tray face — fits with
 // zero slack (2.5 + 16 + 8 + 179 + 2.5 = 208), and only lands exactly on
@@ -108,6 +111,12 @@ interface RackBuilderProps {
   // Power page can show the breakdown.
   onPowerChange: (summary: PowerSummary) => void;
   onOpenPower: () => void;
+  // The same for the Filament page. What's marked as already printed belongs
+  // to the rack, so it's saved and cleared with it, but that page changes it.
+  onFilamentChange: (summary: FilamentSummary) => void;
+  onOpenFilament: () => void;
+  printed: ReadonlySet<string>;
+  onPrintedChange: (printed: ReadonlySet<string>) => void;
   // False while another page is in view. The page stays mounted (so the
   // build survives), but nothing it holds should keep reacting to keys.
   active: boolean;
@@ -120,6 +129,10 @@ export function RackBuilder({
   onOpenCatalog,
   onPowerChange,
   onOpenPower,
+  onFilamentChange,
+  onOpenFilament,
+  printed,
+  onPrintedChange,
   active,
 }: RackBuilderProps) {
   const [shelves, setShelves] = useState<Shelf[] | null>(null);
@@ -127,10 +140,14 @@ export function RackBuilder({
   const [keystones, setKeystones] = useState<Keystone[] | null>(null);
   const [rackProfile, setRackProfile] = useState<RackProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [rackSizeU, setRackSizeU] = useState<number>(5);
-  const [placedShelves, setPlacedShelves] = useState<PlacedShelf[]>([]);
+  // Picks up where the last visit left off (see lib/savedRack.ts).
+  const [restored] = useState(loadSavedRack);
+  const [rackSizeU, setRackSizeU] = useState<number>(restored.rackSizeU);
+  const [placedShelves, setPlacedShelves] = useState<PlacedShelf[]>(restored.placedShelves);
+  // What "Clear rack" took away, until it's undone or something new is placed.
+  const [cleared, setCleared] = useState<SavedRack | null>(null);
   const [selection, setSelection] = useState<Selection>(null);
-  const [layoutName, setLayoutName] = useState("");
+  const [layoutName, setLayoutName] = useState(restored.name);
   const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
   const [generationState, setGenerationState] = useState<GenerationState>({ status: "idle" });
   const [previewCollapsed, setPreviewCollapsed] = useState(false);
@@ -159,6 +176,15 @@ export function RackBuilder({
   const [focusAfterDeleteU, setFocusAfterDeleteU] = useState<number | null>(null);
   const faceplatePanelRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    saveRack({ rackSizeU, name: layoutName, placedShelves, printed: [...printed] });
+  }, [rackSizeU, layoutName, placedShelves, printed]);
+
+  // Undoing would replace anything placed since, so the offer ends there.
+  useEffect(() => {
+    if (placedShelves.length > 0) setCleared(null);
+  }, [placedShelves]);
+
   // Any change to the layout makes an already-generated faceplate stale —
   // without this, you could generate, drag in another keystone, and still
   // download the old STL with no hint that it no longer matches the rack.
@@ -184,6 +210,7 @@ export function RackBuilder({
         setDevices(deviceData);
         setKeystones(keystoneData);
         setRackProfile(rackProfileData);
+        setPlacedShelves((current) => knownPartsOnly(current, shelfData, deviceData, keystoneData));
       })
       .catch((err) => setError(err.message));
   }, []);
@@ -226,6 +253,13 @@ export function RackBuilder({
     return map;
   }, [keystones]);
 
+  const plateEstimates = usePlateEstimates(placedShelves, shelvesById, devicesById, keystonesById);
+  const filament = useMemo(
+    () => filamentSummary(filamentParts(placedShelves, devicesById, keystonesById, plateEstimates), printed),
+    [placedShelves, devicesById, keystonesById, plateEstimates, printed]
+  );
+  useEffect(() => onFilamentChange(filament), [filament, onFilamentChange]);
+
   const validation = useMemo(() => {
     if (!rackProfile) return null;
     return validateLayoutClient(rackSizeU, placedShelves, shelvesById, devicesById, keystonesById, rackProfile);
@@ -259,6 +293,26 @@ export function RackBuilder({
     }
     setError(null);
     setRackSizeU(newSize);
+  }
+
+  function clearRack() {
+    dropHeld(null);
+    setCleared({ rackSizeU, name: layoutName, placedShelves, printed: [...printed] });
+    setPlacedShelves([]);
+    setLayoutName("");
+    setSaveState({ status: "idle" });
+    setError(null);
+    onPrintedChange(new Set());
+    setAnnouncement("Rack cleared.");
+  }
+
+  function undoClear() {
+    if (!cleared) return;
+    setRackSizeU(cleared.rackSizeU);
+    setPlacedShelves(cleared.placedShelves);
+    setLayoutName(cleared.name);
+    onPrintedChange(new Set(cleared.printed));
+    setAnnouncement("Rack brought back.");
   }
 
   function placeSelectedShelfAt(startU: number) {
@@ -972,13 +1026,25 @@ export function RackBuilder({
             its face — or click one and then click a spot. Move a placed item the same way.
           </p>
         </header>
-        <button type="button" className="stat-card" onClick={onOpenPower}>
-          <span className="stat-card-label">Estimated watts</span>{" "}
-          <span className="stat-card-value">
-            {formatWatts(power.totalWatts)} <span className="stat-card-unit">W</span>
-          </span>{" "}
-          <span className="stat-card-link">See the breakdown</span>
-        </button>
+        <div className="stat-cards">
+          <button type="button" className="stat-card" onClick={onOpenPower}>
+            <span className="stat-card-label">Estimated watts</span>{" "}
+            <span className="stat-card-value">
+              {formatWatts(power.totalWatts)} <span className="stat-card-unit">W</span>
+            </span>{" "}
+            <span className="stat-card-link">See the breakdown</span>
+          </button>
+          <button type="button" className="stat-card" onClick={onOpenFilament}>
+            <span className="stat-card-label">Filament to print</span>{" "}
+            <span className="stat-card-value">
+              {filament.toPrint.grams} <span className="stat-card-unit">g</span>
+            </span>{" "}
+            <span className="stat-card-detail">
+              <PrintTime minutes={filament.toPrint.minutes} />
+            </span>{" "}
+            <span className="stat-card-link">See each part</span>
+          </button>
+        </div>
       </div>
 
       {error && <p className="state-message error">{error}</p>}
@@ -1001,6 +1067,12 @@ export function RackBuilder({
                 </option>
               ))}
             </select>
+            {/* One button that changes its words, so keyboard focus stays on it. */}
+            {(placedShelves.length > 0 || cleared) && (
+              <button type="button" className="link-button" onClick={cleared ? undoClear : clearRack}>
+                {cleared ? "Undo clear" : "Clear rack"}
+              </button>
+            )}
           </div>
 
           <section className="catalog-section" aria-labelledby="shelf-picker-heading">
@@ -1317,6 +1389,10 @@ export function RackBuilder({
               {saveState.status === "saving" ? "Saving…" : "Save & Share"}
             </button>
           </div>
+
+          <p className="section-note save-share-note">
+            Your rack is kept in this browser as you work. Save &amp; Share makes a link anyone can open.
+          </p>
 
           {saveState.status === "saved" && (
             <p className="state-message save-success">

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useBuildSelection, useCablingSelection, useShelfSelection } from "./lib/buildSelection";
 import { powerSummary, type PowerSummary } from "./lib/power";
+import { filamentSummary, type FilamentSummary } from "./lib/filament";
+import { loadSavedRack } from "./lib/savedRack";
+import { Filament } from "./pages/Filament";
 import { Library } from "./pages/Library";
 import { Power } from "./pages/Power";
 import { RackBuilder } from "./pages/RackBuilder";
 import { SharedLayoutView } from "./pages/SharedLayoutView";
 
-type View = "build" | "catalog" | "power" | "shared";
+type View = "build" | "catalog" | "power" | "filament" | "shared";
 
 // A shared-layout link is just ?layout=<id> — read once on load to pick
 // the initial view, not a real router. Switching to Build/Catalog after
@@ -31,6 +34,12 @@ export default function App() {
   // The rack lives in RackBuilder, which reports its power draw here so
   // the Power page can show it.
   const [power, setPower] = useState<PowerSummary>(() => powerSummary([], new Map()));
+
+  const [filament, setFilament] = useState<FilamentSummary>(() => filamentSummary([], new Set()));
+  const [printed, setPrinted] = useState<ReadonlySet<string>>(() => new Set(loadSavedRack().printed));
+  // Only marks for parts still in the rack are kept, so old ones don't pile up.
+  const togglePrinted = (key: string) =>
+    setPrinted((current) => new Set(filament.parts.map((p) => p.key).filter((k) => (k === key ? !current.has(k) : current.has(k)))));
 
   // Each page keeps its own scroll position. They share one window, and with
   // the nav always in reach, switching from halfway down one page would
@@ -83,6 +92,9 @@ export default function App() {
         <button type="button" id="view-power" className={view === "power" ? "active" : ""} onClick={() => showView("power")}>
           Power
         </button>
+        <button type="button" id="view-filament" className={view === "filament" ? "active" : ""} onClick={() => showView("filament")}>
+          Filament
+        </button>
         {sharedId && (
           <button type="button" id="view-shared" className={view === "shared" ? "active" : ""} onClick={() => showView("shared")}>
             Shared layout
@@ -113,6 +125,10 @@ export default function App() {
           onOpenCatalog={() => showView("catalog")}
           onPowerChange={setPower}
           onOpenPower={() => openView("power")}
+          onFilamentChange={setFilament}
+          onOpenFilament={() => openView("filament")}
+          printed={printed}
+          onPrintedChange={setPrinted}
           active={view === "build"}
         />
       </div>
@@ -130,6 +146,9 @@ export default function App() {
         />
       </div>
       {view === "power" && <Power summary={power} onOpenBuild={() => openView("build")} />}
+      {view === "filament" && (
+        <Filament summary={filament} printed={printed} onTogglePrinted={togglePrinted} onOpenBuild={() => openView("build")} />
+      )}
       {view === "shared" && sharedId && <SharedLayoutView layoutId={sharedId} />}
     </>
   );

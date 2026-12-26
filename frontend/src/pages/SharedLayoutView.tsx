@@ -119,7 +119,7 @@ export function SharedLayoutView({ layoutId }: { layoutId: string }) {
         <h1>{layout.name}</h1>
         <p>
           {layout.rackSizeU}U rack, saved {new Date(layout.createdAt).toLocaleDateString()}. This is a
-          read-only view of a saved layout — building your own starts fresh from the Build tab.
+          read-only view of a saved layout — your own rack is on the Build tab.
         </p>
       </header>
       <div className="rack-elevation">{rows}</div>

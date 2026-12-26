@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-26 — Racks that survive a refresh, and a Filament page
+
+### Summary
+The rack being built is kept in the browser, and the planner says how much
+filament and print time it takes.
+
+### Added
+- **Saved rack:** the layout, its name and its size come back after a refresh or
+  a closed tab. Clear rack starts over, and can be undone until something new is
+  placed.
+- **Filament page,** with a card on the Build page: weight, print time and cost
+  for every printed part. Parts already printed can be ticked off. Changing a
+  faceplate's layout unticks it, since it's a new plate.
+
+### Changed
+- On a phone, the Build page's two cards sit side by side and the tabs are
+  closer together.
+
+### Investigated
+- **Estimating from three slices alone** would have meant guessing at the other
+  16 fixed parts. A second slicer, matched to those three, sliced all of them
+  instead. A test fails if a part's STL changes without being sliced again.
+
 ## 2026-12-26 — Licenses
 
 ### Summary

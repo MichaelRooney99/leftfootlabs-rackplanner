@@ -130,7 +130,24 @@ an M3 insert. The plate's STL never includes them.
 Each device category has its own color, the same on the Build, Catalog
 and Power pages. Names always sit beside the colors.
 
-The Build page shows the rack's estimated watts as you place things.
+The rack you're building is kept in your browser, so a refresh or a closed
+tab doesn't lose it. Clear rack starts over, with an undo. Save & Share is
+separate: it makes a link to a copy that never changes.
+
+The Build page shows how much filament and print time the rack takes.
+Clicking it opens the Filament page: every faceplate, panel, tray, carrier
+plate and cable clip, shelf by shelf, with its weight, time and cost at your
+price per kg (starts at $20). Parts you already have can be ticked off, so
+the totals are what's left to print.
+
+Those numbers are for 0.2mm layers, 2 walls and 15% infill. Three parts were
+sliced with a real printer's settings, and a second slicer matched to them
+(within 2% on weight and 3% on time) sliced the rest. A faceplate or panel is
+different for every layout, so it's estimated from its volume and surface,
+within 2% on weight and 6% on time of the 18 plates sliced to check it. Your
+own slicer has the final number.
+
+The Build page also shows the rack's estimated watts as you place things.
 Clicking it opens the Power page: the total, each device's share as one
 stacked bar, and a table of every device. The numbers are closer to the
 most the rack would draw than to an everyday average.

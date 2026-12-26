@@ -24,6 +24,7 @@ import { edgeMarginFor } from "../lib/faceGaps";
 import { FACEPLATE_HEIGHT, isPanel, TRAY_HEIGHT, trayDepthOf, trayDownloadPath } from "../lib/trayFit";
 import { placedCarrierPlates, type PlacedCarrierPlate } from "../lib/carrierPlateFit";
 import { isCableClip, type KeystoneOpening } from "../lib/cableClip";
+import { PartsLicense } from "../components/PartsLicense";
 import { CategorySwatch, categoryColorClass, type ColorKey } from "../components/CategorySwatch";
 import { offeredCablingIds, offeredShelfIds } from "../lib/buildSelection";
 import { formatWatts, powerSummary, type PowerSummary } from "../lib/power";
@@ -1045,6 +1046,9 @@ export function RackBuilder({
                 })}
               </ul>
             )}
+            <p className="section-note">
+              <PartsLicense />
+            </p>
           </section>
 
           <section className="catalog-section" aria-labelledby="keystone-picker-heading">
@@ -1236,6 +1240,9 @@ export function RackBuilder({
                       <PrintListItem key={line.label} line={line} />
                     ))}
                   </ul>
+                  <p className="faceplate-fit-note">
+                    <PartsLicense />
+                  </p>
                 </section>
               )}
               {generatedIsPanel ? (

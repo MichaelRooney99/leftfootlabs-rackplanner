@@ -1,5 +1,50 @@
 # Changelog
 
+## 2026-12-26 — Licenses
+
+### Summary
+The code and the printable parts have licenses now. Both are free for
+noncommercial use.
+
+### Added
+- **Code:** PolyForm Noncommercial 1.0.0, in `LICENSE.md`.
+- **Parts:** CC BY-NC-SA 4.0, served beside the STLs. It covers generated
+  faceplates and panels too. Two extra permissions: a print shop may charge to
+  print a copy for someone who asked for it, and a business may use the parts
+  in its own racks. Neither allows reselling.
+- A short license note on the Build page, under the shelves and the print list.
+
+### Investigated
+- The turned keystone openings (below) passed a test print: Ethernet and HDMI
+  jacks go in latch up with the port clear, and so does the cable clip.
+
+## 2026-12-25 — Panels, cable clips, and a preview that shows every part
+
+### Summary
+The planner makes a flat panel and a cable clip, and the 3D preview shows where
+each printed part goes. Keystone openings were upside down and are fixed.
+
+### Added
+- **Panel:** a flat 1U part that bolts to the posts, front or back. A patch
+  panel with keystones, a blank cover without. It takes no devices.
+- **Cable clips** that snap into a keystone opening, single or as a stacked
+  pair. The plate is cut the same as for a jack.
+- **Preview:** cable clips in place, and carrier plates on a see-through tray
+  with a screw at each foothold that needs an insert. Front and Back buttons.
+- **Cabling** is a category to pick in the Catalog. It starts with the jacks.
+- "Top" in the nav on long pages. Pressing the page you're on does the same.
+
+### Changed
+- The faceplate download is the first line of the print list. The big Download
+  STL button is gone, since it read as "download everything".
+- Catalog categories start folded.
+
+### Fixed
+- **Keystone openings are turned 180 degrees**, so jacks go in latch up. Plates
+  printed before this still work latch down.
+- An item too wide for the space left could still be placed. It's refused now.
+- Picking up a part could start it closer to its neighbor than the minimum gap.
+
 ## 2026-12-24 (night) — A color for each category, and a UPS drawing
 
 ### Summary

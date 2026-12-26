@@ -270,3 +270,18 @@ Deployed by Ansible (`rack_planner_deploy.yml`) to a dedicated unprivileged
 LXC on Dega (`10.10.20.56`, VLAN 20), tunneled to `planner.leftfootlabs.com`
 through its own Cloudflare tunnel. A failed build rolls back to the
 previous commit and marks the run failed.
+
+## License
+
+Free for noncommercial use. The code and the printable parts have separate
+licenses:
+
+- **Code:** [PolyForm Noncommercial 1.0.0](LICENSE.md)
+- **Printable parts** (the STLs in `frontend/public/downloads/`, and the
+  faceplates and panels the planner generates):
+  [CC BY-NC-SA 4.0](frontend/public/downloads/LICENSE.txt), with two extra
+  permissions. A print shop may charge to print a copy for someone who asked
+  for it, and a business may use the parts in its own racks.
+
+To ask about selling or any other use, reach out through
+[michaelrooney.dev](https://michaelrooney.dev).

@@ -117,8 +117,10 @@ clip's place later. A clip goes in heel first (there's a footprint on its
 face) until the toes click; pressing the toes from the front lets it out.
 It's one ready-made STL, on the print list with a count.
 
-The 3D preview opens from the front, with a Back button. It shows the clips
-where they'll sit, in their own color, but the plate's STL never includes them.
+The 3D preview opens from the front, with a Back button. It shows the other
+parts where they'll sit, each in its own color: clips in their openings, and
+carrier plates on a see-through tray, with a screw at each foothold that needs
+an M3 insert. The plate's STL never includes them.
 
 Each device category has its own color, the same on the Build, Catalog
 and Power pages. Names always sit beside the colors.

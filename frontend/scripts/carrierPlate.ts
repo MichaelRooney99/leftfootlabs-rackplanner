@@ -1,5 +1,5 @@
 import type { Manifold as ManifoldT } from "manifold-3d";
-import { GRID_BOSS_DIAMETER, loadManifold } from "./trayGeometry";
+import { loadManifold } from "./trayGeometry";
 import {
   BOARD_LAYOUTS,
   LATTEPANDA_3_DELTA,
@@ -21,7 +21,11 @@ import {
   standInDownloadPath,
   type BoardLayout,
 } from "../src/lib/boardLayouts";
-import { BOARD_FACEPLATE_GAP_MM, PLATE_THICKNESS } from "../src/lib/boardFootprint";
+import { PLATE_THICKNESS } from "../src/lib/boardFootprint";
+import {
+  BOARD_FACEPLATE_GAP, BOARD_FRONT_Y, PLATE_FRAME, PLATE_SLOT_LENGTH, PLATE_SLOT_WIDTH, WINDOW_MARGIN,
+  footholdUnder, holeCentres, plateScrewRows, plateSlotHalfTravel, plateSlotRows, plateSlots, railStripRects, type PlateSlot,
+} from "../src/lib/carrierPlateFit";
 import { FACEPLATE_THICKNESS, GRID_FIRST_ROW_Y, GRID_PITCH_X, GRID_PITCH_Y, GRID_TOP_Z } from "../src/lib/trayFit";
 
 // Carrier plates: how a bare board (a Raspberry Pi, a dev kit, a small
@@ -55,29 +59,17 @@ export { LATTEPANDA_3_DELTA, LATTEPANDA_ALPHA, LATTEPANDA_IOTA, LATTEPANDA_SIGMA
 // geometry library.
 export { carrierPlateDownloadPath, standInDownloadPath };
 export { PLATE_THICKNESS };
+// Where the slots run and which footholds they reach, shared with the preview.
+export {
+  BOARD_FACEPLATE_GAP, BOARD_FRONT_Y, PLATE_FRAME, PLATE_SLOT_LENGTH, PLATE_SLOT_WIDTH, WINDOW_MARGIN,
+  footholdUnder, plateScrewRows, plateSlotHalfTravel, plateSlotRows, plateSlots, railStripRects,
+};
+export type { PlateSlot };
 // For an M2.5 heat-set insert. Provisional: no M2.5 inserts are in hand
 // yet — this is the M3 coupon's result scaled to a typical M2.5 insert
 // (3.5mm OD), to be settled by a coupon of its own.
 export const BOARD_PILOT_DIAMETER = 3.2;
 export const BOARD_PILOT_DEPTH = 4.8;
-// M3 clearance through the plate.
-export const PLATE_SLOT_WIDTH = 3.4;
-// The shortest a slot can be: two neighbouring footholds edge to edge,
-// from the left side of one boss to the right side of the next (25.7 + 9
-// = 34.7mm), so a foothold lands in it wherever the board sits. A slot
-// exactly one column long fitted the bosses on paper but was too tight in
-// print once inserts were pressed in.
-export const PLATE_SLOT_LENGTH = GRID_PITCH_X + GRID_BOSS_DIAMETER;
-// The slots actually run to PLATE_FRAME from the plate's sides (50mm on a
-// Pi). Their 45° insert channels (below) close round the slot's ends, so
-// the longer the slot, the less of the plate's underside can land on a
-// proud insert, and nowhere does the channel's roof go flat: a flat roof
-// past the end of a shorter slot printed as spaghetti.
-export function plateSlotHalfTravel(board: BoardLayout): number {
-  const travel = board.widthMm / 2 - PLATE_FRAME - PLATE_SLOT_WIDTH / 2; // slot end-circle centres
-  if (2 * travel + PLATE_SLOT_WIDTH < PLATE_SLOT_LENGTH) throw new Error(`${board.id} is too narrow for a ${PLATE_SLOT_LENGTH}mm slot.`);
-  return travel;
-}
 // A channel in the plate's underside along each slot, wider than an M3
 // insert and narrower than the boss it's pressed into. Inserts pressed by
 // hand stand a little proud of their bosses, by differing amounts, and a
@@ -98,10 +90,6 @@ export function plateSlotHalfTravel(board: BoardLayout): number {
 // 0.5mm at its outer edge, more towards the screw.
 export const INSERT_CHANNEL_WIDTH = 6;
 export const INSERT_CHANNEL_ROOF = (INSERT_CHANNEL_WIDTH - PLATE_SLOT_WIDTH) / 2; // 1.3: the 45° roof's height
-// The board's port edge sits this far behind the faceplate's back face,
-// so its ports reach forward into the faceplate opening.
-export const BOARD_FACEPLATE_GAP = BOARD_FACEPLATE_GAP_MM;
-export const BOARD_FRONT_Y = FACEPLATE_THICKNESS + BOARD_FACEPLATE_GAP; // 5.5, in tray coordinates
 const SEGMENTS = 48;
 const OVERCUT = 1;
 
@@ -110,97 +98,15 @@ const OVERCUT = 1;
 // cells, 2.5mm walls) wherever there's room. At least WINDOW_MARGIN of
 // plate is kept round every standoff and slot, and PLATE_FRAME along the
 // plate's edges.
-export const PLATE_FRAME = 3; // plate kept solid round its edge: past the slots' ends, outside the honeycomb
-export const WINDOW_MARGIN = 2.5;
 const HEX_RADIUS = 3.5;
 const HEX_WALL = 2.5;
 // Cells clipped smaller than this (a whole one is ~31.8mm²) stay solid.
 const MIN_CELL_AREA = 4;
 
-// The grid rows under a board, in plate y: every row the plate covers
-// with room for a slot (half its width and 1mm of plate past it).
-export function plateSlotRows(board: BoardLayout): number[] {
-  const rows: number[] = [];
-  const edge = PLATE_SLOT_WIDTH / 2 + 1;
-  for (let row = GRID_FIRST_ROW_Y; row - BOARD_FRONT_Y <= board.depthMm - edge; row += GRID_PITCH_Y) {
-    if (row - BOARD_FRONT_Y >= edge) rows.push(row - BOARD_FRONT_Y);
-  }
-  return rows;
-}
-
-// Where each slot runs, row by row: [from, to] are its end-circle
-// centres, across the plate from its centre. A slot runs nearly the
-// plate's width, unless a standoff or a notch stands in a row: then it
-// takes the longest stretch between them, keeping WINDOW_MARGIN of plate
-// round each standoff. That stretch still
-// has to be PLATE_SLOT_LENGTH long, to be sure of a foothold; a row with
-// no stretch that long gets no slot.
-// For a board on its own heatsink, the strips its rails stand on: [from,
-// to] across the plate from its centre, each running the plate's depth.
-export function railStripRects(board: BoardLayout): [number, number][] {
-  if (board.mount.kind !== "heatsink") return [];
-  const { widthMm, insetMm } = board.mount.railStrips;
-  const half = board.widthMm / 2;
-  return [
-    [-half + insetMm, -half + insetMm + widthMm],
-    [half - insetMm - widthMm, half - insetMm],
-  ];
-}
-
-export interface PlateSlot {
-  y: number;
-  from: number;
-  to: number;
-}
-export function plateSlots(board: BoardLayout): PlateSlot[] {
-  const r = PLATE_SLOT_WIDTH / 2;
-  const travel = plateSlotHalfTravel(board);
-  const keepOff = holeSupportRadiusMm(board) + WINDOW_MARGIN + r;
-  const slots: PlateSlot[] = [];
-  for (const y of plateSlotRows(board)) {
-    const blocked: [number, number][] = [];
-    for (const [x, hy] of holeCentres(board)) {
-      const dy = Math.abs(hy - y);
-      if (dy < keepOff) {
-        const dx = Math.sqrt(keepOff ** 2 - dy ** 2);
-        blocked.push([x - dx, x + dx]);
-      }
-    }
-    // and no slot under the strips (they'd print over it)
-    for (const [x0, x1] of railStripRects(board)) blocked.push([x0 - r - WINDOW_MARGIN, x1 + r + WINDOW_MARGIN]);
-    let best: [number, number] | null = null;
-    let from = -travel;
-    for (const [lo, hi] of [...blocked.sort((a, b) => a[0] - b[0]), [travel, Infinity] as [number, number]]) {
-      const to = Math.min(lo, travel);
-      if (to > from && (!best || to - from > best[1] - best[0])) best = [from, to];
-      from = Math.max(from, hi);
-    }
-    if (best && best[1] - best[0] + PLATE_SLOT_WIDTH >= PLATE_SLOT_LENGTH - 1e-9) slots.push({ y, from: best[0], to: best[1] });
-  }
-  return slots;
-}
-
-// The plate is screwed down at the first and last rows with a slot, as
-// far apart as the board allows, so it can't turn.
-export function plateScrewRows(board: BoardLayout): [number, number] {
-  const rows = plateSlots(board).map((slot) => slot.y);
-  if (rows.length < 2) throw new Error(`${board.id}'s plate has fewer than two rows with a slot.`);
-  return [rows[0], rows[rows.length - 1]];
-}
-
-// For a board centred at trayX, the grid column nearest its centre:
-// inside a full-width slot, which reaches more than a column either way.
-// (A slot shortened round a standoff is still PLATE_SLOT_LENGTH long, so
-// some foothold lands in it, if not always this one.)
-export function footholdUnder(trayX: number): number {
-  return Math.round(trayX / GRID_PITCH_X) * GRID_PITCH_X;
-}
-
 // Height of the board's underside above the tray's underside: boss tops,
 // plate, standoffs. 13.5mm on 5mm standoffs, 18.5 on 10mm.
 export const boardBottomZ = (board: BoardLayout) => GRID_TOP_Z + PLATE_THICKNESS + boardAbovePlateMm(board);
 
-const holeCentres = (board: BoardLayout): [number, number][] => board.holes.map(([x, y]) => [x - board.widthMm / 2, y]);
 
 // The board's outline, rounded corners and all. The stand-in takes its
 // notches too, being a copy of the board; the plate doesn't need them:

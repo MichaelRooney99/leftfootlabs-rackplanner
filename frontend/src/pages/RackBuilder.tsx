@@ -22,6 +22,7 @@ import { movePlacedItem, removePlacedItem, type PlacedItemRef } from "../lib/she
 import { initialCursor, moveCursor, type CursorKey, type PlacementCursor } from "../lib/placementCursor";
 import { edgeMarginFor } from "../lib/faceGaps";
 import { FACEPLATE_HEIGHT, isPanel, TRAY_HEIGHT, trayDepthOf, trayDownloadPath } from "../lib/trayFit";
+import { placedCarrierPlates, type PlacedCarrierPlate } from "../lib/carrierPlateFit";
 import type { KeystoneOpening } from "../lib/cableClip";
 import { CategorySwatch, categoryColorClass, type ColorKey } from "../components/CategorySwatch";
 import { offeredShelfIds } from "../lib/buildSelection";
@@ -89,7 +90,7 @@ type SaveState =
 type GenerationState =
   | { status: "idle" }
   | { status: "blocked"; startU: number; reason: string }
-  | { status: "ready"; startU: number; geometry: Geom3; clips: KeystoneOpening[] };
+  | { status: "ready"; startU: number; geometry: Geom3; clips: KeystoneOpening[]; carrierPlates: PlacedCarrierPlate[] };
 
 interface RackBuilderProps {
   // Devices picked in the Catalog. Only these are offered for placement;
@@ -708,7 +709,7 @@ export function RackBuilder({
         : generateFaceplateGeometry(shelf, placement, keystonesById, devicesById);
       // Shown in the preview only; the STL is always just the plate.
       const clips = clipOpenings(placement, keystonesById, panel ? TRAY_HEIGHT : FACEPLATE_HEIGHT, shelf.usableWidthMm);
-      setGenerationState({ status: "ready", startU, geometry, clips });
+      setGenerationState({ status: "ready", startU, geometry, clips, carrierPlates: placedCarrierPlates(placement, devicesById) });
       setPreviewCollapsed(false);
     } catch (err) {
       setGenerationState({
@@ -1251,7 +1252,13 @@ export function RackBuilder({
               {!previewCollapsed && (
                 <div id="faceplate-preview-region">
                   <Suspense fallback={<p className="state-message">Loading 3D preview…</p>}>
-                    <FaceplatePreview geometry={generationState.geometry} clips={generationState.clips} part={generatedPart} />
+                    <FaceplatePreview
+                      geometry={generationState.geometry}
+                      clips={generationState.clips}
+                      carrierPlates={generationState.carrierPlates}
+                      trayDepth={generatedTrayDepth}
+                      part={generatedPart}
+                    />
                   </Suspense>
                 </div>
               )}

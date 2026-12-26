@@ -463,6 +463,7 @@ a {
 .faceplate-preview {
   width: 100%;
   height: 320px;
+  overflow: hidden; /* the canvas is 2px taller than the space inside the border */
   margin: 0.75rem 0;
   border: 1px solid var(--border);
 }
@@ -494,8 +495,19 @@ a {
   font-weight: 600;
 }
 
-.preview-clips-note {
+.preview-parts-note {
   font-size: 0.85rem;
+}
+
+.preview-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--text-dim);
 }
 
 .faceplate-preview canvas {
@@ -1432,6 +1444,7 @@ a {
 .category-color--sbc { background: #ea84bf; }
 .category-color--misc { background: #7d8184; }
 .category-color--keystone { background: var(--accent-amber); }
+.category-color--fastener { background: #e9e6df; }
 
 .category-swatch {
   display: inline-block;

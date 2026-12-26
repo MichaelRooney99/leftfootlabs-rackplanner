@@ -8,6 +8,7 @@ import {
   GRID_TOP_Z,
   RETAINING_LIP,
   FLOOR_THICKNESS,
+  GRID_BOSS_DIAMETER,
   GRID_BOSS_RISE,
   SLOT_BOTTOM_Z,
   SLOT_FRONT_Y,
@@ -98,7 +99,7 @@ const MIN_HOLE_AREA = 4;
 // bolts down.
 const GRID_EVERY_CELLS = 3;
 const GRID_EVERY_ROWS = 4; // even, so every grid row is an unshifted honeycomb row
-export const GRID_BOSS_DIAMETER = 9;
+export { GRID_BOSS_DIAMETER };
 export const GRID_PILOT_DIAMETER = 4.5;
 export const GRID_PILOT_DEPTH = 4.8;
 // A shallow lead-in at the top of each pilot hole, 0.1mm wider all round

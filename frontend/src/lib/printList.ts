@@ -44,7 +44,7 @@ export interface PrintLine {
   count: number;
   href?: string; // a file to download
   note?: string;
-  color?: "keystone"; // the category color this part has in the preview
+  color?: "keystone" | "sbc" | "fastener"; // the category color this part has in the preview
   hardware?: PrintLine[]; // a carrier plate's own inserts and screws
 }
 
@@ -58,8 +58,8 @@ export function plateHardware(layoutId: string): PrintLine[] {
   if (!layout) return [];
   const holes = layout.holes.length;
   const hardware: PrintLine[] = [
-    { label: M3_INSERT, count: PLATE_SCREWS, note: "in the tray's footholds under this plate" },
-    { label: M3_SCREW, count: PLATE_SCREWS, note: "plate to tray" },
+    { label: M3_INSERT, count: PLATE_SCREWS, note: "in the tray's footholds under this plate; the preview shows which ones", color: "fastener" },
+    { label: M3_SCREW, count: PLATE_SCREWS, note: "plate to tray", color: "fastener" },
   ];
   if (layout.mount.kind === "standoffs" && layout.mount.selfTapping) {
     const { pilotDiameterMm, screw } = layout.mount.selfTapping;
@@ -107,6 +107,7 @@ export function printListFor(placement: PlacedShelf, devicesById: Map<string, De
       count: 1,
       href: carrierPlateDownloadPath(layout),
       note: device.name,
+      color: "sbc",
       hardware: plateHardware(layout.id),
     });
   }

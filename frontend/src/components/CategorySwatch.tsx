@@ -1,8 +1,9 @@
 import type { DeviceCategory } from "../lib/api";
 
 // Keystones aren't a device category, but they sit on the same shelves, so
-// they have a color of their own too.
-export type ColorKey = DeviceCategory | "keystone";
+// they have a color of their own too. "fastener" is only for the screws and
+// inserts in the faceplate preview and its print list.
+export type ColorKey = DeviceCategory | "keystone" | "fastener";
 
 // One color per category, the same on every page. The colors are in
 // styles.css.

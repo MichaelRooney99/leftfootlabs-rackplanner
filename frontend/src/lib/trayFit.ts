@@ -129,4 +129,5 @@ const HONEYCOMB_PITCH_X = 3.5 * Math.sqrt(3) + 2.5; // 8.562: a cell across its 
 export const GRID_PITCH_X = 3 * HONEYCOMB_PITCH_X; // 25.687
 export const GRID_PITCH_Y = 4 * ((HONEYCOMB_PITCH_X * Math.sqrt(3)) / 2); // 29.661
 export const GRID_FIRST_ROW_Y = SLOT_FRONT_Y + SLOT_WIDTH + RETAINING_LIP + 8 + 3.5; // 19.45: slot lip, solid margin, half a cell
+export const GRID_BOSS_DIAMETER = 9;
 export const GRID_TOP_Z = FLOOR_THICKNESS + GRID_BOSS_RISE; // 5.5: boss tops, where devices and plates rest

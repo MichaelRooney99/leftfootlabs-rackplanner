@@ -5,6 +5,10 @@ import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 import { geom3ToThreeGeometry } from "../lib/geom3ToThree";
 import { CABLE_CLIP_DOWNLOAD_PATH, clipPose, type KeystoneOpening } from "../lib/cableClip";
+import { carrierPlateDownloadPath } from "../lib/boardLayouts";
+import { BOARD_FRONT_Y, type PlacedCarrierPlate } from "../lib/carrierPlateFit";
+import { PLATE_THICKNESS } from "../lib/boardFootprint";
+import { FACE_WIDTH, GRID_TOP_Z, TRAY_HEIGHT, TRAY_WIDTH, trayDownloadPath, type TrayDepth } from "../lib/trayFit";
 import { CategorySwatch } from "./CategorySwatch";
 import { fitDistance, type Vec3 } from "../lib/cameraFit";
 
@@ -18,32 +22,48 @@ const VIEW_DIRECTIONS: Record<View, Vec3> = {
   front: [0.2, 0.3, 1],
   back: [-0.35, 0.45, -1],
 };
+// With carrier plates on a tray, the back view looks down over the tray's
+// walls, so the plates aren't hidden behind them.
+const BACK_OVER_TRAY: Vec3 = [-0.4, 1.1, -1];
 type View = "front" | "back";
 const CLIP_DEPTH = 36.4; // how far a clip reaches behind the plate's front face
 const PLATE_COLOR = 0x7597ac;
 const CLIP_COLOR = 0xe8a33d; // --accent-amber, the color of everything that goes in a keystone opening
+const CARRIER_COLOR = 0xea84bf; // the boards' category color
+const FASTENER_COLOR = 0xe9e6df;
+const TRAY_COLOR = 0x7597ac;
+// An M3 button head, and the insert in the foothold below it.
+const SCREW_HEAD = { radius: 2.85, height: 1.65 };
+const INSERT = { radius: 2.5, height: 4 };
 
 // A real three.js scene, not a static image — the whole point of a
 // preview is confirming the actual generated geometry looks right
 // before committing to a download, rather than a blind download with
 // no way to check it first.
 //
-// Cable clips are drawn where they'll sit, in their own color. They're
-// separate prints, so they're never part of the plate's STL.
+// Whatever else the shelf needs is drawn where it'll sit, each in its own
+// color: cable clips in their openings, and carrier plates bolted to a
+// see-through tray. They're separate prints, so they're never part of the
+// plate's STL.
 interface FaceplatePreviewProps {
   geometry: Geom3;
   clips?: KeystoneOpening[];
+  carrierPlates?: PlacedCarrierPlate[];
+  trayDepth?: TrayDepth | null; // the tray the carrier plates bolt to
   part?: string; // what the plate is called: "faceplate" or "panel"
 }
 
 const NO_CLIPS: KeystoneOpening[] = [];
+const NO_PLATES: PlacedCarrierPlate[] = [];
 
-export function FaceplatePreview({ geometry, clips = NO_CLIPS, part = "faceplate" }: FaceplatePreviewProps) {
+const counted = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+export function FaceplatePreview({ geometry, clips = NO_CLIPS, carrierPlates = NO_PLATES, trayDepth = null, part = "faceplate" }: FaceplatePreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const turnTo = useRef<(view: View) => void>(() => {});
   const backButton = useRef<HTMLButtonElement>(null);
   const [view, setView] = useState<View>("front");
-  const [clipsFailed, setClipsFailed] = useState(false);
+  const [partsFailed, setPartsFailed] = useState(false);
 
   function show(next: View) {
     setView(next);
@@ -86,15 +106,24 @@ export function FaceplatePreview({ geometry, clips = NO_CLIPS, part = "faceplate
     // lib/cameraFit.ts). Re-run on resize: a narrower preview needs the
     // camera further back.
     let currentView: View = "front";
+    const showTray = carrierPlates.length > 0 && trayDepth !== null;
+    const target = new THREE.Vector3();
     function fitCamera(aspect: number) {
-      const direction = new THREE.Vector3(...VIEW_DIRECTIONS[currentView]).normalize();
-      // From behind, the clips reach toward the camera, so the box it has
-      // to fit is deeper than the plate.
-      const depth = currentView === "back" && clips.length > 0 ? 2 * CLIP_DEPTH : size.z;
-      const distance = fitDistance([size.x, size.y, depth], VIEW_DIRECTIONS[currentView], FOV_DEG, aspect);
+      const back = currentView === "back";
+      const viewDirection = back && showTray ? BACK_OVER_TRAY : VIEW_DIRECTIONS[currentView];
+      const direction = new THREE.Vector3(...viewDirection).normalize();
+      // From behind, parts reach toward the camera, so the box it has to fit
+      // is deeper than the plate; with a tray, it's the tray's own box.
+      let box: Vec3 = [size.x, size.y, back && clips.length > 0 ? 2 * CLIP_DEPTH : size.z];
+      target.set(0, 0, 0);
+      if (showTray) {
+        box = [TRAY_WIDTH, TRAY_HEIGHT, back ? trayDepth : size.z];
+        if (back) target.set(0, 0, size.z / 2 - trayDepth / 2);
+      }
+      const distance = fitDistance(box, viewDirection, FOV_DEG, aspect);
       camera.aspect = aspect;
-      camera.position.copy(direction).multiplyScalar(distance);
-      camera.lookAt(0, 0, 0);
+      camera.position.copy(direction).multiplyScalar(distance).add(target);
+      camera.lookAt(target);
       camera.updateProjectionMatrix();
     }
     fitCamera(width / height);
@@ -102,35 +131,82 @@ export function FaceplatePreview({ geometry, clips = NO_CLIPS, part = "faceplate
     const mesh = new THREE.Mesh(threeGeometry, material);
     scene.add(mesh);
 
-    // One clip file, drawn once per opening. If it can't be loaded, the
-    // plate still shows and a line below says what's missing.
-    const clipMaterial = new THREE.MeshStandardMaterial({ color: CLIP_COLOR, side: THREE.DoubleSide });
-    let clipGeometry: THREE.BufferGeometry | null = null;
+    // Everything below goes in the plate's print coordinates, then gets the
+    // same turn and move the plate got above.
+    const plateToScene = new THREE.Matrix4()
+      .makeTranslation(-centre.x, -centre.y, -centre.z)
+      .multiply(new THREE.Matrix4().makeRotationX(Math.PI));
+    // Tray coordinates (x from the middle, y back from the front, z up from
+    // its underside) to the scene: the tray's top is level with the plate's.
+    const trayToScene = new THREE.Matrix4()
+      .makeTranslation(-centre.x, -centre.y, -centre.z)
+      .multiply(new THREE.Matrix4().set(1, 0, 0, FACE_WIDTH / 2, 0, 0, 1, -TRAY_HEIGHT, 0, -1, 0, 0, 0, 0, 0, 1));
+
+    const garbage: { dispose(): void }[] = [];
+    const keep = <T extends { dispose(): void }>(thing: T): T => (garbage.push(thing), thing);
+    const solidMaterial = (color: number) => keep(new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide }));
+    function place(shape: THREE.BufferGeometry, shapeMaterial: THREE.Material, matrix: THREE.Matrix4) {
+      const part = new THREE.Mesh(shape, shapeMaterial);
+      part.matrixAutoUpdate = false;
+      part.matrix.copy(matrix);
+      scene.add(part);
+      return part;
+    }
+
+    // Each file is loaded once and drawn wherever it's needed. If one can't
+    // be loaded, the rest still shows and a line above says so.
     let disposed = false;
-    setClipsFailed(false);
-    if (clips.length > 0) {
+    setPartsFailed(false);
+    function load(href: string, draw: (shape: THREE.BufferGeometry) => void) {
       new STLLoader().load(
-        CABLE_CLIP_DOWNLOAD_PATH,
-        (loaded) => {
-          if (disposed) {
-            loaded.dispose();
-            return;
-          }
-          clipGeometry = loaded;
-          // The same turn and move the plate got above.
-          const plate = new THREE.Matrix4().makeTranslation(-centre.x, -centre.y, -centre.z).multiply(new THREE.Matrix4().makeRotationX(Math.PI));
-          for (const opening of clips) {
-            const clip = new THREE.Mesh(loaded, clipMaterial);
-            clip.matrixAutoUpdate = false;
-            clip.matrix.copy(plate).multiply(new THREE.Matrix4().fromArray(clipPose(opening)).transpose());
-            scene.add(clip);
-          }
+        href,
+        (shape) => {
+          if (disposed) shape.dispose();
+          else draw(keep(shape));
         },
         undefined,
         () => {
-          if (!disposed) setClipsFailed(true);
+          if (!disposed) setPartsFailed(true);
         }
       );
+    }
+
+    if (clips.length > 0) {
+      const clipMaterial = solidMaterial(CLIP_COLOR);
+      load(CABLE_CLIP_DOWNLOAD_PATH, (shape) => {
+        for (const opening of clips) {
+          place(shape, clipMaterial, plateToScene.clone().multiply(new THREE.Matrix4().fromArray(clipPose(opening)).transpose()));
+        }
+      });
+    }
+
+    if (showTray) {
+      const at = (x: number, y: number, z: number) => trayToScene.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z));
+      const carrierMaterial = solidMaterial(CARRIER_COLOR);
+      for (const layout of new Set(carrierPlates.map((p) => p.layout))) {
+        load(carrierPlateDownloadPath(layout), (shape) => {
+          for (const p of carrierPlates.filter((other) => other.layout === layout)) place(shape, carrierMaterial, at(p.trayX, BOARD_FRONT_Y, GRID_TOP_Z));
+        });
+      }
+
+      // Where each plate bolts down: a screw head on top of the plate, and
+      // the insert it goes into, in the foothold underneath.
+      const fastenerMaterial = solidMaterial(FASTENER_COLOR);
+      const upright = new THREE.Matrix4().makeRotationX(Math.PI / 2); // three's cylinders stand along y; the tray's up is z
+      const head = keep(new THREE.CylinderGeometry(SCREW_HEAD.radius, SCREW_HEAD.radius, SCREW_HEAD.height, 24).applyMatrix4(upright));
+      const insert = keep(new THREE.CylinderGeometry(INSERT.radius, INSERT.radius, INSERT.height, 24).applyMatrix4(upright));
+      for (const [x, y] of carrierPlates.flatMap((p) => p.footholds)) {
+        place(head, fastenerMaterial, at(x, y, GRID_TOP_Z + PLATE_THICKNESS + SCREW_HEAD.height / 2));
+        place(insert, fastenerMaterial, at(x, y, GRID_TOP_Z - INSERT.height / 2));
+      }
+
+      // See-through, and drawn last without hiding anything behind it.
+      const trayMaterial = keep(
+        new THREE.MeshStandardMaterial({ color: TRAY_COLOR, transparent: true, opacity: 0.22, depthWrite: false })
+      );
+      load(trayDownloadPath(trayDepth), (shape) => {
+        place(shape, trayMaterial, trayToScene).renderOrder = 1;
+      });
     }
 
     const ambient = new THREE.AmbientLight(0xffffff, 0.6);
@@ -142,19 +218,23 @@ export function FaceplatePreview({ geometry, clips = NO_CLIPS, part = "faceplate
     scene.add(ambient, directional, behind);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 0, 0);
     // Keep zoom within a sensible range of the fitted view, so scrolling
     // can't lose the plate entirely or fly inside it.
-    const fitted = camera.position.length();
-    controls.minDistance = fitted * 0.3;
-    controls.maxDistance = fitted * 3;
-    controls.update();
+    function aimControls() {
+      controls.target.copy(target);
+      const fitted = camera.position.distanceTo(target);
+      controls.minDistance = fitted * 0.3;
+      controls.maxDistance = fitted * 3;
+      controls.update();
+    }
+    aimControls();
 
     turnTo.current = (next) => {
       currentView = next;
-      controls.target.set(0, 0, 0);
+      controls.maxDistance = Infinity; // the last view's limits would hold this one back
+      controls.minDistance = 0;
       fitCamera(camera.aspect);
-      controls.update();
+      aimControls();
     };
     setView("front");
 
@@ -174,6 +254,7 @@ export function FaceplatePreview({ geometry, clips = NO_CLIPS, part = "faceplate
       const newWidth = container.clientWidth;
       if (newWidth === 0) return;
       fitCamera(newWidth / height);
+      aimControls();
       renderer.setSize(newWidth, height);
     });
     resizeObserver.observe(container);
@@ -181,8 +262,7 @@ export function FaceplatePreview({ geometry, clips = NO_CLIPS, part = "faceplate
     return () => {
       disposed = true;
       turnTo.current = () => {};
-      clipGeometry?.dispose();
-      clipMaterial.dispose();
+      for (const thing of garbage) thing.dispose();
       cancelAnimationFrame(frameId);
       resizeObserver.disconnect();
       controls.dispose();
@@ -191,10 +271,11 @@ export function FaceplatePreview({ geometry, clips = NO_CLIPS, part = "faceplate
       material.dispose();
       container.removeChild(renderer.domElement);
     };
-  }, [geometry, clips]);
+  }, [geometry, clips, carrierPlates, trayDepth]);
 
-  const count = clips.length;
-  const clipWord = count === 1 ? "clip" : "clips";
+  const plates = trayDepth === null ? 0 : carrierPlates.length;
+  const behind = [plates > 0 && counted(plates, "carrier plate"), clips.length > 0 && counted(clips.length, "cable clip")].filter(Boolean).join(" and ");
+  const total = plates + clips.length;
   return (
     <>
       <div className="preview-views" role="group" aria-label="Preview side">
@@ -203,26 +284,51 @@ export function FaceplatePreview({ geometry, clips = NO_CLIPS, part = "faceplate
             {side === "front" ? "Front" : "Back"}
           </button>
         ))}
-        {count > 0 && (
-          <span className="preview-clips-note">
-            <CategorySwatch category="keystone" />
-            {clipsFailed ? (
-              `${count} cable ${clipWord} go behind it, but couldn't be drawn here.`
-            ) : view === "front" ? (
-              <button type="button" className="link-button" onClick={() => {
+        {total > 0 && (
+          <span className="preview-parts-note">
+            {view === "front" ? (
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => {
                   // The link goes away once it's used, so focus moves to the button that does the same.
                   backButton.current?.focus();
                   show("back");
-                }}>
-                {count} cable {clipWord} behind — view from the back
+                }}
+              >
+                {behind} behind — view from the back
               </button>
             ) : (
-              `${count} cable ${clipWord}, printed separately.`
+              `${behind}, printed separately.`
             )}{" "}
-            The {part} STL doesn't include {count === 1 ? "it" : "them"}.
+            The {part} STL doesn't include {total === 1 ? "it" : "them"}.
+            {partsFailed && " Some parts couldn't be drawn here."}
           </span>
         )}
       </div>
+      {total > 0 && (
+        <ul className="preview-key" aria-label="Colors in the preview">
+          {plates > 0 && (
+            <>
+              <li>
+                <CategorySwatch category="sbc" />
+                Carrier {plates === 1 ? "plate" : "plates"}
+              </li>
+              <li>
+                <CategorySwatch category="fastener" />
+                M3 screws, each into an insert in the foothold under it
+              </li>
+              <li>See-through: the {trayDepth}mm tray</li>
+            </>
+          )}
+          {clips.length > 0 && (
+            <li>
+              <CategorySwatch category="keystone" />
+              Cable {clips.length === 1 ? "clip" : "clips"}
+            </li>
+          )}
+        </ul>
+      )}
       <div ref={containerRef} className="faceplate-preview" />
     </>
   );

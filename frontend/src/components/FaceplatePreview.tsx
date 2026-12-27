@@ -5,6 +5,7 @@ import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 import { geom3ToThreeGeometry } from "../lib/geom3ToThree";
 import { CABLE_CLIP_DOWNLOAD_PATH, clipPose, type KeystoneOpening } from "../lib/cableClip";
+import { KEYSTONE_BLANK_DOWNLOAD_PATH } from "../lib/keystoneBlank";
 import { carrierPlateDownloadPath } from "../lib/boardLayouts";
 import { BOARD_FRONT_Y, type PlacedCarrierPlate } from "../lib/carrierPlateFit";
 import { PLATE_THICKNESS } from "../lib/boardFootprint";
@@ -42,23 +43,24 @@ const INSERT = { radius: 2.5, height: 4 };
 // no way to check it first.
 //
 // Whatever else the shelf needs is drawn where it'll sit, each in its own
-// color: cable clips in their openings, and carrier plates bolted to a
+// color: cable clips and blanks in their openings, and carrier plates bolted to a
 // see-through tray. They're separate prints, so they're never part of the
 // plate's STL.
 interface FaceplatePreviewProps {
   geometry: Geom3;
   clips?: KeystoneOpening[];
+  blanks?: KeystoneOpening[];
   carrierPlates?: PlacedCarrierPlate[];
   trayDepth?: TrayDepth | null; // the tray the carrier plates bolt to
   part?: string; // what the plate is called: "faceplate" or "panel"
 }
 
-const NO_CLIPS: KeystoneOpening[] = [];
+const NO_OPENINGS: KeystoneOpening[] = [];
 const NO_PLATES: PlacedCarrierPlate[] = [];
 
 const counted = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-export function FaceplatePreview({ geometry, clips = NO_CLIPS, carrierPlates = NO_PLATES, trayDepth = null, part = "faceplate" }: FaceplatePreviewProps) {
+export function FaceplatePreview({ geometry, clips = NO_OPENINGS, blanks = NO_OPENINGS, carrierPlates = NO_PLATES, trayDepth = null, part = "faceplate" }: FaceplatePreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const turnTo = useRef<(view: View) => void>(() => {});
   const backButton = useRef<HTMLButtonElement>(null);
@@ -171,10 +173,12 @@ export function FaceplatePreview({ geometry, clips = NO_CLIPS, carrierPlates = N
       );
     }
 
-    if (clips.length > 0) {
+    // A blank is a clip without its ring, so both sit in an opening the same way.
+    for (const [openings, href] of [[clips, CABLE_CLIP_DOWNLOAD_PATH], [blanks, KEYSTONE_BLANK_DOWNLOAD_PATH]] as const) {
+      if (openings.length === 0) continue;
       const clipMaterial = solidMaterial(CLIP_COLOR);
-      load(CABLE_CLIP_DOWNLOAD_PATH, (shape) => {
-        for (const opening of clips) {
+      load(href, (shape) => {
+        for (const opening of openings) {
           place(shape, clipMaterial, plateToScene.clone().multiply(new THREE.Matrix4().fromArray(clipPose(opening)).transpose()));
         }
       });
@@ -271,11 +275,11 @@ export function FaceplatePreview({ geometry, clips = NO_CLIPS, carrierPlates = N
       material.dispose();
       container.removeChild(renderer.domElement);
     };
-  }, [geometry, clips, carrierPlates, trayDepth]);
+  }, [geometry, clips, blanks, carrierPlates, trayDepth]);
 
   const plates = trayDepth === null ? 0 : carrierPlates.length;
   const behind = [plates > 0 && counted(plates, "carrier plate"), clips.length > 0 && counted(clips.length, "cable clip")].filter(Boolean).join(" and ");
-  const total = plates + clips.length;
+  const separate = plates + clips.length + blanks.length;
   return (
     <>
       <div className="preview-views" role="group" aria-label="Preview side">
@@ -284,9 +288,11 @@ export function FaceplatePreview({ geometry, clips = NO_CLIPS, carrierPlates = N
             {side === "front" ? "Front" : "Back"}
           </button>
         ))}
-        {total > 0 && (
+        {separate > 0 && (
           <span className="preview-parts-note">
-            {view === "front" ? (
+            {!behind ? (
+              `${counted(blanks.length, "keystone blank")}, printed separately.`
+            ) : view === "front" ? (
               <button
                 type="button"
                 className="link-button"
@@ -301,12 +307,12 @@ export function FaceplatePreview({ geometry, clips = NO_CLIPS, carrierPlates = N
             ) : (
               `${behind}, printed separately.`
             )}{" "}
-            The {part} STL doesn't include {total === 1 ? "it" : "them"}.
+            The {part} STL doesn't include {separate === 1 ? "it" : "them"}.
             {partsFailed && " Some parts couldn't be drawn here."}
           </span>
         )}
       </div>
-      {total > 0 && (
+      {separate > 0 && (
         <ul className="preview-key" aria-label="Colors in the preview">
           {plates > 0 && (
             <>
@@ -325,6 +331,12 @@ export function FaceplatePreview({ geometry, clips = NO_CLIPS, carrierPlates = N
             <li>
               <CategorySwatch category="keystone" />
               Cable {clips.length === 1 ? "clip" : "clips"}
+            </li>
+          )}
+          {blanks.length > 0 && (
+            <li>
+              <CategorySwatch category="keystone" />
+              Keystone {blanks.length === 1 ? "blank" : "blanks"}
             </li>
           )}
         </ul>

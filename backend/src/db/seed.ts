@@ -2829,6 +2829,18 @@ export function seed(): void {
   insertClip.run("keystone-cable-clip", "Cable Clip (holds cables running sideways)", 15.0, 22.2, 1);
   insertClip.run("keystone-cable-clip-pair", "Cable Clips ×2, stacked (hold cables running up and down)", 22.2, 34.7, 2);
 
+  // The blank covers a single jack's opening. Its id is also in
+  // frontend/src/lib/keystoneBlank.ts.
+  insertClip.run("keystone-blank", "Keystone Blank (covers an unused opening)", 15.0, 22.2, 1);
+
+  // Cable windows aren't keystones, but they're placed and spaced the same
+  // way, so they share the table. Each is a 37mm opening with 0.5mm added on
+  // both sides, which with the 2mm keystone gap leaves 3mm between two of
+  // them. Ids and sizes match frontend/src/lib/cableWindow.ts.
+  insertClip.run("cable-window-empty", "Cable Window, empty (for thick cables and big plugs)", 38.0, 34.7, 1);
+  insertClip.run("cable-window-clip", "Cable Window, clip (one bundle and 4 thick cables)", 38.0, 34.7, 1);
+  insertClip.run("cable-window-comb", "Cable Window, combs (14 thin and 10 thick cables)", 38.0, 34.7, 1);
+
   // Existing databases seeded the bare jack sizes (14.5 × 16 and
   // 16 × 14.5), and the single 8mm gap / no keystone gaps — INSERT OR
   // IGNORE won't touch those rows, so set the real values explicitly.

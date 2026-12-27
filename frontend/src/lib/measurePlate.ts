@@ -1,7 +1,7 @@
 import { measurements } from "@jscad/modeling";
 import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
 import { generateFaceplateGeometry } from "./faceplateGeneration";
-import { estimatePlate, type PrintEstimate } from "./filament";
+import { estimatePlate, withWindowExtras, type PrintEstimate } from "./filament";
 import { generatePanelGeometry } from "./panelGeneration";
 import { isPanel } from "./trayFit";
 
@@ -12,5 +12,6 @@ export function measurePlate(shelf: Shelf, placement: PlacedShelf, keystonesById
   const geometry = isPanel(shelf.id)
     ? generatePanelGeometry(placement, keystonesById)
     : generateFaceplateGeometry(shelf, placement, keystonesById, devicesById);
-  return estimatePlate(measurements.measureVolume(geometry) / 1000, measurements.measureArea(geometry) / 100);
+  const plate = estimatePlate(measurements.measureVolume(geometry) / 1000, measurements.measureArea(geometry) / 100);
+  return withWindowExtras(plate, placement);
 }

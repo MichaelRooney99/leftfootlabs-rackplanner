@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
 import { BOARD_LAYOUTS, boardLayoutById, carrierPlateDownloadPath } from "./boardLayouts";
 import { CABLE_CLIP_DOWNLOAD_PATH, CABLE_CLIP_ID, CABLE_CLIP_PAIR_ID } from "./cableClip";
+import { KEYSTONE_BLANK_DOWNLOAD_PATH, KEYSTONE_BLANK_ID } from "./keystoneBlank";
 import {
+  BLANK_ESTIMATE,
   CARRIER_PLATE_ESTIMATES,
   CLIP_ESTIMATE,
   costOf,
@@ -51,6 +53,7 @@ describe("sliced parts", () => {
     ...TRAY_DEPTHS.map((d) => [trayDownloadPath(d), TRAY_ESTIMATES[d]] as const),
     ...BOARD_LAYOUTS.map((l) => [carrierPlateDownloadPath(l), CARRIER_PLATE_ESTIMATES[l.id]] as const),
     [CABLE_CLIP_DOWNLOAD_PATH, CLIP_ESTIMATE] as const,
+    [KEYSTONE_BLANK_DOWNLOAD_PATH, BLANK_ESTIMATE] as const,
   ])("%s is the part that was sliced", (path, estimate) => {
     expect(estimate).toBeDefined();
     expect(Math.abs(stlVolumeCm3(path) - estimate.cm3)).toBeLessThan(0.06);
@@ -72,6 +75,14 @@ describe("plates made for a layout", () => {
     const withPc = measurePlate(tray, place(tray.id, 1, ["pc"]), keystones, devices);
     expect(blank.grams).toBeCloseTo(24.9, 0);
     expect(withPc.grams).toBeLessThan(blank.grams / 2);
+  });
+
+  it("allows for how slowly combs print: a panel of three slices at 24.7g and 73 minutes", () => {
+    const comb = { ...jack, id: "cable-window-comb", widthMm: 38, heightMm: 34.7 };
+    const placement = { ...place(PANEL_SHELF_ID, 1), placedKeystones: [0, 1, 2].map((i) => ({ keystoneId: comb.id, xPositionMm: 1.3 + 40 * i })) };
+    const { grams, minutes } = measurePlate(panel, placement, new Map([[comb.id, comb]]), devices);
+    expect(Math.abs(grams / 24.7 - 1)).toBeLessThan(0.02);
+    expect(Math.abs(minutes / 73 - 1)).toBeLessThan(0.04);
   });
 
   it("knows two identical plates by the same key, whatever the order or U", () => {
@@ -112,6 +123,11 @@ describe("the rack's parts", () => {
 
   it("prints a shelf's clips together, so three take less than three times one", () => {
     expect(parts.at(-1)!.estimate!.minutes).toBe(45);
+  });
+
+  it("lists blanks as their own part", () => {
+    const [, blanks] = filamentParts([place(PANEL_SHELF_ID, 1, [], [KEYSTONE_BLANK_ID, KEYSTONE_BLANK_ID])], devices, keystones, plates);
+    expect([blanks.label, blanks.estimate]).toEqual(["Keystone blanks × 2", { grams: 5, minutes: 30 }]);
   });
 
   it("no longer counts a faceplate as printed once its layout changes", () => {

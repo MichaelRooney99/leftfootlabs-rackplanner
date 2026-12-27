@@ -29,7 +29,7 @@ describe("keystones — real seeded standard, not a synthetic fixture", () => {
 
   it("getAllKeystones returns exactly the camelCase Keystone shape", () => {
     const keystones = getAllKeystones();
-    expect(keystones.length).toBe(4); // the standard jack, the stacked pair, and a cable clip for each
+    expect(keystones.length).toBe(8); // the jack, the stacked pair, a cable clip for each, the blank, and three cable windows
     expect(Object.keys(keystones[0]).sort()).toEqual(["id", "name", "widthMm", "heightMm", "stackCount"].sort());
     expect(typeof keystones[0].widthMm).toBe("number");
     expect(typeof keystones[0].heightMm).toBe("number");
@@ -55,6 +55,15 @@ describe("keystones — real seeded standard, not a synthetic fixture", () => {
     };
     expect(size("keystone-cable-clip")).toEqual(size("keystone-standard"));
     expect(size("keystone-cable-clip-pair")).toEqual(size("keystone-stacked-pair"));
+  });
+
+  it("seeds a blank the size of a jack, and three cable windows of one size", () => {
+    const blank = getKeystone("keystone-blank")!;
+    expect([blank.widthMm, blank.heightMm]).toEqual([15.0, 22.2]);
+    for (const id of ["cable-window-empty", "cable-window-clip", "cable-window-comb"]) {
+      const window = getKeystone(id)!;
+      expect([window.widthMm, window.heightMm, window.stackCount]).toEqual([38.0, 34.7, 1]);
+    }
   });
 
   it("getKeystone returns undefined for an unknown id, not a thrown error", () => {

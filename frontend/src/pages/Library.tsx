@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CategorySwatch } from "../components/CategorySwatch";
 import { fetchDevices, fetchKeystones, fetchShelves, type Device, type DeviceCategory, type Keystone, type Shelf } from "../lib/api";
 import { isPanel } from "../lib/trayFit";
+import { isCableWindow } from "../lib/cableWindow";
 import { countSelected, offeredCablingIds, offeredShelfIds } from "../lib/buildSelection";
 import { groupByCategory, matchesQuery, type CategoryGroup } from "../lib/catalogSearch";
 
@@ -143,7 +144,7 @@ export function Library({
           The part that clips into a 10-inch rack's rails. Width is
           checked against the universal rack standard; max depth and max
           weight are this shelf's real capacity for whatever sits on it.
-          A panel has no depth: it holds keystones, or nothing.
+          A panel has no depth: it holds cabling, or nothing.
           Tick the trays and panel you print to make them available on the
           Build page; until you pick, all of them are. Your picks are saved
           in this browser.
@@ -211,8 +212,9 @@ export function Library({
           </summary>
           <p className="section-note">
             Snap-in keystone jacks sit in a faceplate beside your devices, or fill a panel to make a patch panel. A cable
-            clip (a D-ring that snaps shut) fits the same opening and holds a bundle of cables behind it. Every one shares
-            the same standard opening; the plate prints a cage for each. Tick the ones you use to make them available on the
+            clip (a D-ring that snaps shut) fits the same opening and holds a bundle of cables behind it, and a blank covers
+            an opening you're not using. A cable window is an opening for cables running front to back: empty, with a clip
+            for a bundle, or with combs that keep cables apart. Tick the ones you use to make them available on the
             Build page; until you pick, the jacks are. Your picks are saved in this browser.
           </p>
           {!error && keystones === null && <p className="state-message">Loading cabling…</p>}
@@ -224,7 +226,7 @@ export function Library({
                   <th>Name</th>
                   <th className="numeric">Width (mm)</th>
                   <th className="numeric">Height (mm)</th>
-                  <th className="numeric">Openings</th>
+                  <th className="numeric">Keystone openings</th>
                 </tr>
               </thead>
               <tbody>
@@ -244,7 +246,7 @@ export function Library({
                     </td>
                     <td className="numeric">{k.widthMm}</td>
                     <td className="numeric">{k.heightMm}</td>
-                    <td className="numeric">{k.stackCount}</td>
+                    <td className="numeric">{isCableWindow(k.id) ? "–" : k.stackCount}</td>
                   </tr>
                 ))}
               </tbody>

@@ -126,9 +126,9 @@ describe("shelf selection", () => {
 
 describe("cabling selection", () => {
   const part = (id: string) => ({ id, name: id, widthMm: 15, heightMm: 22.2, stackCount: 1 }) as Keystone;
-  const parts = ["keystone-standard", "keystone-stacked-pair", "keystone-cable-clip", "keystone-cable-clip-pair"].map(part);
+  const parts = ["keystone-standard", "keystone-stacked-pair", "keystone-cable-clip", "keystone-cable-clip-pair", "keystone-blank", "cable-window-empty", "cable-window-clip", "cable-window-comb"].map(part);
 
-  it("starts with both keystone jacks ticked, and not the clips", () => {
+  it("starts with both keystone jacks ticked, and none of the printed parts", () => {
     expect(offeredCablingIds(null, parts)).toEqual(new Set(["keystone-standard", "keystone-stacked-pair"]));
   });
 

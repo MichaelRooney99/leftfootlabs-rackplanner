@@ -3,8 +3,8 @@
 ## 2026-12-26 — Racks that survive a refresh, and a Filament page
 
 ### Summary
-The rack being built is kept in the browser, and the planner says how much
-filament and print time it takes.
+The rack being built is kept in the browser, the planner says how much filament
+and print time it takes, and Cabling has windows and a blank.
 
 ### Added
 - **Saved rack:** the layout, its name and its size come back after a refresh or
@@ -16,12 +16,23 @@ filament and print time it takes.
 - PETG is recommended on the Filament page and the print list. PLA can soften
   against gear that runs warm. The Filament page also names the printer its
   numbers are for, a Bambu Lab A1.
+- **Three cable windows** for a faceplate or panel, so cables can run front to
+  back: empty, a clip for a bundle with thick-cable slots beside it, and combs
+  that keep cables apart. Each is 37mm wide.
+- **Keystone blank:** a snap-in cover for an opening nothing uses, with the
+  footprint on its face. It has its own STL.
 
 ### Changed
 - On a phone, the Build page's two cards sit side by side and the tabs are
   closer together.
 
 ### Investigated
+- **Window sizes, from test prints:** 52mm was too big, so they're 37mm, the
+  width of five thick slots. Thick cables hold best with a 4.75mm neck (4.5 and
+  5.0 were tried beside it). A clip as deep as the snap-in one isn't needed; at
+  5mm, flush with the plate, it holds as well.
+- **Cutting a window's curves straight from the plate** left tiny open edges in
+  the STL. Each window is drawn as a finished block and stitched in instead.
 - **Estimating from three slices alone** would have meant guessing at the other
   16 fixed parts. A second slicer, matched to those three, sliced all of them
   instead. A test fails if a part's STL changes without being sliced again.

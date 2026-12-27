@@ -1,6 +1,7 @@
 import type { Device, Keystone, PlacedShelf } from "./api";
 import { boardLayoutById, carrierPlateDownloadPath } from "./boardLayouts";
 import { CABLE_CLIP_DOWNLOAD_PATH, cableClipCount } from "./cableClip";
+import { KEYSTONE_BLANK_DOWNLOAD_PATH, keystoneBlankCount } from "./keystoneBlank";
 import { trayDownloadPath, type TrayDepth } from "./trayFit";
 
 // Everything a shelf needs besides its faceplate, in one list, so the
@@ -91,6 +92,17 @@ export function printListFor(placement: PlacedShelf, devicesById: Map<string, De
       count: clips,
       href: CABLE_CLIP_DOWNLOAD_PATH,
       note: "snaps into its opening from behind to hold a bundle of cables; print it lying flat, no supports",
+      color: "keystone",
+    });
+  }
+
+  const blanks = keystoneBlankCount(placement);
+  if (blanks > 0) {
+    print.push({
+      label: "Keystone blank",
+      count: blanks,
+      href: KEYSTONE_BLANK_DOWNLOAD_PATH,
+      note: "snaps in from behind to cover an opening; print it lying flat, no supports",
       color: "keystone",
     });
   }

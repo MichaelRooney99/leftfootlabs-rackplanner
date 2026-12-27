@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import type { Keystone, Shelf } from "./api";
-import { isCableClip } from "./cableClip";
+import { isKeystoneJack } from "./cabling";
 
 // The hardware someone has picked in the Catalog as what they actually
 // use: devices they own, and the shelves (tray depths) they print. Only
@@ -85,7 +85,7 @@ export function offeredShelfIds(saved: Set<string> | null, shelves: Shelf[]): Se
 // until someone picks — the keystone jacks, which were always there before
 // there was anything to pick.
 export function offeredCablingIds(saved: Set<string> | null, keystones: Keystone[]): Set<string> {
-  return new Set(keystones.filter((k) => (saved ? saved.has(k.id) : !isCableClip(k.id))).map((k) => k.id));
+  return new Set(keystones.filter((k) => (saved ? saved.has(k.id) : isKeystoneJack(k.id))).map((k) => k.id));
 }
 
 function safeStorage(): Storage | undefined {

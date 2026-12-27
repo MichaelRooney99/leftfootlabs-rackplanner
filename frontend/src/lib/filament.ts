@@ -1,6 +1,8 @@
 import type { Device, Keystone, PlacedShelf } from "./api";
 import { boardLayoutById } from "./boardLayouts";
 import { cableClipCount } from "./cableClip";
+import { cableWindowKind, type CableWindowKind } from "./cableWindow";
+import { keystoneBlankCount } from "./keystoneBlank";
 import { isPanel, trayDepthOf, type TrayDepth } from "./trayFit";
 
 // How much filament and print time the rack's printed parts take. Pure
@@ -29,6 +31,8 @@ export const TRAY_ESTIMATES: Record<TrayDepth, SlicedPart> = {
 };
 
 export const CLIP_ESTIMATE: SlicedPart = { grams: 4.1, minutes: 25, cm3: 5.4 };
+
+export const BLANK_ESTIMATE: SlicedPart = { grams: 2.3, minutes: 22, cm3: 3.4 };
 
 // By board layout id.
 export const CARRIER_PLATE_ESTIMATES: Record<string, SlicedPart> = {
@@ -60,6 +64,22 @@ export function estimatePlate(volumeCm3: number, areaCm2: number): PrintEstimate
     grams: Math.max(0, 0.166 * volumeCm3 + 0.0891 * areaCm2 - 0.95),
     minutes: Math.max(0, 0.278 * areaCm2 - 0.323 * volumeCm3 + 7.9),
   };
+}
+
+// The small teeth in a cable window print slower than their size suggests.
+// These are what each window adds, from 14 more sliced plates, and with them
+// a plate with windows lands within 1% on weight and 3% on time.
+const WINDOW_EXTRA: Record<CableWindowKind, PrintEstimate> = {
+  empty: { grams: -0.1, minutes: -0.2 },
+  clip: { grams: -0.2, minutes: 1.1 },
+  comb: { grams: -0.4, minutes: 3.6 },
+};
+
+export function withWindowExtras(plate: PrintEstimate, placement: PlacedShelf): PrintEstimate {
+  return (placement.placedKeystones ?? []).reduce((sum, { keystoneId }) => {
+    const kind = cableWindowKind(keystoneId);
+    return kind ? { grams: sum.grams + WINDOW_EXTRA[kind].grams, minutes: sum.minutes + WINDOW_EXTRA[kind].minutes } : sum;
+  }, plate);
 }
 
 // What makes two plates the same print: the kind of plate and what's on it,
@@ -117,13 +137,16 @@ export function filamentParts(
       add(`carrier-${layout.id}-${same + 1}`, `Carrier plate, ${device.name}`, CARRIER_PLATE_ESTIMATES[layout.id] ?? null);
     });
 
-    const clips = cableClipCount(placement, keystonesById);
-    if (clips > 0) {
-      add(`clips-${clips}`, clips === 1 ? "Cable clip" : `Cable clips × ${clips}`, {
-        grams: clips * CLIP_ESTIMATE.grams,
-        minutes: START_MINUTES + clips * (CLIP_ESTIMATE.minutes - START_MINUTES),
+    // Copies of these small parts print together.
+    const together = (key: string, one: string, count: number, each: PrintEstimate) => {
+      if (count === 0) return;
+      add(`${key}-${count}`, count === 1 ? one : `${one}s × ${count}`, {
+        grams: count * each.grams,
+        minutes: START_MINUTES + count * (each.minutes - START_MINUTES),
       });
-    }
+    };
+    together("clips", "Cable clip", cableClipCount(placement, keystonesById), CLIP_ESTIMATE);
+    together("blanks", "Keystone blank", keystoneBlankCount(placement), BLANK_ESTIMATE);
   }
   return parts;
 }

@@ -1,7 +1,8 @@
 import { primitives, booleans, geometries, hulls } from "@jscad/modeling";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 import type { Keystone, PlacedShelf } from "./api";
-import { FRONT_CHAMFER, KEYSTONE_CAGE_WALL, keystoneParts, makeBox } from "./faceplateGeneration";
+import { isCableWindow } from "./cableWindow";
+import { FRONT_CHAMFER, KEYSTONE_CAGE_WALL, keystoneParts, makeBox, withWindows } from "./faceplateGeneration";
 import { FACE_WIDTH, FACEPLATE_THICKNESS, TRAY_HEIGHT, TRAY_WIDTH } from "./trayFit";
 
 // The panel: a flat 1U part that bolts straight to the rack's posts, with
@@ -44,7 +45,7 @@ export function generatePanelGeometry(placement: PlacedShelf, keystonesById: Map
 
   // Cages only as tall as a jack needs, not the panel's full height: they
   // join into one rib along the back, which is what keeps it from flexing.
-  const tallest = Math.max(0, ...(placement.placedKeystones ?? []).map((k) => keystoneHeight(keystonesById.get(k.keystoneId))));
+  const tallest = Math.max(0, ...(placement.placedKeystones ?? []).map((k) => cagedHeight(keystonesById.get(k.keystoneId))));
   const cageHalf = Math.min(height / 2, tallest / 2 + KEYSTONE_CAGE_WALL);
   const keystones = keystoneParts(placement, keystonesById, {
     height,
@@ -105,7 +106,7 @@ export function generatePanelGeometry(placement: PlacedShelf, keystonesById: Map
     });
     return booleans.subtract(box(x0, x1, 0, height, 0, PANEL_EAR_THICKNESS), ...chamfers, ...holes);
   });
-  return stitch([ears[0], middle, ears[1]], [-split, face + split]);
+  return stitch([ears[0], withWindows(middle, keystones.windows), ears[1]], [-split, face + split]);
 }
 
 // Joins solids that meet end to end at the given x positions, where their
@@ -117,6 +118,7 @@ function stitch(parts: Geom3[], joints: number[]): Geom3 {
   return geometries.geom3.create(polygons);
 }
 
-function keystoneHeight(keystone: Keystone | undefined): number {
-  return keystone?.heightMm ?? 0;
+// A cable window has no cage, so it doesn't count.
+function cagedHeight(keystone: Keystone | undefined): number {
+  return keystone && !isCableWindow(keystone.id) ? keystone.heightMm : 0;
 }

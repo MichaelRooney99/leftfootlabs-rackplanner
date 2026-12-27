@@ -2,17 +2,18 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Manifold as ManifoldT, ManifoldToplevel } from "manifold-3d";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 import type { Keystone, PlacedShelf, Shelf } from "./api";
-import { CABLE_CLIP_ID, CABLE_CLIP_PAIR_ID, cableClipCount, clipPose, type KeystoneOpening } from "./cableClip";
-import { clipOpenings, exportFaceplateSTL, generateFaceplateGeometry } from "./faceplateGeneration";
+import { CABLE_CLIP_ID, CABLE_CLIP_PAIR_ID, cableClipCount, clipPose, isCableClip, type KeystoneOpening } from "./cableClip";
+import { openingsOf, exportFaceplateSTL, generateFaceplateGeometry } from "./faceplateGeneration";
+import { isKeystoneBlank, KEYSTONE_BLANK_DOWNLOAD_PATH, KEYSTONE_BLANK_ID } from "./keystoneBlank";
 import { generatePanelGeometry } from "./panelGeneration";
 import { printListFor } from "./printList";
 import { FACE_WIDTH, FACEPLATE_HEIGHT, TRAY_HEIGHT } from "./trayFit";
-import { generateCableClip } from "../../scripts/keystoneClip";
+import { generateCableClip, generateKeystoneBlank } from "../../scripts/keystoneClip";
 import { loadManifold } from "../../scripts/trayGeometry";
 
 const make = (id: string, pair: boolean) =>
   ({ id, name: id, widthMm: pair ? 22.2 : 15, heightMm: pair ? 34.7 : 22.2, stackCount: pair ? 2 : 1 }) as Keystone;
-const all = [make("jack", false), make("jacks", true), make(CABLE_CLIP_ID, false), make(CABLE_CLIP_PAIR_ID, true)];
+const all = [make("jack", false), make("jacks", true), make(CABLE_CLIP_ID, false), make(CABLE_CLIP_PAIR_ID, true), make(KEYSTONE_BLANK_ID, false)];
 const keystones = new Map(all.map((k) => [k.id, k]));
 const row = (...items: [string, number][]): PlacedShelf => ({
   shelfId: "s",
@@ -24,9 +25,11 @@ const tray = { id: "t", name: "t", usableWidthMm: FACE_WIDTH } as Shelf;
 
 let wasm: ManifoldToplevel;
 let clip: ManifoldT;
+let blank: ManifoldT;
 beforeAll(async () => {
   wasm = await loadManifold();
   clip = await generateCableClip();
+  blank = await generateKeystoneBlank();
 });
 
 function solid(geometry: Geom3): ManifoldT {
@@ -46,10 +49,10 @@ function solid(geometry: Geom3): ManifoldT {
 }
 
 // clipPose is written row by row; manifold wants columns.
-const seat = (opening: KeystoneOpening, shift: [number, number, number] = [0, 0, 0]) => {
+const seat = (opening: KeystoneOpening, shift: [number, number, number] = [0, 0, 0], part = clip) => {
   const m = clipPose(opening);
   const columns = [0, 1, 2, 3].flatMap((c) => [0, 1, 2, 3].map((r) => m[r * 4 + c]));
-  return clip.transform(columns as never).translate(shift);
+  return part.transform(columns as never).translate(shift);
 };
 
 describe("the cable clip", () => {
@@ -64,7 +67,7 @@ describe("the cable clip", () => {
     ["faceplate", FACEPLATE_HEIGHT, () => generateFaceplateGeometry(tray, everyOpening, keystones)],
   ])("sits in every opening of a %s without touching the plate or another clip, and can't drop out", (_part, height, plateOf) => {
     const plate = solid(plateOf());
-    const openings = clipOpenings(everyOpening, keystones, height, FACE_WIDTH);
+    const openings = openingsOf(isCableClip, everyOpening, keystones, height, FACE_WIDTH);
     expect(openings).toHaveLength(9);
     const seated = openings.map((o) => seat(o));
     for (const [i, one] of seated.entries()) {
@@ -79,7 +82,7 @@ describe("the cable clip", () => {
   it("rests on the plate at both ends, so its own weight can't tip it out", () => {
     const placement = row([CABLE_CLIP_ID, 100]);
     const plate = solid(generatePanelGeometry(placement, keystones));
-    const [opening] = clipOpenings(placement, keystones, TRAY_HEIGHT, FACE_WIDTH);
+    const [opening] = openingsOf(isCableClip, placement, keystones, TRAY_HEIGHT, FACE_WIDTH);
     const touching = seat(opening, [0, 0, -0.3]).intersect(plate);
     const behind = touching.trimByPlane([0, 0, 1], 9.6).boundingBox(); // where the base meets the back of the cage
     expect(behind.max[1] - behind.min[1]).toBeGreaterThan(20);
@@ -95,5 +98,37 @@ describe("the cable clip", () => {
     expect(cableClipCount(placement, keystones)).toBe(3);
     expect(printListFor(placement, new Map(), null, keystones).print.map((l) => [l.label, l.count])).toEqual([["Keystone cable clip", 3]]);
     expect(printListFor(row(["jack", 20]), new Map(), null, keystones).print).toEqual([]);
+  });
+});
+
+describe("the keystone blank", () => {
+  const placement = row([KEYSTONE_BLANK_ID, 20], [CABLE_CLIP_ID, 37], [KEYSTONE_BLANK_ID, 190]);
+
+  it("snaps into its opening without touching the plate, and can't drop out", () => {
+    expect(blank.decompose()).toHaveLength(1);
+    const plate = solid(generatePanelGeometry(placement, keystones));
+    const openings = openingsOf(isKeystoneBlank, placement, keystones, TRAY_HEIGHT, FACE_WIDTH);
+    expect(openings).toHaveLength(2);
+    for (const opening of openings) {
+      expect(seat(opening, [0, 0, 0], blank).intersect(plate).volume()).toBeLessThan(0.01);
+      for (const shift of [1, -1]) expect(seat(opening, [0, 0, shift], blank).intersect(plate).volume()).toBeGreaterThan(1);
+    }
+  });
+
+  it("reaches the heel end of its opening, so no gap shows there", () => {
+    const plate = solid(generatePanelGeometry(row([KEYSTONE_BLANK_ID, 100]), keystones));
+    const [opening] = openingsOf(isKeystoneBlank, row([KEYSTONE_BLANK_ID, 100]), keystones, TRAY_HEIGHT, FACE_WIDTH);
+    // The heel's half of the opening, 1mm behind the front face.
+    const heelHalf = wasm.CrossSection.square([15, 10]).translate([opening.cx - 7.5, opening.cy]);
+    const widerThan = (mm: number, part: ManifoldT) => heelHalf.subtract(seat(opening, [0, 0, 0], part).add(plate).slice(1)).offset(-mm / 2).area();
+    expect(widerThan(0.4, blank)).toBeLessThan(0.01);
+    expect(widerThan(0.4, clip)).toBeGreaterThan(1); // the clip leaves one
+  });
+
+  it("is on the print list with a count, as its own part", () => {
+    expect(printListFor(placement, new Map(), null, keystones).print.map((l) => [l.label, l.count, l.href])).toEqual([
+      ["Keystone cable clip", 1, "/downloads/leftfootlabs-keystone-cable-clip.stl"],
+      ["Keystone blank", 2, KEYSTONE_BLANK_DOWNLOAD_PATH],
+    ]);
   });
 });

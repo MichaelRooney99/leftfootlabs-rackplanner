@@ -24,6 +24,9 @@ import { edgeMarginFor } from "../lib/faceGaps";
 import { FACEPLATE_HEIGHT, isPanel, TRAY_HEIGHT, trayDepthOf, trayDownloadPath } from "../lib/trayFit";
 import { placedCarrierPlates, type PlacedCarrierPlate } from "../lib/carrierPlateFit";
 import { isCableClip, type KeystoneOpening } from "../lib/cableClip";
+import { cableWindowKind, isCableWindow } from "../lib/cableWindow";
+import { isKeystoneJack } from "../lib/cabling";
+import { isKeystoneBlank } from "../lib/keystoneBlank";
 import { PartsLicense } from "../components/PartsLicense";
 import { CategorySwatch, categoryColorClass, type ColorKey } from "../components/CategorySwatch";
 import { offeredCablingIds, offeredShelfIds } from "../lib/buildSelection";
@@ -94,7 +97,7 @@ type SaveState =
 type GenerationState =
   | { status: "idle" }
   | { status: "blocked"; startU: number; reason: string }
-  | { status: "ready"; startU: number; geometry: Geom3; clips: KeystoneOpening[]; carrierPlates: PlacedCarrierPlate[] };
+  | { status: "ready"; startU: number; geometry: Geom3; clips: KeystoneOpening[]; blanks: KeystoneOpening[]; carrierPlates: PlacedCarrierPlate[] };
 
 interface RackBuilderProps {
   // Devices picked in the Catalog. Only these are offered for placement;
@@ -752,14 +755,17 @@ export function RackBuilder({
     }
 
     try {
-      const { clipOpenings, generateFaceplateGeometry } = await import("../lib/faceplateGeneration");
+      const { openingsOf, generateFaceplateGeometry } = await import("../lib/faceplateGeneration");
       const panel = isPanel(shelf.id);
+      const face = shelf.usableWidthMm;
       const geometry = panel
         ? (await import("../lib/panelGeneration")).generatePanelGeometry(placement, keystonesById)
         : generateFaceplateGeometry(shelf, placement, keystonesById, devicesById);
       // Shown in the preview only; the STL is always just the plate.
-      const clips = clipOpenings(placement, keystonesById, panel ? TRAY_HEIGHT : FACEPLATE_HEIGHT, shelf.usableWidthMm);
-      setGenerationState({ status: "ready", startU, geometry, clips, carrierPlates: placedCarrierPlates(placement, devicesById) });
+      const [clips, blanks] = [isCableClip, isKeystoneBlank].map((isPart) =>
+        openingsOf(isPart, placement, keystonesById, panel ? TRAY_HEIGHT : FACEPLATE_HEIGHT, face)
+      );
+      setGenerationState({ status: "ready", startU, geometry, clips, blanks, carrierPlates: placedCarrierPlates(placement, devicesById) });
       setPreviewCollapsed(false);
     } catch (err) {
       setGenerationState({
@@ -1105,7 +1111,7 @@ export function RackBuilder({
                       >
                         <span className="item-name">{s.name}</span>
                         <span className="shelf-picker-spec">
-                          {s.widthMm}mm × {s.uHeight}U · {isPanel(s.id) ? "keystones or blank, no devices" : `devices up to ${s.maxDepthMm}mm deep`}
+                          {s.widthMm}mm × {s.uHeight}U · {isPanel(s.id) ? "cabling or blank, no devices" : `devices up to ${s.maxDepthMm}mm deep`}
                         </span>
                       </button>
                       {trayDepth !== null && (
@@ -1126,14 +1132,14 @@ export function RackBuilder({
           <section className="catalog-section" aria-labelledby="keystone-picker-heading">
             <h2 id="keystone-picker-heading">Cabling</h2>
             <p className="section-note">
-              Jacks and cable clips fit the same openings, on a tray's faceplate or a panel. Drag one onto a placed shelf's face — or click it (or press Enter), then click a spot.
+              Jacks, cable clips and blanks fit the same openings. A cable window lets cables through to the front. All of them go on a tray's faceplate or a panel. Drag one onto a placed shelf's face — or click it (or press Enter), then click a spot.
             </p>
             {!error && keystones === null && <p className="state-message">Loading cabling…</p>}
             {keystones !== null && pickableKeystones.length === 0 && (
               <p className="state-message">
                 No cabling picked.{" "}
                 <button type="button" className="link-button" onClick={onOpenCatalog}>
-                  Choose jacks and cable clips in the Catalog
+                  Choose cabling in the Catalog
                 </button>{" "}
                 and they'll show up here.
               </p>
@@ -1335,16 +1341,23 @@ export function RackBuilder({
                   <strong>0.2mm layers</strong>, which the fit in the slots depends on. It doesn't need supports.
                 </p>
               )}
-              {generatedPlacement?.placedKeystones?.some((k) => !isCableClip(k.keystoneId)) && (
+              {generatedPlacement?.placedKeystones?.some((k) => isKeystoneJack(k.keystoneId)) && (
                 <p className="faceplate-fit-note">
                   Keystone jacks go in from behind, latch up. In a stacked pair they lie sideways, latches toward the middle of the
                   plate.
                 </p>
               )}
-              {generationState.clips.length > 0 && (
+              {(generationState.clips.length > 0 || generationState.blanks.length > 0) && (
                 <p className="faceplate-fit-note">
-                  Cable clips go in from behind, heel of the footprint first, until the toes click. To take one out, press on the
-                  toes from the front.
+                  Cable clips and keystone blanks go in from behind, heel of the footprint first, until the toes click. To take
+                  one out, press on the toes from the front.
+                </p>
+              )}
+              {generatedPlacement?.placedKeystones?.some((k) => isCableWindow(k.keystoneId)) && (
+                <p className="faceplate-fit-note">
+                  Cables go through a window's open middle, plug first.
+                  {generatedPlacement.placedKeystones.some((k) => (cableWindowKind(k.keystoneId) ?? "empty") !== "empty") &&
+                    " Then press each one into a slot or the ring: thin slots and the ring fit 3.8mm patch cables, and thick slots fit 5.3 to 5.5mm Ethernet."}
                 </p>
               )}
               {/* Collapsing unmounts the three.js scene rather than hiding
@@ -1357,6 +1370,7 @@ export function RackBuilder({
                     <FaceplatePreview
                       geometry={generationState.geometry}
                       clips={generationState.clips}
+                      blanks={generationState.blanks}
                       carrierPlates={generationState.carrierPlates}
                       trayDepth={generatedTrayDepth}
                       part={generatedPart}

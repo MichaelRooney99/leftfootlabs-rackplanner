@@ -1,4 +1,4 @@
-import type { Manifold as ManifoldT } from "manifold-3d";
+import type { CrossSection as CrossSectionT, Manifold as ManifoldT } from "manifold-3d";
 import { CABLE_CLIP_OPENING, CABLE_CLIP_WIDTH } from "../src/lib/cableClip";
 import {
   KEYSTONE_CAGE_DEPTH, KEYSTONE_CAVITY_SQUARE, KEYSTONE_CAVITY_SLOPED, KEYSTONE_SLOPE, KEYSTONE_OPENING_LATCH,
@@ -78,9 +78,12 @@ const area = (points: Pt[]) =>
 
 const box = (a0: number, d0: number, a1: number, d1: number): Pt[] => [[a0, d0], [a1, d0], [a1, d1], [a0, d1]];
 
-export async function generateCableClip(opening = CABLE_CLIP_OPENING): Promise<ManifoldT> {
-  const { CrossSection, Manifold } = await loadManifold();
-  const poly = (points: Pt[]) => new CrossSection([area(points) < 0 ? [...points].reverse() : points]);
+type Manifolds = Awaited<ReturnType<typeof loadManifold>>;
+const polygon = ({ CrossSection }: Manifolds, points: Pt[]) => new CrossSection([area(points) < 0 ? [...points].reverse() : points]);
+
+// Everything that holds a part in the opening: lug, latch, base and brace.
+function snapOutline(wasm: Manifolds) {
+  const poly = (points: Pt[]) => polygon(wasm, points);
 
   const seatEnd = LIP_WALL + (9.95 - (KEYSTONE_CAGE_DEPTH - KEYSTONE_CAVITY_SLOPED)) + LUG_SEAT * Math.SQRT2 + LUG_RELIEF;
   const body = poly([
@@ -97,6 +100,13 @@ export async function generateCableClip(opening = CABLE_CLIP_OPENING): Promise<M
   const base = poly(box(-10.6, BASE_FRONT, BASE_LATCH_SIDE, BASE_BACK));
 
   const brace = poly([[-10, BRACE_FRONT], [-10, 17.5], [-11.6, 17.5], [BRACE_END, BASE_BACK], [BRACE_END, BRACE_FRONT]]);
+  return wasm.CrossSection.union([body, bar, latch, base, brace]);
+}
+
+export async function generateCableClip(opening = CABLE_CLIP_OPENING): Promise<ManifoldT> {
+  const wasm = await loadManifold();
+  const { CrossSection } = wasm;
+  const poly = (points: Pt[]) => polygon(wasm, points);
 
   const centreD = BASE_BACK + RING_RADIUS;
   const outside = RING_RADIUS + RING_WALL;
@@ -115,17 +125,38 @@ export async function generateCableClip(opening = CABLE_CLIP_OPENING): Promise<M
     ]);
   });
 
-  const outline = CrossSection.union([body, bar, latch, base, brace, ring, ...lips]);
-  const clip = Manifold.extrude(outline, CABLE_CLIP_WIDTH);
+  const outline = CrossSection.union([snapOutline(wasm), ring, ...lips]);
+  return withMark(wasm, outline, MARK_LENGTH, MARK_CENTRE_A);
+}
+
+// Pulls an outline up to the part's width and cuts the footprint in its front.
+function withMark(wasm: Manifolds, outline: CrossSectionT, length: number, centreA: number): ManifoldT {
+  const { CrossSection, Manifold } = wasm;
+  const part = Manifold.extrude(outline, CABLE_CLIP_WIDTH);
 
   // A left foot seen from the plate's front, toes toward the latch. Drawn
   // x right and y up, it lands with y along a, x running down the width,
   // and the extrusion coming out of the front face. (Column by column.)
-  const mark = Manifold.extrude(new CrossSection(footprintPolygons(MARK_LENGTH, 0, 0)), MARK_DEPTH + 1).transform([
+  const mark = Manifold.extrude(new CrossSection(footprintPolygons(length, 0, 0)), MARK_DEPTH + 1).transform([
     0, 0, -1, 0,
     1, 0, 0, 0,
     0, -1, 0, 0,
-    MARK_CENTRE_A, FRONT + MARK_DEPTH, CABLE_CLIP_WIDTH / 2, 1,
+    centreA, FRONT + MARK_DEPTH, CABLE_CLIP_WIDTH / 2, 1,
   ]);
-  return clip.subtract(mark);
+  return part.subtract(mark);
+}
+
+// The blank: the clip without its ring, to close an opening nothing uses.
+// Its front runs on past the clip's at the heel, so no gap shows there. It
+// goes in and comes out the same way, and the latch bends no further.
+const BLANK_FRONT_END = -11.2; // 0.3mm short of the opening's square end
+const BLANK_MARK_LENGTH = 14;
+const BLANK_MARK_CENTRE_A = -2.8;
+
+export async function generateKeystoneBlank(): Promise<ManifoldT> {
+  const wasm = await loadManifold();
+  const front = polygon(wasm, box(BLANK_FRONT_END, FRONT, -7, 2.6));
+  // Without the ring, the brace only needs to be as tall as the base.
+  const back = polygon(wasm, box(-20, BASE_BACK, 20, 20));
+  return withMark(wasm, snapOutline(wasm).subtract(back).add(front), BLANK_MARK_LENGTH, BLANK_MARK_CENTRE_A);
 }

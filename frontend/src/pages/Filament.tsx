@@ -148,7 +148,7 @@ export function Filament({ summary, printed, onTogglePrinted, onOpenBuild }: Fil
           <p className="section-note">
             Weight and time are for PETG on a Bambu Lab A1: 0.2mm layers, 2 walls, 15% infill, no supports. Your slicer has the
             final number, since another printer or other settings will change both. Time counts each part as its own print, except
-            cable clips on the same shelf, which print together.
+            that a shelf's cable clips print together, and so do its blanks.
           </p>
         </section>
       )}

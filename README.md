@@ -51,7 +51,9 @@ rack → shelf → device / keystone.
   38.7mm (a 1U tray's room above its floor, less the 3mm the grid
   bosses lift every device).
 - `keystones` — a single jack and a stacked pair turned sideways
-  (`stack_count` 2), and a cable clip for each, which uses the same opening. Their sizes are the footprint of the cage each needs
+  (`stack_count` 2), a cable clip for each, which uses the same opening, and a blank that
+  covers one. Cable windows share the table, since they're placed the same
+  way. A keystone's sizes are the footprint of the cage each needs
   in the faceplate, not the bare 14.5 × 16mm jack: single 15.0 × 22.2mm,
   pair 22.2 × 34.7mm
 - `layouts` — immutable snapshots, with `placed_shelves` (including each
@@ -80,7 +82,8 @@ category (results are grouped by category — PCs, switches, routers and
 firewalls, SBCs, miscellaneous — then by manufacturer, each row linking
 its spec sheet),
 tick the ones you own, and tick the trays and panel you print (all are
-offered until you pick). Cabling (keystone jacks and cable clips) is
+offered until you pick). Cabling (keystone jacks, cable clips, blanks and
+cable windows) is
 ticked the same way, and starts with the jacks. Only what you tick appears
 on the Build page, and your picks are saved in this browser. Categories
 start folded; a search opens the ones it matches. Pressing the page you're
@@ -122,8 +125,24 @@ clip's place later. A clip goes in heel first (there's a footprint on its
 face) until the toes click; pressing the toes from the front lets it out.
 It's one ready-made STL, on the print list with a count.
 
+A keystone blank covers an opening nothing uses yet. It snaps in and out the
+same way as the clip, and is its own STL too.
+
+Cable windows are openings for cables running front to back, cut straight into
+the plate. All three are 37mm wide, and five fit across a face:
+
+| Window | Holds |
+|---|---|
+| Empty | cables or plugs too big for the other two |
+| Clip | a bundle of about a dozen thin cables in a ring, and two thick cables on each side |
+| Combs | 14 thin cables in the top row, 10 thick ones in the bottom, two to a slot |
+
+Thin means 3.8mm patch cables, and thick means 5.3 to 5.5mm Ethernet: the
+cables they were test printed with. The middle stays open, so a cable goes
+through plug first and is then pressed into its place.
+
 The 3D preview opens from the front, with a Back button. It shows the other
-parts where they'll sit, each in its own color: clips in their openings, and
+parts where they'll sit, each in its own color: clips and blanks in their openings, and
 carrier plates on a see-through tray, with a screw at each foothold that needs
 an M3 insert. The plate's STL never includes them.
 
@@ -136,7 +155,7 @@ separate: it makes a link to a copy that never changes.
 
 The Build page shows how much filament and print time the rack takes.
 Clicking it opens the Filament page: every faceplate, panel, tray, carrier
-plate and cable clip, shelf by shelf, with its weight, time and cost at your
+plate, cable clip and blank, shelf by shelf, with its weight, time and cost at your
 price per kg (starts at $20). Parts you already have can be ticked off, so
 the totals are what's left to print.
 
@@ -267,12 +286,12 @@ The frontend suite includes an assembly test: a generated faceplate is
 placed in each depth of tray mesh and checked for zero overlap, flush
 front and top, and a collision if shifted 0.6mm.
 
-## Regenerating the tray, carrier plates and cable clip
+## Regenerating the tray, carrier plates, cable clip and blank
 
 ```bash
 cd frontend && npm run generate:tray     # writes public/downloads/leftfootlabs-tray-10in-1u-{125,150,175,200}mm.stl
 cd frontend && npm run generate:plates   # writes public/downloads/leftfootlabs-carrier-plate-<board>.stl and -stand-in-<board>.stl
-cd frontend && npm run generate:clip     # writes public/downloads/leftfootlabs-keystone-cable-clip.stl
+cd frontend && npm run generate:clip     # writes public/downloads/leftfootlabs-keystone-cable-clip.stl and -keystone-blank.stl
 ```
 
 ## Docker

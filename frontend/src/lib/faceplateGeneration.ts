@@ -1,9 +1,10 @@
-import { primitives, booleans, hulls } from "@jscad/modeling";
+import { primitives, booleans, extrusions, geometries, hulls } from "@jscad/modeling";
 import { serialize } from "@jscad/stl-serializer";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
 import { boardOffsetInFootprint, boardUndersideOnFaceplate } from "./boardFootprint";
-import { isCableClip, type KeystoneOpening } from "./cableClip";
+import { type KeystoneOpening } from "./cableClip";
+import { cableWindowKind, WINDOW_HEIGHT, WINDOW_SIDE_MARGIN, WINDOW_WIDTH, windowAir, type CableWindowKind } from "./cableWindow";
 import { boardLayoutById } from "./boardLayouts";
 import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_KEY_HEIGHT, FACEPLATE_KEY_REACH, FACEPLATE_TAB_BACK_FILL, FACEPLATE_THICKNESS, FIT_CLEARANCE, KEY_CLEARANCE, TAB_REACH, TAB_THICKNESS } from "./trayFit";
 
@@ -11,7 +12,7 @@ import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_KEY_HEIGHT, FACEPL
 // leftfootLabs tray. Every fit number comes from trayFit.ts, the same
 // file the tray's slots are cut from, so the two can't drift apart.
 //
-// Cutouts: every keystone, every device with a measured front face
+// Cutouts: every keystone and cable window, every device with a measured front face
 // (width and height), and every bare board with a measured port cluster.
 // A device or board with those unmeasured gets no cutout — guessing one
 // would ship a confident-looking part cut to invented numbers.
@@ -179,11 +180,70 @@ export function keystoneOpenings(x0: number, keystone: Keystone, height: number,
   return [{ cx: x0 + keystone.widthMm / 2, cy: height - fromBottom, axis: "y", latchDir: -1 }];
 }
 
-// The openings that hold cable clips, for the preview.
-export function clipOpenings(placement: PlacedShelf, keystonesById: Map<string, Keystone>, height: number, face: number): KeystoneOpening[] {
+// A cable window, ready to go in a plate: the rectangle to cut out, and the
+// block that fills it, with the window's shape already through its middle.
+//
+// Its curves aren't cut from the plate directly. That slices every curved
+// wall along the planes of everything else on the plate, and the rounding
+// left unclosed slivers. The block is drawn whole instead and stitched in.
+interface WindowBlock {
+  x: [number, number];
+  y: [number, number]; // print coordinates
+  hole: Geom3;
+  block: Geom3;
+}
+
+// The block reaches a little past the window on every side, so its outside
+// is four plain walls that match the hole's.
+const BLOCK_SIDE = WINDOW_SIDE_MARGIN / 2;
+const BLOCK_END = 0.5;
+
+function windowBlock(kind: CableWindowKind, x0: number, height: number): WindowBlock {
+  const left = x0 + WINDOW_SIDE_MARGIN;
+  const bottom = (height - WINDOW_HEIGHT) / 2;
+  const x: [number, number] = [left - BLOCK_SIDE, left + WINDOW_WIDTH + BLOCK_SIDE];
+  const y: [number, number] = [bottom - BLOCK_END, bottom + WINDOW_HEIGHT + BLOCK_END]; // the same from either edge: it's centred
+  type P = [number, number];
+  // The outside runs counterclockwise and the opening clockwise. The shape is
+  // drawn y up; flipping it into print coordinates also turns it clockwise.
+  const outside: P[] = [[x[0], y[0]], [x[1], y[0]], [x[1], y[1]], [x[0], y[1]]];
+  const opening = windowAir(kind).map(([px, py]): P => [left + px, height - bottom - py]);
+  const sides = [outside, opening].flatMap((outline) => outline.map((point, i): [P, P] => [point, outline[(i + 1) % outline.length]]));
+  return {
+    x,
+    y,
+    hole: primitives.cuboid({ size: [x[1] - x[0], y[1] - y[0], KEYSTONE_CAGE_DEPTH + 2], center: [(x[0] + x[1]) / 2, (y[0] + y[1]) / 2, KEYSTONE_CAGE_DEPTH / 2] }),
+    block: extrusions.extrudeLinear({ height: FACEPLATE_THICKNESS }, geometries.geom2.create(sides)),
+  };
+}
+
+// Puts each window's block in the hole cut for it. The hole's walls and the
+// block's outside press together all the way round, so both are dropped,
+// which leaves one closed skin.
+export function withWindows(plate: Geom3, windows: WindowBlock[]): Geom3 {
+  if (windows.length === 0) return plate;
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-4;
+  const pressed = (vertices: number[][]) =>
+    windows.some(({ x, y }) => {
+      const within = vertices.every((v) => v[0] > x[0] - 1e-4 && v[0] < x[1] + 1e-4 && v[1] > y[0] - 1e-4 && v[1] < y[1] + 1e-4);
+      return within && (x.some((wall) => vertices.every((v) => near(v[0], wall))) || y.some((wall) => vertices.every((v) => near(v[1], wall))));
+    });
+  const skin = [plate, ...windows.map((w) => w.block)].flatMap((part) => geometries.geom3.toPolygons(part));
+  return geometries.geom3.create(skin.filter((p) => !pressed(p.vertices as number[][])));
+}
+
+// The openings that hold one kind of printed part (cable clips, say, or
+// blanks), for the preview.
+export function openingsOf(
+  isPart: (keystoneId: string) => boolean,
+  placement: PlacedShelf,
+  keystonesById: Map<string, Keystone>,
+  height: number,
+  face: number
+): KeystoneOpening[] {
   return (placement.placedKeystones ?? []).flatMap((placed) => {
     const keystone = keystonesById.get(placed.keystoneId);
-    return keystone && isCableClip(keystone.id) ? keystoneOpenings(placed.xPositionMm, keystone, height, face) : [];
+    return keystone && isPart(keystone.id) ? keystoneOpenings(placed.xPositionMm, keystone, height, face) : [];
   });
 }
 
@@ -195,23 +255,32 @@ export interface KeystoneFace {
   cage: [bottom: number, top: number]; // how far up and down the cage block runs
 }
 
-// Every placed keystone's cage and opening, in print coordinates. Shared by
+// Every placed keystone's cage and opening, and every cable window, in print coordinates. Shared by
 // the tray's faceplate and the panel, so a jack that holds in one holds in
 // the other.
 export function keystoneParts(
   placement: PlacedShelf,
   keystonesById: Map<string, Keystone>,
   { height, minX, maxX, face, cage }: KeystoneFace
-): { solids: Geom3[]; cutters: Geom3[] } {
+): { solids: Geom3[]; cutters: Geom3[]; windows: WindowBlock[] } {
   const box = makeBox(height);
   const solids: Geom3[] = [];
   const cutters: Geom3[] = [];
+  const windows: WindowBlock[] = []; // for withWindows, once everything else is cut
   for (const placedKeystone of placement.placedKeystones ?? []) {
     const keystone = keystonesById.get(placedKeystone.keystoneId);
     if (!keystone) continue; // already reported by validation; generation just skips what it can't resolve
 
     const x0 = placedKeystone.xPositionMm;
     const x1 = x0 + keystone.widthMm;
+    const windowKind = cableWindowKind(keystone.id);
+    if (windowKind) {
+      // Straight through the plate, with no cage behind it.
+      const window = windowBlock(windowKind, x0, height);
+      windows.push(window);
+      cutters.push(window.hole);
+      continue;
+    }
     // The cage: the keystone's footprint plus a wall on each side, from the
     // plate's back to the cage depth. Clamped to the plate body so it
     // never reaches a tab or a rail. Neighbouring keystones' cages
@@ -225,7 +294,7 @@ export function keystoneParts(
       cutters.push(keystoneCut(box, cx, height - cy, axis, axis === "y" ? ((-latchDir) as 1 | -1) : latchDir));
     }
   }
-  return { solids, cutters };
+  return { solids, cutters, windows };
 }
 
 export function generateFaceplateGeometry(
@@ -317,7 +386,7 @@ export function generateFaceplateGeometry(
   }
 
   const body = booleans.union(...solids);
-  return cutters.length > 0 ? booleans.subtract(body, booleans.union(...cutters)) : body;
+  return withWindows(booleans.subtract(body, booleans.union(...cutters)), keystones.windows);
 }
 
 // Above a board's ports, more room than a device gets: a board goes in

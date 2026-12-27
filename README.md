@@ -52,7 +52,7 @@ rack → shelf → device / keystone.
   bosses lift every device).
 - `keystones` — a single jack and a stacked pair turned sideways
   (`stack_count` 2), a cable clip for each, which uses the same opening, and a blank that
-  covers one. Cable windows share the table, since they're placed the same
+  covers one. Cable pass-throughs share the table, since they're placed the same
   way. A keystone's sizes are the footprint of the cage each needs
   in the faceplate, not the bare 14.5 × 16mm jack: single 15.0 × 22.2mm,
   pair 22.2 × 34.7mm
@@ -83,7 +83,7 @@ firewalls, SBCs, miscellaneous — then by manufacturer, each row linking
 its spec sheet),
 tick the ones you own, and tick the trays and panel you print (all are
 offered until you pick). Cabling (keystone jacks, cable clips, blanks and
-cable windows) is
+cable pass-throughs) is
 ticked the same way, and starts with the jacks. Only what you tick appears
 on the Build page, and your picks are saved in this browser. Categories
 start folded; a search opens the ones it matches. Pressing the page you're
@@ -128,12 +128,12 @@ It's one ready-made STL, on the print list with a count.
 A keystone blank covers an opening nothing uses yet. It snaps in and out the
 same way as the clip, and is its own STL too.
 
-Cable windows are openings for cables running front to back, cut straight into
+Cable pass-throughs are windows for cables running front to back, cut straight into
 the plate. All three are 37mm wide, and five fit across a face:
 
-| Window | Holds |
+| Pass-through | Holds |
 |---|---|
-| Empty | cables or plugs too big for the other two |
+| Open | cables or plugs too big for the other two |
 | Clip | a bundle of about a dozen thin cables in a ring, and two thick cables on each side |
 | Combs | 14 thin cables in the top row, 10 thick ones in the bottom, two to a slot |
 
@@ -151,7 +151,10 @@ and Power pages. Names always sit beside the colors.
 
 The rack you're building is kept in your browser, so a refresh or a closed
 tab doesn't lose it. Clear rack starts over, with an undo. Save & Share is
-separate: it makes a link to a copy that never changes.
+separate: it makes a link to a copy that never changes, with a button to copy
+the link. Anyone who opens it can edit a copy of their own. That takes the
+place of the rack on their Build page, which they can bring back until they
+change the copy.
 
 The Build page shows how much filament and print time the rack takes.
 Clicking it opens the Filament page: every faceplate, panel, tray, carrier

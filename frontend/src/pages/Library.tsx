@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CategorySwatch } from "../components/CategorySwatch";
 import { fetchDevices, fetchKeystones, fetchShelves, type Device, type DeviceCategory, type Keystone, type Shelf } from "../lib/api";
 import { isPanel } from "../lib/trayFit";
+import { cablingDescription } from "../lib/cabling";
 import { isCableWindow } from "../lib/cableWindow";
 import { countSelected, offeredCablingIds, offeredShelfIds } from "../lib/buildSelection";
 import { groupByCategory, matchesQuery, type CategoryGroup } from "../lib/catalogSearch";
@@ -213,7 +214,7 @@ export function Library({
           <p className="section-note">
             Snap-in keystone jacks sit in a faceplate beside your devices, or fill a panel to make a patch panel. A cable
             clip (a D-ring that snaps shut) fits the same opening and holds a bundle of cables behind it, and a blank covers
-            an opening you're not using. A cable window is an opening for cables running front to back: empty, with a clip
+            an opening you're not using. A cable pass-through is a window for cables running front to back: open, with a clip
             for a bundle, or with combs that keep cables apart. Tick the ones you use to make them available on the
             Build page; until you pick, the jacks are. Your picks are saved in this browser.
           </p>
@@ -243,6 +244,7 @@ export function Library({
                     </td>
                     <td>
                       <span className="item-name">{k.name}</span>
+                      <span className="item-note">{cablingDescription(k.id)}</span>
                     </td>
                     <td className="numeric">{k.widthMm}</td>
                     <td className="numeric">{k.heightMm}</td>

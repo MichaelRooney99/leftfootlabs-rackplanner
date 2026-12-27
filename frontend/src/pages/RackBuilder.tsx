@@ -21,11 +21,12 @@ import { CABLE_ALLOWANCE_MM, faceWidthOf, shelfHasMountingGrid } from "../lib/bo
 import { movePlacedItem, removePlacedItem, type PlacedItemRef } from "../lib/shelfEdits";
 import { initialCursor, moveCursor, type CursorKey, type PlacementCursor } from "../lib/placementCursor";
 import { edgeMarginFor } from "../lib/faceGaps";
-import { FACEPLATE_HEIGHT, isPanel, TRAY_HEIGHT, trayDepthOf, trayDownloadPath } from "../lib/trayFit";
+import { FACEPLATE_HEIGHT, isPanel, TRAY_HEIGHT, trayDepthOf } from "../lib/trayFit";
 import { placedCarrierPlates, type PlacedCarrierPlate } from "../lib/carrierPlateFit";
 import { isCableClip, type KeystoneOpening } from "../lib/cableClip";
 import { cableWindowKind, isCableWindow } from "../lib/cableWindow";
-import { isKeystoneJack } from "../lib/cabling";
+import { cablingDescription, isKeystoneJack } from "../lib/cabling";
+import { CopyLink } from "../components/CopyLink";
 import { isKeystoneBlank } from "../lib/keystoneBlank";
 import { PartsLicense } from "../components/PartsLicense";
 import { CategorySwatch, categoryColorClass, type ColorKey } from "../components/CategorySwatch";
@@ -34,7 +35,7 @@ import { formatWatts, powerSummary, type PowerSummary } from "../lib/power";
 import { filamentParts, filamentSummary, type FilamentSummary } from "../lib/filament";
 import { usePlateEstimates } from "../lib/usePlateEstimates";
 import { PrintTime } from "../components/PrintTime";
-import { knownPartsOnly, loadSavedRack, RACK_SIZE_OPTIONS, saveRack, type SavedRack } from "../lib/savedRack";
+import { knownPartsOnly, loadSavedRack, RACK_SIZE_OPTIONS, sameRack, saveRack, type SavedRack } from "../lib/savedRack";
 import { lazy, Suspense } from "react";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 
@@ -120,6 +121,9 @@ interface RackBuilderProps {
   onOpenFilament: () => void;
   printed: ReadonlySet<string>;
   onPrintedChange: (printed: ReadonlySet<string>) => void;
+  // A shared layout's copy, to take over as the rack being built.
+  incoming: SavedRack | null;
+  onIncomingTaken: () => void;
   // False while another page is in view. The page stays mounted (so the
   // build survives), but nothing it holds should keep reacting to keys.
   active: boolean;
@@ -136,6 +140,8 @@ export function RackBuilder({
   onOpenFilament,
   printed,
   onPrintedChange,
+  incoming,
+  onIncomingTaken,
   active,
 }: RackBuilderProps) {
   const [shelves, setShelves] = useState<Shelf[] | null>(null);
@@ -147,8 +153,9 @@ export function RackBuilder({
   const [restored] = useState(loadSavedRack);
   const [rackSizeU, setRackSizeU] = useState<number>(restored.rackSizeU);
   const [placedShelves, setPlacedShelves] = useState<PlacedShelf[]>(restored.placedShelves);
-  // What "Clear rack" took away, until it's undone or something new is placed.
-  const [cleared, setCleared] = useState<SavedRack | null>(null);
+  // The rack that "Clear rack" or a shared layout's copy took the place of,
+  // and what it left there. It can come back until that's changed.
+  const [replaced, setReplaced] = useState<{ was: SavedRack; now: SavedRack } | null>(null);
   const [selection, setSelection] = useState<Selection>(null);
   const [layoutName, setLayoutName] = useState(restored.name);
   const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
@@ -183,10 +190,21 @@ export function RackBuilder({
     saveRack({ rackSizeU, name: layoutName, placedShelves, printed: [...printed] });
   }, [rackSizeU, layoutName, placedShelves, printed]);
 
-  // Undoing would replace anything placed since, so the offer ends there.
+  // Undoing would throw away anything changed since, so the offer ends there.
   useEffect(() => {
-    if (placedShelves.length > 0) setCleared(null);
-  }, [placedShelves]);
+    setReplaced((current) => (current && sameRack(current.now, { ...current.now, rackSizeU, placedShelves }) ? current : null));
+  }, [rackSizeU, placedShelves]);
+
+  useEffect(() => {
+    if (!incoming) return;
+    onIncomingTaken();
+    // Parts the catalog no longer has are left out. If it hasn't loaded yet,
+    // that happens when it does.
+    const known = shelves && devices && keystones ? knownPartsOnly(incoming.placedShelves, shelves, devices, keystones) : incoming.placedShelves;
+    replaceRack({ ...incoming, placedShelves: known }, "Copied to your Build page.");
+    // Only a new copy should do this, not a change to the rack it reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incoming]);
 
   // Any change to the layout makes an already-generated faceplate stale —
   // without this, you could generate, drag in another keystone, and still
@@ -298,23 +316,32 @@ export function RackBuilder({
     setRackSizeU(newSize);
   }
 
-  function clearRack() {
+  function showRack(rack: SavedRack) {
     dropHeld(null);
-    setCleared({ rackSizeU, name: layoutName, placedShelves, printed: [...printed] });
-    setPlacedShelves([]);
-    setLayoutName("");
+    setSelection(null);
+    setRackSizeU(rack.rackSizeU);
+    setPlacedShelves(rack.placedShelves);
+    setLayoutName(rack.name);
+    onPrintedChange(new Set(rack.printed));
     setSaveState({ status: "idle" });
     setError(null);
-    onPrintedChange(new Set());
-    setAnnouncement("Rack cleared.");
   }
 
-  function undoClear() {
-    if (!cleared) return;
-    setRackSizeU(cleared.rackSizeU);
-    setPlacedShelves(cleared.placedShelves);
-    setLayoutName(cleared.name);
-    onPrintedChange(new Set(cleared.printed));
+  // Puts another rack in this one's place, with a way back unless this one
+  // was empty.
+  function replaceRack(next: SavedRack, said: string) {
+    const was: SavedRack = { rackSizeU, name: layoutName, placedShelves, printed: [...printed] };
+    setReplaced(placedShelves.length > 0 ? { was, now: next } : null);
+    showRack(next);
+    setAnnouncement(said);
+  }
+
+  const clearRack = () => replaceRack({ rackSizeU, name: "", placedShelves: [], printed: [] }, "Rack cleared.");
+
+  function undoReplace() {
+    if (!replaced) return;
+    showRack(replaced.was);
+    setReplaced(null);
     setAnnouncement("Rack brought back.");
   }
 
@@ -722,6 +749,7 @@ export function RackBuilder({
     try {
       const { id } = await createLayout(layoutName || "Untitled layout", rackSizeU, placedShelves);
       setSaveState({ status: "saved", id });
+      setAnnouncement("Saved. The link to share is below the button.");
     } catch (err) {
       if (err instanceof LayoutValidationError) {
         setSaveState({ status: "rejected", validation: err.validation });
@@ -1074,9 +1102,9 @@ export function RackBuilder({
               ))}
             </select>
             {/* One button that changes its words, so keyboard focus stays on it. */}
-            {(placedShelves.length > 0 || cleared) && (
-              <button type="button" className="link-button" onClick={cleared ? undoClear : clearRack}>
-                {cleared ? "Undo clear" : "Clear rack"}
+            {(placedShelves.length > 0 || replaced) && (
+              <button type="button" className="link-button" onClick={replaced ? undoReplace : clearRack}>
+                {!replaced ? "Clear rack" : placedShelves.length > 0 ? "Bring back your own rack" : "Undo clear"}
               </button>
             )}
           </div>
@@ -1100,39 +1128,28 @@ export function RackBuilder({
             )}
             {offeredShelves.length > 0 && (
               <ul className="shelf-picker">
-                {offeredShelves.map((s) => {
-                  const trayDepth = trayDepthOf(s.id);
-                  return (
-                    <li key={s.id}>
-                      <button
-                        type="button"
-                        className={`shelf-picker-item ${selection?.type === "shelf" && selection.id === s.id ? "shelf-picker-item--selected" : ""}`}
-                        onClick={() => selectShelf(s.id)}
-                      >
-                        <span className="item-name">{s.name}</span>
-                        <span className="shelf-picker-spec">
-                          {s.widthMm}mm × {s.uHeight}U · {isPanel(s.id) ? "cabling or blank, no devices" : `devices up to ${s.maxDepthMm}mm deep`}
-                        </span>
-                      </button>
-                      {trayDepth !== null && (
-                        <a className="tray-download-link" href={trayDownloadPath(trayDepth)} download>
-                          Download the {trayDepth}mm tray (STL) — print it once, swap faceplates as your layout changes
-                        </a>
-                      )}
-                    </li>
-                  );
-                })}
+                {offeredShelves.map((s) => (
+                  <li key={s.id}>
+                    <button
+                      type="button"
+                      className={`shelf-picker-item ${selection?.type === "shelf" && selection.id === s.id ? "shelf-picker-item--selected" : ""}`}
+                      onClick={() => selectShelf(s.id)}
+                    >
+                      <span className="item-name">{s.name}</span>
+                      <span className="shelf-picker-spec">
+                        {s.widthMm}mm × {s.uHeight}U · {isPanel(s.id) ? "cabling or blank, no devices" : `devices up to ${s.maxDepthMm}mm deep`}
+                      </span>
+                    </button>
+                  </li>
+                ))}
               </ul>
             )}
-            <p className="section-note">
-              <PartsLicense />
-            </p>
           </section>
 
           <section className="catalog-section" aria-labelledby="keystone-picker-heading">
             <h2 id="keystone-picker-heading">Cabling</h2>
             <p className="section-note">
-              Jacks, cable clips and blanks fit the same openings. A cable window lets cables through to the front. All of them go on a tray's faceplate or a panel. Drag one onto a placed shelf's face — or click it (or press Enter), then click a spot.
+              Jacks, cable clips and blanks fit the same openings. A cable pass-through is an open window, for cables running front to back. All of them go on a tray's faceplate or a panel. Drag one onto a placed shelf's face — or click it (or press Enter), then click a spot.
             </p>
             {!error && keystones === null && <p className="state-message">Loading cabling…</p>}
             {keystones !== null && pickableKeystones.length === 0 && (
@@ -1163,6 +1180,7 @@ export function RackBuilder({
                         <CategorySwatch category="keystone" />
                         {k.name}
                       </span>
+                      <span className="shelf-picker-note">{cablingDescription(k.id)}</span>
                       <span className="shelf-picker-spec">
                         {k.widthMm}mm × {k.heightMm}mm{k.stackCount > 1 ? ` each, ${k.stackCount} stacked` : ""}
                       </span>
@@ -1334,10 +1352,7 @@ export function RackBuilder({
               ) : (
                 <p className="faceplate-fit-note">
                   Drops into the slots of the{" "}
-                  <a href={trayDownloadPath(generatedTrayDepth ?? 200)} download>
-                    leftfootLabs {generatedTrayDepth ?? 200}mm tray (STL)
-                  </a>{" "}
-                  — or any of its depths; the front is the same on all four. The STL comes ready to print front face down, so keystone cages print without bridging. Use{" "}
+                  leftfootLabs {generatedTrayDepth ?? 200}mm tray, or any of its depths; the front is the same on all four. The STL comes ready to print front face down, so keystone cages print without bridging. Use{" "}
                   <strong>0.2mm layers</strong>, which the fit in the slots depends on. It doesn't need supports.
                 </p>
               )}
@@ -1355,7 +1370,7 @@ export function RackBuilder({
               )}
               {generatedPlacement?.placedKeystones?.some((k) => isCableWindow(k.keystoneId)) && (
                 <p className="faceplate-fit-note">
-                  Cables go through a window's open middle, plug first.
+                  Cables go through a pass-through's open middle, plug first.
                   {generatedPlacement.placedKeystones.some((k) => (cableWindowKind(k.keystoneId) ?? "empty") !== "empty") &&
                     " Then press each one into a slot or the ring: thin slots and the ring fit 3.8mm patch cables, and thick slots fit 5.3 to 5.5mm Ethernet."}
                 </p>
@@ -1408,13 +1423,15 @@ export function RackBuilder({
           </div>
 
           <p className="section-note save-share-note">
-            Your rack is kept in this browser as you work. Save &amp; Share makes a link anyone can open.
+            Your rack is kept in this browser as you work. Save &amp; Share makes a link anyone can open, and edit a copy of.
           </p>
 
           {saveState.status === "saved" && (
-            <p className="state-message save-success">
-              Saved. Share this link: <code>{`${window.location.origin}${window.location.pathname}?layout=${saveState.id}`}</code>
-            </p>
+            <CopyLink
+              key={saveState.id}
+              label="Saved. Share this link:"
+              href={`${window.location.origin}${window.location.pathname}?layout=${saveState.id}`}
+            />
           )}
 
           {saveState.status === "rejected" && (

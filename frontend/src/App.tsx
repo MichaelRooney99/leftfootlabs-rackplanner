@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useBuildSelection, useCablingSelection, useShelfSelection } from "./lib/buildSelection";
 import { powerSummary, type PowerSummary } from "./lib/power";
 import { filamentSummary, type FilamentSummary } from "./lib/filament";
-import { loadSavedRack } from "./lib/savedRack";
+import { loadSavedRack, type SavedRack } from "./lib/savedRack";
 import { Filament } from "./pages/Filament";
 import { Library } from "./pages/Library";
 import { Power } from "./pages/Power";
@@ -80,6 +80,17 @@ export default function App() {
     document.getElementById(`view-${next}`)?.focus({ preventScroll: true });
   };
 
+  // A shared layout's copy on its way to the Build page.
+  const [incoming, setIncoming] = useState<SavedRack | null>(null);
+  const editCopy = (copy: SavedRack | null) => {
+    setIncoming(copy);
+    // From here on it's their own rack, so a refresh should open that and not
+    // the shared layout again.
+    window.history.replaceState(null, "", window.location.pathname);
+    scrollPositions.current.build = 0;
+    openView("build");
+  };
+
   return (
     <>
       <nav className="view-nav">
@@ -97,7 +108,7 @@ export default function App() {
         </button>
         {sharedId && (
           <button type="button" id="view-shared" className={view === "shared" ? "active" : ""} onClick={() => showView("shared")}>
-            Shared layout
+            Shared<span className="view-nav-long"> layout</span>
           </button>
         )}
         {scrolledDown && (
@@ -110,7 +121,10 @@ export default function App() {
               scrollToTop();
             }}
           >
-            <span aria-hidden="true">↑</span> Top<span className="sr-only"> of page</span>
+            <span aria-hidden="true">
+              ↑<span className="view-nav-long"> Top</span>
+            </span>
+            <span className="sr-only">Top of page</span>
           </button>
         )}
       </nav>
@@ -129,6 +143,8 @@ export default function App() {
           onOpenFilament={() => openView("filament")}
           printed={printed}
           onPrintedChange={setPrinted}
+          incoming={incoming}
+          onIncomingTaken={() => setIncoming(null)}
           active={view === "build"}
         />
       </div>
@@ -149,7 +165,7 @@ export default function App() {
       {view === "filament" && (
         <Filament summary={filament} printed={printed} onTogglePrinted={togglePrinted} onOpenBuild={() => openView("build")} />
       )}
-      {view === "shared" && sharedId && <SharedLayoutView layoutId={sharedId} />}
+      {view === "shared" && sharedId && <SharedLayoutView layoutId={sharedId} onEditCopy={editCopy} />}
     </>
   );
 }

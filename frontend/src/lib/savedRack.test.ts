@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
-import { EMPTY_RACK, knownPartsOnly, loadSavedRack, saveRack, type SavedRack } from "./savedRack";
+import type { Device, Keystone, Layout, PlacedShelf, Shelf } from "./api";
+import { copyOfLayout, EMPTY_RACK, knownPartsOnly, loadSavedRack, sameRack, saveRack, type SavedRack } from "./savedRack";
 
 const shelf: PlacedShelf = {
   shelfId: "tray",
@@ -43,5 +43,27 @@ describe("the saved rack", () => {
   it("leaves out parts the catalog no longer has", () => {
     const [shelves, devices, jacks] = [[{ id: "tray" }] as Shelf[], [] as Device[], [{ id: "jack" }] as Keystone[]];
     expect(knownPartsOnly([shelf, { ...shelf, shelfId: "gone", startU: 1 }], shelves, devices, jacks)).toEqual([{ ...shelf, placedDevices: [] }]);
+  });
+});
+
+describe("editing a copy of a shared layout", () => {
+  const layout: Layout = { id: "x", name: "Closet", rackSizeU: 8, placedShelves: [shelf], createdAt: "2026-12-26" };
+
+  it("copies the size and everything placed, under its own name, with nothing marked printed", () => {
+    expect(copyOfLayout(layout)).toEqual({ rackSizeU: 8, name: "Closet (copy)", placedShelves: [shelf], printed: [] });
+    expect(copyOfLayout({ ...layout, name: "Closet (copy)" })!.name).toBe("Closet (copy)");
+  });
+
+  it("goes up to the next rack size offered, or gives nothing when there isn't one", () => {
+    expect(copyOfLayout({ ...layout, rackSizeU: 6 })!.rackSizeU).toBe(8);
+    expect(copyOfLayout({ ...layout, rackSizeU: 42 })).toBeNull();
+  });
+
+  it("knows the same rack whatever its name, its marks or the order things were placed", () => {
+    const two: SavedRack = { ...rack, placedShelves: [shelf, { ...shelf, startU: 1 }] };
+    expect(sameRack(two, { ...two, name: "Other", printed: [], placedShelves: [...two.placedShelves].reverse() })).toBe(true);
+    expect(sameRack(two, rack)).toBe(false);
+    expect(sameRack(rack, { ...rack, rackSizeU: 10 })).toBe(false);
+    expect(sameRack(rack, { ...rack, placedShelves: [{ ...shelf, placedDevices: [{ deviceId: "pc", xPositionMm: 3 }] }] })).toBe(false);
   });
 });

@@ -224,6 +224,12 @@ a {
   display: block;
 }
 
+.spec-table .item-note {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  display: block;
+}
+
 .spec-table .unmeasured {
   color: var(--text-dim);
 }
@@ -249,6 +255,65 @@ a {
 .state-message.error {
   color: var(--accent-amber);
   border-color: var(--accent-amber);
+}
+
+/* A saved layout's link, with its copy button at the right. */
+.copy-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.copy-link p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.copy-link code {
+  overflow-wrap: anywhere;
+}
+
+.copy-link-result:not(:empty) {
+  max-width: 14rem;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.copy-link-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.copy-link-button:hover {
+  border-color: var(--text-dim);
+}
+
+.copy-link-button:focus-visible {
+  outline: 2px solid var(--accent-amber);
+  outline-offset: 2px;
+}
+
+.edit-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin-top: 1rem;
+}
+
+.page-header .edit-copy p {
+  margin: 0;
+  font-size: 0.85rem;
 }
 
 .rack-size-picker {
@@ -452,16 +517,6 @@ a {
 }
 
 .faceplate-fit-note a,
-.tray-download-link {
-  color: var(--accent-slate);
-}
-
-.tray-download-link {
-  display: block;
-  font-size: 0.75rem;
-  margin-top: 0.4rem;
-}
-
 .faceplate-blocked {
   display: flex;
   align-items: flex-start;
@@ -770,6 +825,11 @@ a {
 .shelf-picker-item--selected {
   border-color: var(--accent-amber);
   background: rgba(232, 163, 61, 0.1);
+}
+
+.shelf-picker-note {
+  font-size: 0.8rem;
+  color: var(--text-dim);
 }
 
 .shelf-picker-spec {
@@ -1220,6 +1280,10 @@ a {
 
   .view-nav {
     gap: 0.25rem;
+  }
+
+  .view-nav-long {
+    display: none;
   }
 
   .view-nav button {

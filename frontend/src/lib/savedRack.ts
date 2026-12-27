@@ -1,4 +1,4 @@
-import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
+import type { Device, Keystone, Layout, PlacedShelf, Shelf } from "./api";
 
 // The rack being built, kept in this browser so a refresh or a closed tab
 // doesn't lose it. Save & Share is separate: it makes a link that anyone can
@@ -63,6 +63,37 @@ export function saveRack(rack: SavedRack, storage: Pick<Storage, "setItem"> | un
   } catch {
     // Storage full or blocked: the page still works, it just won't remember.
   }
+}
+
+// A shared layout as a rack someone can edit. The layout itself never
+// changes; saving the copy makes a new link. Null if it's bigger than any
+// rack the Build page offers.
+export function copyOfLayout(layout: Layout): SavedRack | null {
+  const rackSizeU = RACK_SIZE_OPTIONS.find((size) => size >= layout.rackSizeU);
+  if (rackSizeU === undefined) return null;
+  return {
+    rackSizeU,
+    name: layout.name.endsWith(" (copy)") ? layout.name : `${layout.name} (copy)`,
+    placedShelves: layout.placedShelves.flatMap((s) => readShelf(s, rackSizeU) ?? []),
+    printed: [],
+  };
+}
+
+// The same size with the same things in the same places, whatever it's called.
+export function sameRack(a: SavedRack, b: SavedRack): boolean {
+  const contents = ({ rackSizeU, placedShelves }: SavedRack) =>
+    JSON.stringify([
+      rackSizeU,
+      [...placedShelves]
+        .sort((x, y) => x.startU - y.startU)
+        .map((p) => [
+          p.startU,
+          p.shelfId,
+          p.placedDevices.map((d) => `${d.deviceId}@${d.xPositionMm}`).sort(),
+          (p.placedKeystones ?? []).map((k) => `${k.keystoneId}@${k.xPositionMm}`).sort(),
+        ]),
+    ]);
+  return contents(a) === contents(b);
 }
 
 // Leaves out anything the catalog no longer has. A rack can sit in a browser

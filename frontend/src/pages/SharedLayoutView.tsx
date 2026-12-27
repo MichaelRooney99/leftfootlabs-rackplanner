@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
+import { copyOfLayout, loadSavedRack, sameRack, type SavedRack } from "../lib/savedRack";
 import { fetchDevices, fetchKeystones, fetchLayout, fetchShelves, type Device, type Keystone, type Layout, type Shelf } from "../lib/api";
 
 // Deliberately read-only, not a second copy of RackBuilder's interactive
 // state — layouts have no update endpoint (POST creates, GET reads,
 // that's the whole API), so a saved layout is a real immutable snapshot.
 // Rendering it as editable would imply a save-over-the-original that the
-// backend doesn't actually support.
-export function SharedLayoutView({ layoutId }: { layoutId: string }) {
+// backend doesn't actually support. "Edit a copy" puts it on the Build page
+// instead, where saving makes a new link.
+export function SharedLayoutView({ layoutId, onEditCopy }: { layoutId: string; onEditCopy: (copy: SavedRack | null) => void }) {
+  const [own] = useState(loadSavedRack); // what's on the Build page now
   const [layout, setLayout] = useState<Layout | null>(null);
   const [shelves, setShelves] = useState<Shelf[] | null>(null);
   const [devices, setDevices] = useState<Device[] | null>(null);
@@ -56,6 +59,11 @@ export function SharedLayoutView({ layoutId }: { layoutId: string }) {
   if (!layout || shelves === null || devices === null || keystones === null) {
     return <p className="state-message">Loading shared layout…</p>;
   }
+
+  const copy = copyOfLayout(layout);
+  // Opening your own link with the same rack still on the Build page: there's
+  // nothing to replace, so the button just goes there.
+  const already = copy !== null && sameRack(copy, own);
 
   const rows = [];
   const consumedUs = new Set<number>();
@@ -118,9 +126,23 @@ export function SharedLayoutView({ layoutId }: { layoutId: string }) {
       <header className="page-header">
         <h1>{layout.name}</h1>
         <p>
-          {layout.rackSizeU}U rack, saved {new Date(layout.createdAt).toLocaleDateString()}. This is a
-          read-only view of a saved layout — your own rack is on the Build tab.
+          {layout.rackSizeU}U rack, saved {new Date(layout.createdAt).toLocaleDateString()}. A shared layout never changes,
+          but you can edit a copy of it.
         </p>
+        {copy && (
+          <div className="edit-copy">
+            <button type="button" className="save-button" onClick={() => onEditCopy(already ? null : copy)}>
+              Edit a copy
+            </button>
+            {(already || own.placedShelves.length > 0) && (
+              <p>
+                {already
+                  ? "It's already on your Build page."
+                  : "This takes the place of the rack on your Build page. You can bring yours back until you change the copy."}
+              </p>
+            )}
+          </div>
+        )}
       </header>
       <div className="rack-elevation">{rows}</div>
     </>

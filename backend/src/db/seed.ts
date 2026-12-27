@@ -2808,7 +2808,7 @@ export function seed(): void {
   // A single jack stands upright: 15.0 wide × 22.2 tall.
   db.prepare(`
     INSERT OR IGNORE INTO keystones (id, name, width_mm, height_mm, stack_count)
-    VALUES ('keystone-standard', 'Standard Keystone Jack (RJ45/Cat6 and compatible)', 15.0, 22.2, 1)
+    VALUES ('keystone-standard', 'Keystone Jack', 15.0, 22.2, 1)
   `).run();
 
   // Two jacks turned sideways and stacked in one column, 4.7mm apart —
@@ -2816,7 +2816,7 @@ export function seed(): void {
   // 22.2 wide × (15.0 + 4.7 + 15.0) = 34.7 tall.
   db.prepare(`
     INSERT OR IGNORE INTO keystones (id, name, width_mm, height_mm, stack_count)
-    VALUES ('keystone-stacked-pair', 'Keystone Jacks ×2, stacked (turned sideways)', 22.2, 34.7, 2)
+    VALUES ('keystone-stacked-pair', 'Keystone Jacks ×2, stacked', 22.2, 34.7, 2)
   `).run();
 
   // The cable clip snaps into the same openings as a jack: one upright, or
@@ -2826,20 +2826,32 @@ export function seed(): void {
   const insertClip = db.prepare(`
     INSERT OR IGNORE INTO keystones (id, name, width_mm, height_mm, stack_count) VALUES (?, ?, ?, ?, ?)
   `);
-  insertClip.run("keystone-cable-clip", "Cable Clip (holds cables running sideways)", 15.0, 22.2, 1);
-  insertClip.run("keystone-cable-clip-pair", "Cable Clips ×2, stacked (hold cables running up and down)", 22.2, 34.7, 2);
+  insertClip.run("keystone-cable-clip", "Keystone Cable Clip, horizontal", 15.0, 22.2, 1);
+  insertClip.run("keystone-cable-clip-pair", "Keystone Cable Clips ×2, vertical", 22.2, 34.7, 2);
 
   // The blank covers a single jack's opening. Its id is also in
   // frontend/src/lib/keystoneBlank.ts.
-  insertClip.run("keystone-blank", "Keystone Blank (covers an unused opening)", 15.0, 22.2, 1);
+  insertClip.run("keystone-blank", "Keystone Blank", 15.0, 22.2, 1);
 
   // Cable windows aren't keystones, but they're placed and spaced the same
   // way, so they share the table. Each is a 37mm opening with 0.5mm added on
   // both sides, which with the 2mm keystone gap leaves 3mm between two of
   // them. Ids and sizes match frontend/src/lib/cableWindow.ts.
-  insertClip.run("cable-window-empty", "Cable Window, empty (for thick cables and big plugs)", 38.0, 34.7, 1);
-  insertClip.run("cable-window-clip", "Cable Window, clip (one bundle and 4 thick cables)", 38.0, 34.7, 1);
-  insertClip.run("cable-window-comb", "Cable Window, combs (14 thin and 10 thick cables)", 38.0, 34.7, 1);
+  insertClip.run("cable-window-empty", "Cable Pass-Through, open", 38.0, 34.7, 1);
+  insertClip.run("cable-window-clip", "Cable Pass-Through, clip", 38.0, 34.7, 1);
+  insertClip.run("cable-window-comb", "Cable Pass-Through, combs", 38.0, 34.7, 1);
+
+  // Existing databases have longer names, from before each part's purpose
+  // moved to its own line (frontend/src/lib/cabling.ts).
+  const rename = db.prepare(`UPDATE keystones SET name = ? WHERE id = ?`);
+  rename.run("Keystone Jack", "keystone-standard");
+  rename.run("Keystone Jacks ×2, stacked", "keystone-stacked-pair");
+  rename.run("Keystone Cable Clip, horizontal", "keystone-cable-clip");
+  rename.run("Keystone Cable Clips ×2, vertical", "keystone-cable-clip-pair");
+  rename.run("Keystone Blank", "keystone-blank");
+  rename.run("Cable Pass-Through, open", "cable-window-empty");
+  rename.run("Cable Pass-Through, clip", "cable-window-clip");
+  rename.run("Cable Pass-Through, combs", "cable-window-comb");
 
   // Existing databases seeded the bare jack sizes (14.5 × 16 and
   // 16 × 14.5), and the single 8mm gap / no keystone gaps — INSERT OR

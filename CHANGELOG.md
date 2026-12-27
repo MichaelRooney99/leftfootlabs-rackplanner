@@ -4,7 +4,8 @@
 
 ### Summary
 The rack being built is kept in the browser, the planner says how much filament
-and print time it takes, and Cabling has windows and a blank.
+and print time it takes, and Cabling has pass-throughs and a blank. A shared
+layout can be copied and edited.
 
 ### Added
 - **Saved rack:** the layout, its name and its size come back after a refresh or
@@ -16,13 +17,20 @@ and print time it takes, and Cabling has windows and a blank.
 - PETG is recommended on the Filament page and the print list. PLA can soften
   against gear that runs warm. The Filament page also names the printer its
   numbers are for, a Bambu Lab A1.
-- **Three cable windows** for a faceplate or panel, so cables can run front to
-  back: empty, a clip for a bundle with thick-cable slots beside it, and combs
-  that keep cables apart. Each is 37mm wide.
+- **Three cable pass-throughs,** windows in a faceplate or panel, so cables can
+  run front to back: open, a clip for a bundle with thick-cable slots beside it,
+  and combs that keep cables apart. Each is 37mm wide.
 - **Keystone blank:** a snap-in cover for an opening nothing uses, with the
   footprint on its face. It has its own STL.
+- **Edit a copy** on a shared layout puts it on the Build page. If a rack is
+  already there, it can be brought back until the copy is changed.
+- A copy button beside the link Save & Share makes.
 
 ### Changed
+- Cabling parts have shorter names and a line saying what each is for. The
+  keystone clips and the pass-through clip were easy to mix up.
+- The tray downloads are only on the print list. The links under each tray on
+  the Build page said the same thing twice.
 - On a phone, the Build page's two cards sit side by side and the tabs are
   closer together.
 

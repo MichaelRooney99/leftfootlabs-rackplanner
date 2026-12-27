@@ -25,6 +25,7 @@ import { FACEPLATE_HEIGHT, isPanel, TRAY_HEIGHT, trayDepthOf } from "../lib/tray
 import { placedCarrierPlates, type PlacedCarrierPlate } from "../lib/carrierPlateFit";
 import { isCableClip, type KeystoneOpening } from "../lib/cableClip";
 import { cableWindowKind, isCableWindow } from "../lib/cableWindow";
+import { EXAMPLE_RACK } from "../lib/exampleRack";
 import { cablingDescription, isKeystoneJack } from "../lib/cabling";
 import { CopyLink } from "../components/CopyLink";
 import { isKeystoneBlank } from "../lib/keystoneBlank";
@@ -156,6 +157,10 @@ export function RackBuilder({
   // The rack that "Clear rack" or a shared layout's copy took the place of,
   // and what it left there. It can come back until that's changed.
   const [replaced, setReplaced] = useState<{ was: SavedRack; now: SavedRack } | null>(null);
+  // The welcome, for someone who arrives with an empty rack. It stays put
+  // while they place their first parts (the page would jump under them
+  // otherwise) and goes once a whole rack is loaded, or on the next visit.
+  const [welcome, setWelcome] = useState(restored.placedShelves.length === 0);
   const [selection, setSelection] = useState<Selection>(null);
   const [layoutName, setLayoutName] = useState(restored.name);
   const [saveState, setSaveState] = useState<SaveState>({ status: "idle" });
@@ -185,6 +190,7 @@ export function RackBuilder({
   // focus shouldn't fall back to the top of the page.
   const [focusAfterDeleteU, setFocusAfterDeleteU] = useState<number | null>(null);
   const faceplatePanelRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     saveRack({ rackSizeU, name: layoutName, placedShelves, printed: [...printed] });
@@ -198,10 +204,7 @@ export function RackBuilder({
   useEffect(() => {
     if (!incoming) return;
     onIncomingTaken();
-    // Parts the catalog no longer has are left out. If it hasn't loaded yet,
-    // that happens when it does.
-    const known = shelves && devices && keystones ? knownPartsOnly(incoming.placedShelves, shelves, devices, keystones) : incoming.placedShelves;
-    replaceRack({ ...incoming, placedShelves: known }, "Copied to your Build page.");
+    loadRack(incoming, "Copied to your Build page.");
     // Only a new copy should do this, not a change to the rack it reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incoming]);
@@ -334,6 +337,20 @@ export function RackBuilder({
     setReplaced(placedShelves.length > 0 ? { was, now: next } : null);
     showRack(next);
     setAnnouncement(said);
+  }
+
+  // A whole rack from somewhere else: a shared layout's copy, or the example.
+  // Parts the catalog no longer has are left out. If it hasn't loaded yet,
+  // that happens when it does.
+  function loadRack(rack: SavedRack, said: string) {
+    const known = shelves && devices && keystones ? knownPartsOnly(rack.placedShelves, shelves, devices, keystones) : rack.placedShelves;
+    replaceRack({ ...rack, placedShelves: known }, said);
+    setWelcome(false);
+  }
+
+  function loadExample() {
+    loadRack(EXAMPLE_RACK, "Example rack loaded.");
+    headingRef.current?.focus(); // its button is about to go away
   }
 
   const clearRack = () => replaceRack({ rackSizeU, name: "", placedShelves: [], printed: [] }, "Rack cleared.");
@@ -1052,11 +1069,30 @@ export function RackBuilder({
 
   return (
     <>
+      {welcome && (
+        <section className="welcome" aria-labelledby="welcome-heading">
+          <h2 id="welcome-heading">Start with what you have. Build the rack you want. Grow it as you go.</h2>
+          <p>
+            Lay out your gear in a 10-inch rack, see that it all fits, and download the trays, faceplates and panels to print.
+            It's free, and there's nothing to sign up for.
+          </p>
+          <div className="welcome-actions">
+            <button type="button" className="save-button" onClick={loadExample}>
+              Load an example rack
+            </button>
+            <button type="button" className="link-button" onClick={onOpenCatalog}>
+              Pick the devices you have
+            </button>
+          </div>
+        </section>
+      )}
       <div className="builder-header">
         <header className="page-header">
-          <h1>Build a rack</h1>
+          <h1 ref={headingRef} tabIndex={-1}>
+            Build a rack
+          </h1>
           <p>
-            Pick a tray or panel and click an open slot to place it, then drag devices and keystones from the parts list onto
+            Pick a tray or panel and click an open slot to place it, then drag devices and cabling from the parts list onto
             its face — or click one and then click a spot. Move a placed item the same way.
           </p>
         </header>

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-27 — A first visit that explains itself
+
+### Summary
+Someone arriving with an empty rack now sees what the planner is for, and can
+load an example to look around in.
+
+### Added
+- **Welcome** on the Build page: what the planner does, a button that loads an
+  example rack, and a link to pick your own devices. It goes away once there's a
+  rack.
+- **Example rack:** 5U, with a bit of everything: two mini PCs, a switch with a
+  cable pass-through, a patch panel with room to grow, and three small boards.
+- A page description for search results and link previews.
+
 ## 2026-12-26 — Racks that survive a refresh, and a Filament page
 
 ### Summary

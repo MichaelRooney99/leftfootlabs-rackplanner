@@ -156,6 +156,41 @@ a {
   border-bottom-color: var(--accent-amber);
 }
 
+/* The first visit's welcome, above the Build page. */
+.welcome {
+  margin-bottom: 2.5rem;
+  padding: 1.5rem 1.75rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent-amber);
+}
+
+.welcome h2 {
+  margin: 0 0 0.6rem;
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.welcome p {
+  margin: 0 0 1.1rem;
+  max-width: 65ch;
+  color: var(--text-dim);
+}
+
+.welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+/* Focused from code after the example loads, not something to click. */
+.page-header h1:focus {
+  outline: none;
+}
+
 .page-header h1 {
   font-size: 1.75rem;
   font-weight: 600;

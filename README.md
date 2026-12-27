@@ -149,6 +149,9 @@ an M3 insert. The plate's STL never includes them.
 Each device category has its own color, the same on the Build, Catalog
 and Power pages. Names always sit beside the colors.
 
+Arriving with an empty rack shows a short welcome with an example to load: a
+5U rack with two mini PCs, a switch, a patch panel and three small boards.
+
 The rack you're building is kept in your browser, so a refresh or a closed
 tab doesn't lose it. Clear rack starts over, with an undo. Save & Share is
 separate: it makes a link to a copy that never changes, with a button to copy

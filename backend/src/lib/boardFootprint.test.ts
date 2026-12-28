@@ -45,6 +45,15 @@ describe("a board's footprint on a tray", () => {
     expect(depthOnTrayOf(pi)).toBe(95.5);
   });
 
+  it("gives a drive the room its plate, screws and plug take (frontend/src/lib/drives.ts)", () => {
+    for (const id of ["drive-2-5in", "drive-2-5in-x4"]) {
+      expect(faceWidthOf({ ...box, id })).toBe(80);
+      expect(depthOnTrayOf({ ...box, id })).toBeCloseTo(154.35);
+    }
+    expect(faceWidthOf({ ...box, id: "drive-3-5in" })).toBe(112);
+    expect(depthOnTrayOf({ ...box, id: "drive-3-5in" })).toBeCloseTo(191);
+  });
+
   it("leaves everything that isn't a board as it was", () => {
     expect(faceWidthOf(box)).toBe(150);
     expect(depthOnTrayOf(box)).toBe(100);

@@ -29,7 +29,7 @@ describe("keystones — real seeded standard, not a synthetic fixture", () => {
 
   it("getAllKeystones returns exactly the camelCase Keystone shape", () => {
     const keystones = getAllKeystones();
-    expect(keystones.length).toBe(8); // the jack, the stacked pair, a cable clip for each, the blank, and three cable windows
+    expect(keystones.length).toBe(9); // the jack, the stacked pair, a cable clip for each, the blank, three cable windows and the fan mount
     expect(Object.keys(keystones[0]).sort()).toEqual(["id", "name", "widthMm", "heightMm", "stackCount"].sort());
     expect(typeof keystones[0].widthMm).toBe("number");
     expect(typeof keystones[0].heightMm).toBe("number");
@@ -64,6 +64,14 @@ describe("keystones — real seeded standard, not a synthetic fixture", () => {
       const window = getKeystone(id)!;
       expect([window.widthMm, window.heightMm, window.stackCount]).toEqual([38.0, 34.7, 1]);
     }
+  });
+
+  it("seeds a 40mm fan with 0.5mm either side, so five don't fit a 208mm face but four do", () => {
+    const fan = getKeystone("fan-40mm")!;
+    expect([fan.widthMm, fan.heightMm, fan.stackCount]).toEqual([41, 41, 1]);
+    const across = (n: number) => 2 * 1.3 + n * fan.widthMm + (n - 1) * 2;
+    expect(across(4)).toBeLessThanOrEqual(208);
+    expect(across(5)).toBeGreaterThan(208);
   });
 
   it("getKeystone returns undefined for an unknown id, not a thrown error", () => {

@@ -1,10 +1,13 @@
 import { isCableClip } from "./cableClip";
 import { isCableWindow } from "./cableWindow";
+import { isFan } from "./fan";
 import { isKeystoneBlank } from "./keystoneBlank";
 
 // The catalog's cabling parts share one table, sized and placed the same
-// way. A jack is any that isn't one of the printed ones.
-export const isKeystoneJack = (id: string) => !isCableClip(id) && !isKeystoneBlank(id) && !isCableWindow(id);
+// way, with the fan mount, which is a component. A jack is any that isn't one
+// of the printed ones.
+export const isCabling = (id: string) => !isFan(id);
+export const isKeystoneJack = (id: string) => !isCableClip(id) && !isKeystoneBlank(id) && !isCableWindow(id) && !isFan(id);
 
 // What each part is for, shown under its name. By catalog id.
 const DESCRIPTIONS: Record<string, string> = {

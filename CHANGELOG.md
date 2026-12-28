@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-12-27 — Drives and fans
+
+### Summary
+A new Components category: bare 2.5-inch and 3.5-inch drives on printed plates,
+and 40mm fans in a panel. They're listed by size, since drives and fans of a size
+share the same screw holes whoever made them.
+
+### Added
+- **2.5-inch drives,** alone or stacked up to four high in 1U. Every drive gets
+  the same printed plate. Tabs line each plate up with the one below, and M3 hex
+  standoffs hold them together. Two stacks fit side by side in a 175mm tray.
+- **3.5-inch drives,** front to back on their own plate in the 200mm tray, with
+  room for a 2.5-inch stack beside one.
+- Drive screws go in the sides, through slots that are open at the top: a drive
+  drops in with its screws started, and a recess holds each head once it's tight.
+- **40mm fan mount** for a panel, with a guard. A panel fits four.
+- Drives count toward the rack's watts. Their plates and hardware are on the print
+  list, the Filament page and the 3D preview.
+- `npm run generate:drives` writes the drive plates' STLs.
+
+### Changed
+- "Deselect all" in the Catalog clears devices only, and leaves drives alone.
+
+### Fixed
+- The seed's cleanup of unused manufacturers stopped working once any device had
+  no manufacturer.
+
+### Investigated
+- A drive stack with separate base, sled and top parts. One plate printed for each
+  drive does the same job with one file.
+- A footprint as the fan's guard. It was hard to make out and blocked more air than
+  the plain one.
+
 ## 2026-12-27 — A first visit that explains itself
 
 ### Summary

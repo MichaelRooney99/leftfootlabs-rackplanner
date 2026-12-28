@@ -1,5 +1,6 @@
 import type { Device } from "./api";
 import { boardAbovePlateMm, type BoardLayout } from "./boardLayouts";
+import { DRIVE_FOOTPRINT, driveDepthOnTray, driveMountOf } from "./drives";
 import { DEVICE_LIFT, trayDepthOf } from "./trayFit";
 
 // How much of a tray a bare board takes. A board sits on a carrier plate,
@@ -41,16 +42,22 @@ export function isBoard(device: Device): boolean {
 }
 
 // The width a device takes along the shelf's face: the device itself,
-// or a board plus its cable allowance. Null when unmeasured.
+// a board plus its cable allowance, or a drive on its plate. Null when
+// unmeasured.
 export function faceWidthOf(device: Device): number | null {
+  const drive = driveMountOf(device.id);
+  if (drive) return DRIVE_FOOTPRINT[drive.size].widthMm;
   if (device.widthMm === null) return null;
   if (!device.board || device.board.cableSide === "none") return device.widthMm;
   return device.widthMm + CABLE_ALLOWANCE_MM;
 }
 
 // How far into the tray a device reaches behind the faceplate: a board's
-// gap, board and rear allowance; anything else, its own depth.
+// gap, board and rear allowance; a drive's plate and plug; anything else,
+// its own depth.
 export function depthOnTrayOf(device: Device): number {
+  const drive = driveMountOf(device.id);
+  if (drive) return driveDepthOnTray(drive.size);
   if (!device.board) return device.depthMm;
   return BOARD_FACEPLATE_GAP_MM + device.depthMm + REAR_ALLOWANCE_MM;
 }
@@ -61,10 +68,11 @@ export function boardOffsetInFootprint(device: Device): number {
   return device.board?.cableSide === "left" ? CABLE_ALLOWANCE_MM : 0;
 }
 
-// A board's plate bolts to the grid of footholds that only the
+// A board's or drive's plate bolts to the grid of footholds that only the
 // leftfootLabs trays have.
+export const needsMountingGrid = (device: Device | undefined) => !!device && (device.board !== null || driveMountOf(device.id) !== null);
 export function shelfHasMountingGrid(shelfId: string): boolean {
   return trayDepthOf(shelfId) !== null;
 }
 
-export const NEEDS_GRID_REASON = "Boards mount on a leftfootLabs tray's grid";
+export const NEEDS_GRID_REASON = "Boards and drives mount on a leftfootLabs tray's grid";

@@ -62,6 +62,7 @@ describe("splitting network devices into switches and routers & firewalls", () =
 
   it("accepts the new categories and still refuses anything else", () => {
     expect(() => db.prepare(`UPDATE devices SET category = 'router' WHERE id = 'someones-own-pc'`).run()).not.toThrow();
+    expect(() => db.prepare(`UPDATE devices SET category = 'component' WHERE id = 'someones-own-pc'`).run()).not.toThrow();
     expect(() => db.prepare(`UPDATE devices SET category = 'network' WHERE id = 'someones-own-pc'`).run()).toThrow(/CHECK/);
   });
 

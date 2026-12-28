@@ -1,12 +1,13 @@
 import type { Device, DeviceCategory } from "./api";
 
 // Catalog sections, in the order they're listed.
-export const CATEGORY_ORDER: DeviceCategory[] = ["pc", "switch", "router", "sbc", "misc"];
+export const CATEGORY_ORDER: DeviceCategory[] = ["pc", "switch", "router", "sbc", "component", "misc"];
 export const CATEGORY_LABELS: Record<DeviceCategory, string> = {
   pc: "PCs",
   switch: "Switches",
   router: "Routers & firewalls",
   sbc: "SBCs",
+  component: "Components",
   misc: "Miscellaneous",
 };
 

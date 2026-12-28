@@ -2,6 +2,8 @@ import { isPanel } from "./trayFit";
 import type { Device, Keystone, PlacedShelf, RackProfile, Shelf, ValidationError, ValidationResult } from "./api";
 import { edgeMarginFor, gapBetween, type ItemKind } from "./faceGaps";
 import { depthOnTrayOf, faceWidthOf, shelfHasMountingGrid } from "./boardFootprint";
+import { driveMountOf } from "./drives";
+import { isFan } from "./fan";
 
 // Positions are rounded to 0.01mm; an exact fit (an item ending right on
 // the edge margin) must not fail by a float hair.
@@ -85,6 +87,7 @@ export function validateLayoutClient(
 
       // A panel has nothing behind its face to stand on, so one message says
       // that, in place of a 0mm depth limit or a missing grid.
+      const drive = driveMountOf(device.id);
       const onPanel = isPanel(shelf.id);
       if (onPanel) {
         errors.push({
@@ -94,17 +97,17 @@ export function validateLayoutClient(
         });
       }
 
-      if (!onPanel && device.board && !shelfHasMountingGrid(shelf.id)) {
+      if (!onPanel && (device.board || drive) && !shelfHasMountingGrid(shelf.id)) {
         errors.push({
           deviceId: devicePlacement.deviceId,
           kind: "needs_mounting_grid",
-          message: `${device.name} mounts on a carrier plate, which bolts to a leftfootLabs tray's grid — ${shelf.name} has none.`,
+          message: `${device.name} mounts on a ${drive ? "printed" : "carrier"} plate, which bolts to a leftfootLabs tray's grid — ${shelf.name} has none.`,
         });
       }
 
       const depthOnTray = depthOnTrayOf(device);
       if (!onPanel && depthOnTray > shelf.maxDepthMm) {
-        const what = device.board ? `${depthOnTray}mm deep with its cable room` : `${device.depthMm}mm deep`;
+        const what = device.board || drive ? `${depthOnTray}mm deep with its cable room` : `${device.depthMm}mm deep`;
         errors.push({
           deviceId: devicePlacement.deviceId,
           kind: "depth_exceeds_shelf",
@@ -155,6 +158,13 @@ export function validateLayoutClient(
           message: `Keystone ${keystonePlacement.keystoneId} not found in library.`,
         });
         continue;
+      }
+      if (isFan(keystone.id) && !isPanel(shelf.id)) {
+        errors.push({
+          deviceId: keystone.id,
+          kind: "needs_panel",
+          message: `${keystone.name} goes on a panel — behind ${shelf.name}'s faceplate, the tray is in its way.`,
+        });
       }
       faceItems.push({ id: keystone.id, name: keystone.name, kind: "keystone", xPositionMm: keystonePlacement.xPositionMm, widthMm: keystone.widthMm });
     }

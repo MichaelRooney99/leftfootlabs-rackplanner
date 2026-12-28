@@ -33,7 +33,7 @@ export interface Device {
   board: BoardMount | null; // set for a bare board that sits on a carrier plate; null for anything that sits on the tray itself
 }
 
-export type DeviceCategory = "pc" | "switch" | "router" | "sbc" | "misc";
+export type DeviceCategory = "pc" | "switch" | "router" | "sbc" | "component" | "misc";
 
 // How a bare board sits in the rack. Matches backend/src/types/index.ts.
 export interface BoardMount {
@@ -162,7 +162,7 @@ export interface PlacedShelf {
 // comparable, not two different error shapes reconciled ad hoc.
 export interface ValidationError {
   deviceId: string;
-  kind: "collision" | "exceeds_rack_height" | "exceeds_rack_width" | "depth_exceeds_shelf" | "weight_exceeds_shelf" | "exceeds_shelf_face_width" | "insufficient_ear_clearance" | "insufficient_spacing" | "needs_mounting_grid";
+  kind: "collision" | "exceeds_rack_height" | "exceeds_rack_width" | "depth_exceeds_shelf" | "weight_exceeds_shelf" | "exceeds_shelf_face_width" | "insufficient_ear_clearance" | "insufficient_spacing" | "needs_mounting_grid" | "needs_panel";
   message: string;
 }
 

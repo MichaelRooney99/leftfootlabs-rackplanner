@@ -110,9 +110,12 @@ export function useBuildSelection() {
     });
   }, []);
 
-  const clear = useCallback(() => {
-    setCleared(selected);
-    const next = new Set<string>();
+  // Only what's listed: the Catalog's button is for devices, and drives are
+  // picked in their own section.
+  const clear = useCallback((listed: Iterable<string>) => {
+    const ids = new Set(listed);
+    setCleared(new Set([...selected].filter((id) => ids.has(id))));
+    const next = new Set([...selected].filter((id) => !ids.has(id)));
     saveSelection(next);
     setSelected(next);
   }, [selected]);

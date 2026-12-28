@@ -3,12 +3,14 @@ import { describe, expect, it } from "vitest";
 import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
 import { BOARD_LAYOUTS, boardLayoutById, carrierPlateDownloadPath } from "./boardLayouts";
 import { CABLE_CLIP_DOWNLOAD_PATH, CABLE_CLIP_ID, CABLE_CLIP_PAIR_ID } from "./cableClip";
+import { drivePlateDownloadPath } from "./drives";
 import { KEYSTONE_BLANK_DOWNLOAD_PATH, KEYSTONE_BLANK_ID } from "./keystoneBlank";
 import {
   BLANK_ESTIMATE,
   CARRIER_PLATE_ESTIMATES,
   CLIP_ESTIMATE,
   costOf,
+  DRIVE_PLATE_ESTIMATES,
   filamentParts,
   filamentSummary,
   formatPrintTime,
@@ -54,6 +56,8 @@ describe("sliced parts", () => {
     ...BOARD_LAYOUTS.map((l) => [carrierPlateDownloadPath(l), CARRIER_PLATE_ESTIMATES[l.id]] as const),
     [CABLE_CLIP_DOWNLOAD_PATH, CLIP_ESTIMATE] as const,
     [KEYSTONE_BLANK_DOWNLOAD_PATH, BLANK_ESTIMATE] as const,
+    [drivePlateDownloadPath("2.5"), DRIVE_PLATE_ESTIMATES["2.5"]] as const,
+    [drivePlateDownloadPath("3.5"), DRIVE_PLATE_ESTIMATES["3.5"]] as const,
   ])("%s is the part that was sliced", (path, estimate) => {
     expect(estimate).toBeDefined();
     expect(Math.abs(stlVolumeCm3(path) - estimate.cm3)).toBeLessThan(0.06);

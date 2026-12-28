@@ -63,14 +63,14 @@ function rebuildDevicesWithManufacturers(): void {
   })();
 }
 
-// Network gear split into switches and routers & firewalls (2026-12-23).
-// The category column's CHECK can't be changed in place, so the table is
-// rebuilt with the new list, every column carried across. Network rows
-// become switches; the seed then moves the gateways and firewalls to
-// routers on its next upsert, the same way it set categories the first
-// time. Ids don't change, so saved layouts and Catalog picks still match.
-// Runs once — the rebuilt table's CHECK names 'router'.
-function rebuildDevicesForCategorySplit(): void {
+// The category list has grown twice: network gear split into switches and
+// routers & firewalls (2026-12-23), and components were added (2026-12-27).
+// The column's CHECK can't be changed in place, so the table is rebuilt with
+// the current list, every column carried across. Old network rows become
+// switches; the seed then moves the gateways and firewalls to routers on its
+// next upsert. Ids don't change, so saved layouts and Catalog picks still
+// match. Runs once — the rebuilt table's CHECK names 'component'.
+function rebuildDevicesForCategories(): void {
   const columns = `id, name, manufacturer_id, product_line_id, u_height, depth_mm, weight_kg, wattage, width_mm, height_mm, source_url, source, status, is_kit_item,
     category, board_layout_id, cable_side, parts_above_mm, parts_below_mm, ports_from_mm, ports_to_mm, ports_bottom_mm, ports_top_mm`;
   db.transaction(() => {
@@ -90,7 +90,7 @@ function rebuildDevicesForCategorySplit(): void {
         source           TEXT NOT NULL DEFAULT 'curated' CHECK (source IN ('curated', 'community')),
         status           TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('approved', 'pending')),
         is_kit_item      INTEGER NOT NULL DEFAULT 0,
-        category         TEXT NOT NULL DEFAULT 'misc' CHECK (category IN ('pc', 'switch', 'router', 'sbc', 'misc')),
+        category         TEXT NOT NULL DEFAULT 'misc' CHECK (category IN ('pc', 'switch', 'router', 'sbc', 'component', 'misc')),
         board_layout_id  TEXT,
         cable_side       TEXT CHECK (cable_side IN ('left', 'right', 'none')),
         parts_above_mm   REAL,
@@ -142,7 +142,7 @@ export function migrate(): void {
       source           TEXT NOT NULL DEFAULT 'curated' CHECK (source IN ('curated', 'community')),
       status           TEXT NOT NULL DEFAULT 'approved' CHECK (status IN ('approved', 'pending')),
       is_kit_item      INTEGER NOT NULL DEFAULT 0,
-      category         TEXT NOT NULL DEFAULT 'misc' CHECK (category IN ('pc', 'switch', 'router', 'sbc', 'misc')),  -- what the Catalog groups by first
+      category         TEXT NOT NULL DEFAULT 'misc' CHECK (category IN ('pc', 'switch', 'router', 'sbc', 'component', 'misc')),  -- what the Catalog groups by first
       -- Bare boards only (all four null otherwise): the carrier-plate
       -- layout the board screws to, the side its side-facing ports are on,
       -- and how far its parts reach above its top and below its underside.
@@ -323,10 +323,10 @@ export function migrate(): void {
     `);
   }
 
-  // The category split (2026-12-23), after every column above exists.
+  // New categories, after every column above exists.
   const devicesSql = (db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'devices'`).get() as { sql: string }).sql;
-  if (!devicesSql.includes("'router'")) {
-    rebuildDevicesForCategorySplit();
+  if (!devicesSql.includes("'component'")) {
+    rebuildDevicesForCategories();
   }
 
   const shelvesColumns = db.prepare(`PRAGMA table_info(shelves)`).all() as { name: string }[];

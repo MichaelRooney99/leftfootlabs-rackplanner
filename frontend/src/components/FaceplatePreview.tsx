@@ -9,6 +9,7 @@ import { KEYSTONE_BLANK_DOWNLOAD_PATH } from "../lib/keystoneBlank";
 import { carrierPlateDownloadPath } from "../lib/boardLayouts";
 import { BOARD_FRONT_Y, type PlacedCarrierPlate } from "../lib/carrierPlateFit";
 import { PLATE_THICKNESS } from "../lib/boardFootprint";
+import { drivePlateDownloadPath, STACK_PITCH, type PlacedDrivePlates } from "../lib/drives";
 import { FACE_WIDTH, GRID_TOP_Z, TRAY_HEIGHT, TRAY_WIDTH, trayDownloadPath, type TrayDepth } from "../lib/trayFit";
 import { CategorySwatch } from "./CategorySwatch";
 import { fitDistance, type Vec3 } from "../lib/cameraFit";
@@ -31,11 +32,14 @@ const CLIP_DEPTH = 36.4; // how far a clip reaches behind the plate's front face
 const PLATE_COLOR = 0x7597ac;
 const CLIP_COLOR = 0xe8a33d; // --accent-amber, the color of everything that goes in a keystone opening
 const CARRIER_COLOR = 0xea84bf; // the boards' category color
+const DRIVE_PLATE_COLOR = 0xa9ea47; // the components' category color
 const FASTENER_COLOR = 0xe9e6df;
 const TRAY_COLOR = 0x7597ac;
 // An M3 button head, and the insert in the foothold below it.
 const SCREW_HEAD = { radius: 2.85, height: 1.65 };
 const INSERT = { radius: 2.5, height: 4 };
+// The hex standoff between two stacked drive plates, 4.6mm across its flats.
+const STANDOFF = { radius: 4.6 / Math.sqrt(3), height: 5.9 };
 
 // A real three.js scene, not a static image — the whole point of a
 // preview is confirming the actual generated geometry looks right
@@ -43,24 +47,26 @@ const INSERT = { radius: 2.5, height: 4 };
 // no way to check it first.
 //
 // Whatever else the shelf needs is drawn where it'll sit, each in its own
-// color: cable clips and blanks in their openings, and carrier plates bolted to a
-// see-through tray. They're separate prints, so they're never part of the
+// color: cable clips and blanks in their openings, and carrier and drive plates
+// bolted to a see-through tray. They're separate prints, so they're never part of the
 // plate's STL.
 interface FaceplatePreviewProps {
   geometry: Geom3;
   clips?: KeystoneOpening[];
   blanks?: KeystoneOpening[];
   carrierPlates?: PlacedCarrierPlate[];
-  trayDepth?: TrayDepth | null; // the tray the carrier plates bolt to
+  drivePlates?: PlacedDrivePlates[];
+  trayDepth?: TrayDepth | null; // the tray those plates bolt to
   part?: string; // what the plate is called: "faceplate" or "panel"
 }
 
 const NO_OPENINGS: KeystoneOpening[] = [];
 const NO_PLATES: PlacedCarrierPlate[] = [];
+const NO_DRIVES: PlacedDrivePlates[] = [];
 
 const counted = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-export function FaceplatePreview({ geometry, clips = NO_OPENINGS, blanks = NO_OPENINGS, carrierPlates = NO_PLATES, trayDepth = null, part = "faceplate" }: FaceplatePreviewProps) {
+export function FaceplatePreview({ geometry, clips = NO_OPENINGS, blanks = NO_OPENINGS, carrierPlates = NO_PLATES, drivePlates = NO_DRIVES, trayDepth = null, part = "faceplate" }: FaceplatePreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const turnTo = useRef<(view: View) => void>(() => {});
   const backButton = useRef<HTMLButtonElement>(null);
@@ -108,7 +114,7 @@ export function FaceplatePreview({ geometry, clips = NO_OPENINGS, blanks = NO_OP
     // lib/cameraFit.ts). Re-run on resize: a narrower preview needs the
     // camera further back.
     let currentView: View = "front";
-    const showTray = carrierPlates.length > 0 && trayDepth !== null;
+    const showTray = carrierPlates.length + drivePlates.length > 0 && trayDepth !== null;
     const target = new THREE.Vector3();
     function fitCamera(aspect: number) {
       const back = currentView === "back";
@@ -204,6 +210,28 @@ export function FaceplatePreview({ geometry, clips = NO_OPENINGS, blanks = NO_OP
         place(insert, fastenerMaterial, at(x, y, GRID_TOP_Z - INSERT.height / 2));
       }
 
+      // Drive plates: one for each drive in a stack, their screws, and the
+      // standoffs between them. Their files are in the tray's coordinates.
+      const driveMaterial = solidMaterial(DRIVE_PLATE_COLOR);
+      for (const size of new Set(drivePlates.map((p) => p.size))) {
+        load(drivePlateDownloadPath(size), (shape) => {
+          for (const p of drivePlates.filter((other) => other.size === size)) {
+            for (let n = 0; n < p.count; n++) place(shape, driveMaterial, at(p.trayX, 0, GRID_TOP_Z + n * STACK_PITCH));
+          }
+        });
+      }
+      const standoff = keep(new THREE.CylinderGeometry(STANDOFF.radius, STANDOFF.radius, STANDOFF.height, 6).applyMatrix4(upright));
+      for (const p of drivePlates) {
+        for (const [x, y] of p.footholds) {
+          place(insert, fastenerMaterial, at(x, y, GRID_TOP_Z - INSERT.height / 2));
+          for (let n = 0; n < p.count; n++) {
+            const top = GRID_TOP_Z + n * STACK_PITCH + PLATE_THICKNESS;
+            const last = n === p.count - 1;
+            place(last ? head : standoff, fastenerMaterial, at(x, y, top + (last ? SCREW_HEAD : STANDOFF).height / 2));
+          }
+        }
+      }
+
       // See-through, and drawn last without hiding anything behind it.
       const trayMaterial = keep(
         new THREE.MeshStandardMaterial({ color: TRAY_COLOR, transparent: true, opacity: 0.22, depthWrite: false })
@@ -275,11 +303,12 @@ export function FaceplatePreview({ geometry, clips = NO_OPENINGS, blanks = NO_OP
       material.dispose();
       container.removeChild(renderer.domElement);
     };
-  }, [geometry, clips, blanks, carrierPlates, trayDepth]);
+  }, [geometry, clips, blanks, carrierPlates, drivePlates, trayDepth]);
 
   const plates = trayDepth === null ? 0 : carrierPlates.length;
-  const behind = [plates > 0 && counted(plates, "carrier plate"), clips.length > 0 && counted(clips.length, "cable clip")].filter(Boolean).join(" and ");
-  const separate = plates + clips.length + blanks.length;
+  const drives = trayDepth === null ? 0 : drivePlates.reduce((n, p) => n + p.count, 0);
+  const behind = [plates > 0 && counted(plates, "carrier plate"), drives > 0 && counted(drives, "drive plate"), clips.length > 0 && counted(clips.length, "cable clip")].filter((part) => part !== false).join(", ").replace(/, ([^,]*)$/, " and $1");
+  const separate = plates + drives + clips.length + blanks.length;
   return (
     <>
       <div className="preview-views" role="group" aria-label="Preview side">
@@ -315,14 +344,22 @@ export function FaceplatePreview({ geometry, clips = NO_OPENINGS, blanks = NO_OP
       {separate > 0 && (
         <ul className="preview-key" aria-label="Colors in the preview">
           {plates > 0 && (
+            <li>
+              <CategorySwatch category="sbc" />
+              Carrier {plates === 1 ? "plate" : "plates"}
+            </li>
+          )}
+          {drives > 0 && (
+            <li>
+              <CategorySwatch category="component" />
+              Drive {drives === 1 ? "plate" : "plates"}
+            </li>
+          )}
+          {plates + drives > 0 && (
             <>
               <li>
-                <CategorySwatch category="sbc" />
-                Carrier {plates === 1 ? "plate" : "plates"}
-              </li>
-              <li>
                 <CategorySwatch category="fastener" />
-                M3 screws, each into an insert in the foothold under it
+                {drivePlates.some((p) => p.count > 1) ? "M3 screws and standoffs, and the inserts under them" : "M3 screws, each into an insert in the foothold under it"}
               </li>
               <li>See-through: the {trayDepth}mm tray</li>
             </>

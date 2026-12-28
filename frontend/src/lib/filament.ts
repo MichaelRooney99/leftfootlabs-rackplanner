@@ -2,6 +2,8 @@ import type { Device, Keystone, PlacedShelf } from "./api";
 import { boardLayoutById } from "./boardLayouts";
 import { cableClipCount } from "./cableClip";
 import { cableWindowKind, type CableWindowKind } from "./cableWindow";
+import { driveMountOf, type DriveMount } from "./drives";
+import { isFan } from "./fan";
 import { keystoneBlankCount } from "./keystoneBlank";
 import { isPanel, trayDepthOf, type TrayDepth } from "./trayFit";
 
@@ -51,6 +53,11 @@ export const CARRIER_PLATE_ESTIMATES: Record<string, SlicedPart> = {
   "raspberry-pi-model-b": { grams: 9.4, minutes: 46, cm3: 9.1 },
 };
 
+export const DRIVE_PLATE_ESTIMATES: Record<DriveMount["size"], SlicedPart> = {
+  "2.5": { grams: 11.9, minutes: 56, cm3: 10.4 },
+  "3.5": { grams: 30.2, minutes: 125, cm3: 29.3 },
+};
+
 // Heating up and getting started: about the same for every print, however
 // big. Parts sharing a print only wait for it once.
 const START_MINUTES = 14;
@@ -74,11 +81,14 @@ const WINDOW_EXTRA: Record<CableWindowKind, PrintEstimate> = {
   clip: { grams: -0.2, minutes: 1.1 },
   comb: { grams: -0.4, minutes: 3.6 },
 };
+// A fan's guard, the same way, from four panels.
+const FAN_EXTRA: PrintEstimate = { grams: -0.5, minutes: 1.4 };
 
 export function withWindowExtras(plate: PrintEstimate, placement: PlacedShelf): PrintEstimate {
   return (placement.placedKeystones ?? []).reduce((sum, { keystoneId }) => {
     const kind = cableWindowKind(keystoneId);
-    return kind ? { grams: sum.grams + WINDOW_EXTRA[kind].grams, minutes: sum.minutes + WINDOW_EXTRA[kind].minutes } : sum;
+    const extra = kind ? WINDOW_EXTRA[kind] : isFan(keystoneId) ? FAN_EXTRA : null;
+    return extra ? { grams: sum.grams + extra.grams, minutes: sum.minutes + extra.minutes } : sum;
   }, plate);
 }
 
@@ -128,6 +138,24 @@ export function filamentParts(
     const depth = trayDepthOf(placement.shelfId);
     if (depth !== null) add(`tray-${depth}`, `Tray, ${depth}mm`, TRAY_ESTIMATES[depth]);
 
+    // Copies of a small part print together.
+    const together = (key: string, one: string, count: number, each: PrintEstimate) => {
+      if (count === 0) return;
+      add(`${key}-${count}`, count === 1 ? one : `${one}s × ${count}`, {
+        grams: count * each.grams,
+        minutes: START_MINUTES + count * (each.minutes - START_MINUTES),
+      });
+    };
+
+    // One plate for each drive, so a shelf's stacks add up.
+    const drivesOf = (size: DriveMount["size"]) =>
+      placement.placedDevices.reduce((n, { deviceId }) => {
+        const mount = driveMountOf(deviceId);
+        return n + (mount?.size === size && devicesById.has(deviceId) ? mount.count : 0);
+      }, 0);
+    together("drive-plates-2.5", "2.5-inch drive plate", drivesOf("2.5"), DRIVE_PLATE_ESTIMATES["2.5"]);
+    together("drive-plates-3.5", "3.5-inch drive plate", drivesOf("3.5"), DRIVE_PLATE_ESTIMATES["3.5"]);
+
     placement.placedDevices.forEach((placed) => {
       const device = devicesById.get(placed.deviceId);
       const layout = device?.board && boardLayoutById(device.board.layoutId);
@@ -137,14 +165,6 @@ export function filamentParts(
       add(`carrier-${layout.id}-${same + 1}`, `Carrier plate, ${device.name}`, CARRIER_PLATE_ESTIMATES[layout.id] ?? null);
     });
 
-    // Copies of these small parts print together.
-    const together = (key: string, one: string, count: number, each: PrintEstimate) => {
-      if (count === 0) return;
-      add(`${key}-${count}`, count === 1 ? one : `${one}s × ${count}`, {
-        grams: count * each.grams,
-        minutes: START_MINUTES + count * (each.minutes - START_MINUTES),
-      });
-    };
     together("clips", "Cable clip", cableClipCount(placement, keystonesById), CLIP_ESTIMATE);
     together("blanks", "Keystone blank", keystoneBlankCount(placement), BLANK_ESTIMATE);
   }

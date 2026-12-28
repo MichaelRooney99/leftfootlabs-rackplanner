@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CategorySwatch } from "../components/CategorySwatch";
 import { fetchDevices, fetchKeystones, fetchShelves, type Device, type DeviceCategory, type Keystone, type Shelf } from "../lib/api";
+import { faceWidthOf } from "../lib/boardFootprint";
 import { isPanel } from "../lib/trayFit";
-import { cablingDescription } from "../lib/cabling";
+import { cablingDescription, isCabling } from "../lib/cabling";
+import { componentDescription, driveSpec } from "../lib/components";
 import { isCableWindow } from "../lib/cableWindow";
 import { countSelected, offeredCablingIds, offeredShelfIds } from "../lib/buildSelection";
 import { groupByCategory, matchesQuery, type CategoryGroup } from "../lib/catalogSearch";
@@ -17,10 +19,10 @@ interface LibraryProps {
   // Devices list.
   selectedDeviceIds: Set<string>;
   onToggleDevice: (deviceId: string) => void;
-  // "Deselect all" unticks every device (never the shelves), and can be
+  // "Deselect all" unticks every device listed (never the shelves), and can be
   // undone: clearedDeviceIds is what the last one cleared, or null when
   // there's nothing to undo.
-  onClearDevices: () => void;
+  onClearDevices: (listed: string[]) => void;
   clearedDeviceIds: Set<string> | null;
   onUndoClearDevices: () => void;
   // Shelves picked for the Build page, or null if none have been picked
@@ -84,9 +86,15 @@ export function Library({
 
   const offeredCabling = offeredCablingIds(savedCablingIds, keystones ?? []);
 
+  const cabling = keystones?.filter((k) => isCabling(k.id)) ?? null;
+  // Components have a section of their own: drives, placed like devices, and
+  // fans, placed like cabling.
+  const drives = devices?.filter((d) => d.category === "component") ?? [];
+  const fans = keystones?.filter((k) => !isCabling(k.id)) ?? [];
+
   // The rack kit is a product record, not something you place on a shelf,
   // so the Catalog doesn't list it. It stays in the data (and the API).
-  const listedDevices = useMemo(() => devices?.filter((d) => !d.isKitItem) ?? null, [devices]);
+  const listedDevices = useMemo(() => devices?.filter((d) => !d.isKitItem && d.category !== "component") ?? null, [devices]);
   const matching = useMemo(() => listedDevices?.filter((d) => matchesQuery(d, query)) ?? null, [listedDevices, query]);
   const categories = useMemo(() => (matching ? groupByCategory(matching) : []), [matching]);
   // Counted over the whole catalog, not just what a search shows, because
@@ -206,9 +214,9 @@ export function Library({
               <CategorySwatch category="keystone" />
               Cabling{" "}
               <span className="catalog-group-count">
-                {keystones?.length ?? 0} part{keystones?.length === 1 ? "" : "s"}
+                {cabling?.length ?? 0} part{cabling?.length === 1 ? "" : "s"}
               </span>
-              <SelectedCount count={offeredCabling.size} />
+              <SelectedCount count={countSelected(cabling ?? [], offeredCabling)} />
             </h2>
           </summary>
           <p className="section-note">
@@ -219,7 +227,7 @@ export function Library({
             Build page; until you pick, the jacks are. Your picks are saved in this browser.
           </p>
           {!error && keystones === null && <p className="state-message">Loading cabling…</p>}
-          {keystones !== null && keystones.length > 0 && (
+          {cabling !== null && cabling.length > 0 && (
             <table className="spec-table" aria-labelledby="cabling-heading">
               <thead>
                 <tr>
@@ -231,7 +239,7 @@ export function Library({
                 </tr>
               </thead>
               <tbody>
-                {keystones.map((k) => (
+                {cabling.map((k) => (
                   <tr key={k.id}>
                     <td className="select-col">
                       <input
@@ -253,6 +261,127 @@ export function Library({
                 ))}
               </tbody>
             </table>
+          )}
+        </details>
+      </section>
+
+      <section className="catalog-section" aria-labelledby="components-heading">
+        <details
+          className="catalog-category"
+          open={opened.has("component")}
+          onToggle={(e) => setOpen("component", e.currentTarget.open)}
+        >
+          <summary className="catalog-category-summary">
+            <h2 id="components-heading" className="catalog-category-heading">
+              <CategorySwatch category="component" />
+              Components{" "}
+              <span className="catalog-group-count">
+                {drives.length + fans.length} part{drives.length + fans.length === 1 ? "" : "s"}
+              </span>
+              <SelectedCount count={countSelected(drives, selectedDeviceIds) + countSelected(fans, offeredCabling)} />
+            </h2>
+          </summary>
+          <p className="section-note">
+            Bare drives and fans, by size instead of brand: their size and screw holes are the same whoever made them. Tick
+            the ones you use to make them available on the Build page. Your picks are saved in this browser.
+          </p>
+          {!error && devices === null && <p className="state-message">Loading components…</p>}
+          {drives.length > 0 && (
+            <div className="catalog-group">
+              <h3 id="components-drives" className="catalog-group-heading">
+                Drives
+              </h3>
+              <p className="section-note">
+                Each drive screws to a printed plate by the holes in its sides, and the plate bolts to the front of a
+                leftfootLabs tray. The faceplate stays solid in front of it. Weight and watts are from one maker's data
+                sheet, as an example; yours may differ a little.
+              </p>
+              <table className="spec-table" aria-labelledby="components-drives">
+                <thead>
+                  <tr>
+                    <th className="select-col">In build</th>
+                    <th>Name</th>
+                    <th className="numeric">Width on the face (mm)</th>
+                    <th>Fits</th>
+                    <th className="numeric">Weight (kg)</th>
+                    <th className="numeric">Wattage (W)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {drives.map((d) => (
+                    <tr key={d.id}>
+                      <td className="select-col">
+                        <input
+                          type="checkbox"
+                          className="build-select"
+                          checked={selectedDeviceIds.has(d.id)}
+                          onChange={() => onToggleDevice(d.id)}
+                          aria-label={`Use ${d.name} in my build`}
+                        />
+                      </td>
+                      <td>
+                        <span className="item-name">{d.name}</span>
+                        <span className="item-note">
+                          {componentDescription(d.id)}{" "}
+                          {d.sourceUrl && (
+                            <a href={d.sourceUrl} target="_blank" rel="noopener noreferrer">
+                              example data sheet<span className="sr-only"> for {d.name} (opens in a new tab)</span>
+                            </a>
+                          )}
+                        </span>
+                      </td>
+                      <td className="numeric">{faceWidthOf(d)}</td>
+                      <td>{driveSpec(d.id)}</td>
+                      <td className="numeric">{d.weightKg}</td>
+                      <td className="numeric">{d.wattage}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {fans.length > 0 && (
+            <div className="catalog-group">
+              <h3 id="components-fans" className="catalog-group-heading">
+                Fans
+              </h3>
+              <p className="section-note">
+                For a panel only: behind a tray's faceplate, a fan would run into the tray. A panel fits four. Check a fan's
+                voltage before you plug it in: a 5V fan can run from a USB port, a 12V one can't. Fans aren't counted in the
+                rack's watts.
+              </p>
+              <table className="spec-table" aria-labelledby="components-fans">
+                <thead>
+                  <tr>
+                    <th className="select-col">In build</th>
+                    <th>Name</th>
+                    <th className="numeric">Width on the face (mm)</th>
+                    <th>Fits</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {fans.map((k) => (
+                    <tr key={k.id}>
+                      <td className="select-col">
+                        <input
+                          type="checkbox"
+                          className="build-select"
+                          checked={offeredCabling.has(k.id)}
+                          onChange={() => onToggleCabling(k.id, offeredCabling)}
+                          aria-label={`Use ${k.name} in my build`}
+                        />
+                      </td>
+                      <td>
+                        <span className="item-name">{k.name}</span>
+                        <span className="item-note">{componentDescription(k.id)}</span>
+                      </td>
+                      <td className="numeric">{k.widthMm}</td>
+                      <td>Panel</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </details>
       </section>
@@ -290,7 +419,7 @@ export function Library({
               className="link-button"
               onClick={() => {
                 focusNext.current = "undo";
-                onClearDevices();
+                onClearDevices((listedDevices ?? []).map((d) => d.id));
               }}
             >
               Deselect all ({selectedTotal})

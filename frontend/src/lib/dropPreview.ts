@@ -1,6 +1,7 @@
 import { canPlaceHorizontally, snapToGrid } from "./horizontalPlacement";
 import { edgeMarginFor, gapBetween, type FaceGaps, type ItemKind } from "./faceGaps";
 import { NEEDS_GRID_REASON } from "./boardFootprint";
+import { NEEDS_PANEL_REASON } from "./fan";
 
 // One function answers "if I let go right here, what happens?" — used by
 // BOTH the live drag highlight (onDragOver) and the real drop handler, so
@@ -38,11 +39,13 @@ export interface DropPreviewInput {
   kind: ItemKind; // the item being dragged
   widthMm: number | null; // the item being dragged — a board's includes its cable allowance
   existingItems: DropPreviewItem[];
-  // A bare board over a shelf without the leftfootLabs grid: its plate
+  // A bare board or drive over a shelf without the leftfootLabs grid: its plate
   // has nothing to bolt to, so it can't go there at all.
   needsMountingGrid?: boolean;
   // A device over a panel, which has nothing behind it to stand on.
   needsTray?: boolean;
+  // A fan over a tray, whose front is in the way behind the faceplate.
+  needsPanel?: boolean;
 }
 
 // Exact positions where the item just clears something: the left edge,
@@ -81,6 +84,9 @@ export function previewDrop(input: DropPreviewInput): DropPreview {
 
   if (input.needsTray) {
     return { xPositionMm: x, status: "blocked", reason: "Needs a tray — a panel has nothing behind it" };
+  }
+  if (input.needsPanel) {
+    return { xPositionMm: x, status: "blocked", reason: NEEDS_PANEL_REASON };
   }
   if (input.needsMountingGrid) {
     return { xPositionMm: x, status: "blocked", reason: NEEDS_GRID_REASON };

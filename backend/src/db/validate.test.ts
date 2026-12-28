@@ -417,6 +417,26 @@ describe("validateLayout — collision, height, and rack-width checks against sh
       expect(result.errors[0].message).toMatch(/needs a tray/);
     });
 
+    it("a drive needs a tray with the grid, deep enough for its plug", () => {
+      const on = (shelfId: string, ...ids: string[]) =>
+        kinds(validateLayout(5, [{ shelfId, startU: 1, placedDevices: ids.map((deviceId, i) => ({ deviceId, xPositionMm: 2.5 + i * 116 })) }]));
+      const tray = (depth: number) => `leftfootlabs-tray-10in-1u-${depth}mm`;
+      expect(on(tray(150), "drive-2-5in")).toEqual(["depth_exceeds_shelf"]);
+      expect(on(tray(175), "drive-2-5in-x4")).toEqual([]);
+      expect(on(tray(175), "drive-3-5in")).toEqual(["depth_exceeds_shelf"]);
+      expect(on(tray(200), "drive-3-5in", "drive-2-5in-x4")).toEqual([]);
+      expect(on(MEASURED_WIDTH_SHELF, "drive-2-5in")).toContain("needs_mounting_grid");
+      expect(on("leftfootlabs-panel-10in-1u", "drive-2-5in")).toEqual(["depth_exceeds_shelf"]);
+    });
+
+    it("a panel takes four fans, and a tray's faceplate none", () => {
+      const fans = (shelfId: string, n: number) =>
+        kinds(validateLayout(5, [{ shelfId, startU: 1, placedDevices: [], placedKeystones: Array.from({ length: n }, (_, i) => ({ keystoneId: "fan-40mm", xPositionMm: 1.3 + 43 * i })) }]));
+      expect(fans("leftfootlabs-panel-10in-1u", 4)).toEqual([]);
+      expect(fans("leftfootlabs-panel-10in-1u", 5)).not.toEqual([]);
+      expect(fans(TRAY_125, 1)).toEqual(["needs_panel"]);
+    });
+
     it("a board on a shelf without the grid fails with needs_mounting_grid", () => {
       showBoards(true);
       const result = validateLayout(5, [{ shelfId: MEASURED_WIDTH_SHELF, startU: 1, placedDevices: [{ deviceId: PI5, xPositionMm: 10 }] }]);

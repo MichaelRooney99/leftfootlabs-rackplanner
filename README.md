@@ -17,7 +17,8 @@ placed or validated.
   previewed with three.js (both lazy-loaded, so they only download when
   a faceplate is generated)
 - **Tray and carrier plate generation:** `manifold-3d`, used only by
-  build-time scripts (`npm run generate:tray`, `npm run generate:plates`)
+  build-time scripts (`npm run generate:tray`, `npm run generate:plates`,
+  `npm run generate:drives`)
   — never imported by the app or shipped in its bundle. The tray STLs
   (one per depth) and carrier plates (one per board layout) are generated
   once and served as static downloads.
@@ -49,11 +50,14 @@ rack → shelf → device / keystone.
   wider than 203mm (the 208mm face less a 2.5mm edge margin each side),
   no deeper than 192mm (the deepest tray's floor) and no taller than
   38.7mm (a 1U tray's room above its floor, less the 3mm the grid
-  bosses lift every device).
+  bosses lift every device). Bare drives are devices too, in the
+  `component` category and with no manufacturer: they're listed by size.
+  The room each one needs on its printed plate is in `lib/drives.ts`, on
+  both the frontend and the backend
 - `keystones` — a single jack and a stacked pair turned sideways
   (`stack_count` 2), a cable clip for each, which uses the same opening, and a blank that
   covers one. Cable pass-throughs share the table, since they're placed the same
-  way. A keystone's sizes are the footprint of the cage each needs
+  way, and so does the 40mm fan mount, which only goes in a panel. A keystone's sizes are the footprint of the cage each needs
   in the faceplate, not the bare 14.5 × 16mm jack: single 15.0 × 22.2mm,
   pair 22.2 × 34.7mm
 - `layouts` — immutable snapshots, with `placed_shelves` (including each
@@ -85,7 +89,9 @@ tick the ones you own, and tick the trays and panel you print (all are
 offered until you pick). Cabling (keystone jacks, cable clips, blanks and
 cable pass-throughs) is
 ticked the same way, and starts with the jacks. Only what you tick appears
-on the Build page, and your picks are saved in this browser. Categories
+on the Build page, and your picks are saved in this browser. Components (bare
+drives, and a 40mm fan for a panel) have a section of their own, and start
+unticked. Categories
 start folded; a search opens the ones it matches. Pressing the page you're
 on in the nav, or Top at its far end, goes back to the top. Each category shows how many of its devices you've ticked,
 and Deselect all clears the devices (not the trays or cabling) with an Undo.
@@ -297,6 +303,7 @@ front and top, and a collision if shifted 0.6mm.
 ```bash
 cd frontend && npm run generate:tray     # writes public/downloads/leftfootlabs-tray-10in-1u-{125,150,175,200}mm.stl
 cd frontend && npm run generate:plates   # writes public/downloads/leftfootlabs-carrier-plate-<board>.stl and -stand-in-<board>.stl
+cd frontend && npm run generate:drives   # writes public/downloads/leftfootlabs-drive-plate-2-5in.stl and -3-5in.stl
 cd frontend && npm run generate:clip     # writes public/downloads/leftfootlabs-keystone-cable-clip.stl and -keystone-blank.stl
 ```
 

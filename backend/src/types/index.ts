@@ -15,8 +15,8 @@ export type DeviceStatus = "approved" | "pending";
 
 // What the Catalog groups devices by, ahead of manufacturer. Network gear
 // is split in two: switches, and routers & firewalls (gateways, security
-// appliances and the other boxes that route).
-export type DeviceCategory = "pc" | "switch" | "router" | "sbc" | "misc";
+// appliances and the other boxes that route). Components are bare drives.
+export type DeviceCategory = "pc" | "switch" | "router" | "sbc" | "component" | "misc";
 
 export interface Device {
   id: string;
@@ -182,7 +182,7 @@ export interface ValidationResult {
 
 export interface ValidationError {
   deviceId: string;
-  kind: "collision" | "exceeds_rack_height" | "exceeds_rack_width" | "depth_exceeds_shelf" | "weight_exceeds_shelf" | "exceeds_shelf_face_width" | "insufficient_ear_clearance" | "insufficient_spacing" | "needs_mounting_grid";
+  kind: "collision" | "exceeds_rack_height" | "exceeds_rack_width" | "depth_exceeds_shelf" | "weight_exceeds_shelf" | "exceeds_shelf_face_width" | "insufficient_ear_clearance" | "insufficient_spacing" | "needs_mounting_grid" | "needs_panel";
   message: string;
 }
 

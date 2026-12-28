@@ -24,6 +24,10 @@ const leftfootlabsTrayId = (depth: number) => `leftfootlabs-tray-10in-1u-${depth
 // depth behind it. The same id as PANEL_SHELF_ID in trayFit.ts.
 const LEFTFOOTLABS_PANEL_ID = "leftfootlabs-panel-10in-1u";
 
+// The 40mm fan mount, which only a panel has room behind for. The same id
+// as FAN_ID in frontend/src/lib/fan.ts.
+export const FAN_ID = "fan-40mm";
+
 export function shelfIsPanel(shelfId: string): boolean {
   return shelfId === LEFTFOOTLABS_PANEL_ID;
 }
@@ -1033,6 +1037,39 @@ export function seed(): void {
     isKitItem: 1,
     category: "misc",
     ...notABoard,
+  });
+
+  // Bare drives, by size rather than by brand: the standards fix a drive's
+  // size and its screw holes, so any of them fits the same printed plate.
+  // Watts are the makers' averages in use, from the hungriest model on each
+  // sheet: 2.5W for Samsung's 870 EVO and 10.1W for Seagate's IronWolf. The
+  // IronWolf's 720g is on its sheet too; the 870 EVO's 48g is from Samsung's
+  // brochure. A stack is that many drives. Ids match backend/src/lib/drives.ts, which has the room
+  // each one takes on its plate; these are the drive's own dimensions.
+  const drive = { manufacturerId: null, productLineId: null, uHeight: 1, source: "curated", status: "approved", isKitItem: 0, category: "component", ...notABoard };
+  for (const count of [1, 2, 3, 4]) {
+    upsertDevice.run({
+      ...drive,
+      id: count === 1 ? "drive-2-5in" : `drive-2-5in-x${count}`,
+      name: count === 1 ? "2.5-inch Drive" : `2.5-inch Drives ×${count}, stacked`,
+      depthMm: 100.35,
+      widthMm: 69.85,
+      heightMm: 7,
+      weightKg: Math.round(count * 48) / 1000,
+      wattage: count * 2.5,
+      sourceUrl: "https://download.semiconductor.samsung.com/resources/data-sheet/Samsung_SSD_870_EVO_Data_Sheet_Rev1.1_230509_10129500053000.pdf",
+    });
+  }
+  upsertDevice.run({
+    ...drive,
+    id: "drive-3-5in",
+    name: "3.5-inch Hard Drive",
+    depthMm: 147,
+    widthMm: 101.6,
+    heightMm: 26.1,
+    weightKg: 0.72,
+    wattage: 10.1,
+    sourceUrl: "https://www.seagate.com/content/dam/seagate/en/content-fragments/products/datasheets/ironwolf-12tb/ironwolf-16tb-DS1904-22-2404US-en_US.pdf",
   });
 
   // Real devices, every number from the manufacturer's own published
@@ -2537,7 +2574,7 @@ export function seed(): void {
   const removeDevice = db.prepare(`DELETE FROM devices WHERE id = ?`);
   for (const id of REMOVED_DEVICE_IDS) removeDevice.run(id);
   db.prepare(`DELETE FROM product_lines WHERE id = 'protectli-vault' AND id NOT IN (SELECT product_line_id FROM devices WHERE product_line_id IS NOT NULL)`).run();
-  db.prepare(`DELETE FROM manufacturers WHERE id = 'protectli' AND id NOT IN (SELECT manufacturer_id FROM devices)`).run();
+  db.prepare(`DELETE FROM manufacturers WHERE id = 'protectli' AND id NOT IN (SELECT manufacturer_id FROM devices WHERE manufacturer_id IS NOT NULL)`).run();
 
   // An earlier version of this list seeded the plain unmanaged GS308; the
   // real switch is the GS308T (S350 series). Renaming the id in the list
@@ -2840,6 +2877,10 @@ export function seed(): void {
   insertClip.run("cable-window-empty", "Cable Pass-Through, open", 38.0, 34.7, 1);
   insertClip.run("cable-window-clip", "Cable Pass-Through, clip", 38.0, 34.7, 1);
   insertClip.run("cable-window-comb", "Cable Pass-Through, combs", 38.0, 34.7, 1);
+
+  // A fan mount is placed and spaced like them too: a 40mm fan with 0.5mm
+  // added on both sides. Sizes match frontend/src/lib/fan.ts.
+  insertClip.run(FAN_ID, "40mm Fan", 41.0, 41.0, 1);
 
   // Existing databases have longer names, from before each part's purpose
   // moved to its own line (frontend/src/lib/cabling.ts).

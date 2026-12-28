@@ -2,6 +2,7 @@ import { primitives, booleans, geometries, hulls } from "@jscad/modeling";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 import type { Keystone, PlacedShelf } from "./api";
 import { isCableWindow } from "./cableWindow";
+import { isFan } from "./fan";
 import { FRONT_CHAMFER, KEYSTONE_CAGE_WALL, keystoneParts, makeBox, withWindows } from "./faceplateGeneration";
 import { FACE_WIDTH, FACEPLATE_THICKNESS, TRAY_HEIGHT, TRAY_WIDTH } from "./trayFit";
 
@@ -118,7 +119,7 @@ function stitch(parts: Geom3[], joints: number[]): Geom3 {
   return geometries.geom3.create(polygons);
 }
 
-// A cable window has no cage, so it doesn't count.
+// A cable window or a fan has no cage, so it doesn't count.
 function cagedHeight(keystone: Keystone | undefined): number {
-  return keystone && !isCableWindow(keystone.id) ? keystone.heightMm : 0;
+  return keystone && !isCableWindow(keystone.id) && !isFan(keystone.id) ? keystone.heightMm : 0;
 }

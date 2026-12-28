@@ -1,5 +1,6 @@
 import type { Device, Keystone, PlacedShelf } from "./api";
 import { boardLayoutById, carrierPlateDownloadPath } from "./boardLayouts";
+import { driveMountOf, drivePlateDownloadPath, type DriveMount } from "./drives";
 import { CABLE_CLIP_DOWNLOAD_PATH, cableClipCount } from "./cableClip";
 import { KEYSTONE_BLANK_DOWNLOAD_PATH, keystoneBlankCount } from "./keystoneBlank";
 import { trayDownloadPath, type TrayDepth } from "./trayFit";
@@ -39,13 +40,19 @@ export const M25_SCREW = "M2.5 × 6mm screws";
 export const M25_SHORT_SCREW = "M2.5 × 5mm screws";
 export const SHORT_SCREW_BELOW_PCB_MM = 1.2;
 export const PLATE_SCREWS = 2;
+// Drives. In a stack, a standoff takes the place of each tray screw on every
+// plate but the top one: its thread goes down through the plate, the same 3mm
+// into what's below as the screw's.
+export const STANDOFF = "M3 × 6+6mm male-female hex standoffs";
+export const HDD_SCREW = "6-32 × 1/4in pan-head screws";
+export const DRIVE_SIDE_SCREWS = 4;
 
 export interface PrintLine {
   label: string;
   count: number;
   href?: string; // a file to download
   note?: string;
-  color?: "keystone" | "sbc" | "fastener"; // the category color this part has in the preview
+  color?: "keystone" | "sbc" | "component" | "fastener"; // the category color this part has in the preview
   hardware?: PrintLine[]; // a carrier plate's own inserts and screws
 }
 
@@ -76,6 +83,30 @@ export function plateHardware(layoutId: string): PrintLine[] {
       note: `self-tapping into the posts' Ø${layout.mount.pilotDiameterMm} pilot holes, no inserts; in place of the board's own screws, through board and heatsink`,
     });
   }
+  return hardware;
+}
+
+// The inserts, screws and standoffs for one drive, or one stack of them.
+export function driveHardware({ size, count }: DriveMount): PrintLine[] {
+  const side = DRIVE_SIDE_SCREWS * count;
+  const inserts: PrintLine = { label: M3_INSERT, count: PLATE_SCREWS, note: `in the tray's front row of footholds${size === "2.5" ? ", flush or just below the surface" : ""}`, color: "fastener" };
+  if (size === "3.5") {
+    return [
+      inserts,
+      { label: M3_SCREW, count: PLATE_SCREWS, note: "plate to tray", color: "fastener" },
+      { label: HDD_SCREW, count: side, note: "in the drive's sides", color: "fastener" },
+    ];
+  }
+  const hardware: PrintLine[] = [
+    inserts,
+    {
+      label: M3_SCREW,
+      count: side + PLATE_SCREWS,
+      note: count === 1 ? `${side} in the drive's sides, ${PLATE_SCREWS} for plate to tray` : `${DRIVE_SIDE_SCREWS} in each drive's sides, ${PLATE_SCREWS} through the top plate`,
+      color: "fastener",
+    },
+  ];
+  if (count > 1) hardware.push({ label: STANDOFF, count: PLATE_SCREWS * (count - 1), note: "between plates, finger-tight; the plates are sized for a 5.9mm body", color: "fastener" });
   return hardware;
 }
 
@@ -121,6 +152,20 @@ export function printListFor(placement: PlacedShelf, devicesById: Map<string, De
       note: device.name,
       color: "sbc",
       hardware: plateHardware(layout.id),
+    });
+  }
+
+  for (const { deviceId } of placement.placedDevices) {
+    const mount = driveMountOf(deviceId);
+    const device = devicesById.get(deviceId);
+    if (!mount || !device) continue;
+    print.push({
+      label: `Drive plate, ${mount.size}-inch`,
+      count: mount.count,
+      href: drivePlateDownloadPath(mount.size),
+      note: device.name,
+      color: "component",
+      hardware: driveHardware(mount),
     });
   }
   return { print };

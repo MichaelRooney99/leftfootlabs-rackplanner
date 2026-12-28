@@ -1,7 +1,8 @@
 import { getShelf, getRackProfile } from "./shelves.js";
 import { getPlaceableDevice } from "./devices.js";
-import { shelfHasMountingGrid, shelfIsPanel } from "./seed.js";
+import { FAN_ID, shelfHasMountingGrid, shelfIsPanel } from "./seed.js";
 import { depthOnTrayOf, faceWidthOf } from "../lib/boardFootprint.js";
+import { driveRoomOf } from "../lib/drives.js";
 import { getKeystone } from "./keystones.js";
 import type { PlacedShelf, RackProfile, ValidationError, ValidationResult } from "../types/index.js";
 
@@ -110,8 +111,9 @@ export function validateLayout(rackSizeU: number, placedShelves: PlacedShelf[]):
         continue;
       }
 
-      // A bare board screws to a carrier plate, and the plate bolts to the
-      // grid of footholds only the leftfootLabs trays have.
+      // A bare board or drive screws to a printed plate, and the plate bolts
+      // to the grid of footholds only the leftfootLabs trays have.
+      const drive = driveRoomOf(device.id);
       // A panel has nothing behind its face to stand on, so one message says
       // that, in place of a 0mm depth limit or a missing grid.
       const onPanel = shelfIsPanel(shelf.id);
@@ -123,19 +125,19 @@ export function validateLayout(rackSizeU: number, placedShelves: PlacedShelf[]):
         });
       }
 
-      if (!onPanel && device.board && !shelfHasMountingGrid(shelf.id)) {
+      if (!onPanel && (device.board || drive) && !shelfHasMountingGrid(shelf.id)) {
         errors.push({
           deviceId: devicePlacement.deviceId,
           kind: "needs_mounting_grid",
-          message: `${device.name} mounts on a carrier plate, which bolts to a leftfootLabs tray's grid — ${shelf.name} has none.`,
+          message: `${device.name} mounts on a ${drive ? "printed" : "carrier"} plate, which bolts to a leftfootLabs tray's grid — ${shelf.name} has none.`,
         });
       }
 
-      // A board's depth counts its gap behind the faceplate and the room
-      // its cables need behind it.
+      // A board's or drive's depth counts its gap behind the faceplate and
+      // the room its cables need behind it.
       const depthOnTray = depthOnTrayOf(device);
       if (!onPanel && depthOnTray > shelf.maxDepthMm) {
-        const what = device.board ? `${depthOnTray}mm deep with its cable room` : `${device.depthMm}mm deep`;
+        const what = device.board || drive ? `${depthOnTray}mm deep with its cable room` : `${device.depthMm}mm deep`;
         errors.push({
           deviceId: devicePlacement.deviceId,
           kind: "depth_exceeds_shelf",
@@ -185,6 +187,13 @@ export function validateLayout(rackSizeU: number, placedShelves: PlacedShelf[]):
           message: `Keystone ${keystonePlacement.keystoneId} not found in library.`,
         });
         continue;
+      }
+      if (keystone.id === FAN_ID && !shelfIsPanel(shelf.id)) {
+        errors.push({
+          deviceId: keystone.id,
+          kind: "needs_panel",
+          message: `${keystone.name} goes on a panel — behind ${shelf.name}'s faceplate, the tray is in its way.`,
+        });
       }
       faceItems.push({ id: keystone.id, name: keystone.name, kind: "keystone", xPositionMm: keystonePlacement.xPositionMm, widthMm: keystone.widthMm });
     }

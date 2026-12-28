@@ -1665,6 +1665,7 @@ a {
 .category-color--switch { background: #6fe3bd; }
 .category-color--router { background: #7e4fcf; }
 .category-color--sbc { background: #ea84bf; }
+.category-color--component { background: #a9ea47; }
 .category-color--misc { background: #7d8184; }
 .category-color--keystone { background: var(--accent-amber); }
 .category-color--fastener { background: #e9e6df; }

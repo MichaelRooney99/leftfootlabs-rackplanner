@@ -17,12 +17,15 @@ import { canPlaceAt } from "../lib/placement";
 import { firstCleanSpot, previewDrop, type DropPreview, type DropPreviewInput } from "../lib/dropPreview";
 import { validateLayoutClient } from "../lib/validate";
 import { printListFor, type PrintLine } from "../lib/printList";
-import { CABLE_ALLOWANCE_MM, faceWidthOf, shelfHasMountingGrid } from "../lib/boardFootprint";
+import { CABLE_ALLOWANCE_MM, faceWidthOf, needsMountingGrid, shelfHasMountingGrid } from "../lib/boardFootprint";
 import { movePlacedItem, removePlacedItem, type PlacedItemRef } from "../lib/shelfEdits";
 import { initialCursor, moveCursor, type CursorKey, type PlacementCursor } from "../lib/placementCursor";
 import { edgeMarginFor } from "../lib/faceGaps";
 import { FACEPLATE_HEIGHT, isPanel, TRAY_HEIGHT, trayDepthOf } from "../lib/trayFit";
 import { placedCarrierPlates, type PlacedCarrierPlate } from "../lib/carrierPlateFit";
+import { componentDescription, driveSpec } from "../lib/components";
+import { placedDrivePlates, type PlacedDrivePlates } from "../lib/drives";
+import { isFan } from "../lib/fan";
 import { isCableClip, type KeystoneOpening } from "../lib/cableClip";
 import { cableWindowKind, isCableWindow } from "../lib/cableWindow";
 import { EXAMPLE_RACK } from "../lib/exampleRack";
@@ -99,7 +102,7 @@ type SaveState =
 type GenerationState =
   | { status: "idle" }
   | { status: "blocked"; startU: number; reason: string }
-  | { status: "ready"; startU: number; geometry: Geom3; clips: KeystoneOpening[]; blanks: KeystoneOpening[]; carrierPlates: PlacedCarrierPlate[] };
+  | { status: "ready"; startU: number; geometry: Geom3; clips: KeystoneOpening[]; blanks: KeystoneOpening[]; carrierPlates: PlacedCarrierPlate[]; drivePlates: PlacedDrivePlates[] };
 
 interface RackBuilderProps {
   // Devices picked in the Catalog. Only these are offered for placement;
@@ -270,6 +273,20 @@ export function RackBuilder({
     const ids = offeredCablingIds(savedCablingIds, keystones ?? []);
     return (keystones ?? []).filter((k) => ids.has(k.id));
   }, [keystones, savedCablingIds]);
+
+  // Drives and fans are listed together, apart from the devices and cabling
+  // they're placed like.
+  const pickableComponents = useMemo(
+    () => [
+      ...pickableDevices
+        .filter((d) => d.category === "component")
+        .map((d) => ({ kind: "device" as const, id: d.id, name: d.name, spec: `${faceWidthOf(d)}mm on the face · ${driveSpec(d.id)} · ${d.weightKg}kg · ${d.wattage}W` })),
+      ...pickableKeystones.filter((k) => isFan(k.id)).map((k) => ({ kind: "keystone" as const, id: k.id, name: k.name, spec: `${k.widthMm}mm on the face · panel only` })),
+    ],
+    [pickableDevices, pickableKeystones]
+  );
+  const plainDevices = pickableDevices.filter((d) => d.category !== "component");
+  const pickableCabling = pickableKeystones.filter((k) => !isFan(k.id));
 
   const keystonesById = useMemo(() => {
     const map = new Map<string, Keystone>();
@@ -488,7 +505,8 @@ export function RackBuilder({
       widthMm: widthOf(payload),
       existingItems,
       needsTray: payload.kind === "device" && isPanel(shelf.id),
-      needsMountingGrid: payload.kind === "device" && !!devicesById.get(payload.id)?.board && !shelfHasMountingGrid(shelf.id),
+      needsPanel: payload.kind === "keystone" && isFan(payload.id) && !isPanel(shelf.id),
+      needsMountingGrid: payload.kind === "device" && needsMountingGrid(devicesById.get(payload.id)) && !shelfHasMountingGrid(shelf.id),
     };
   }
 
@@ -810,7 +828,7 @@ export function RackBuilder({
       const [clips, blanks] = [isCableClip, isKeystoneBlank].map((isPart) =>
         openingsOf(isPart, placement, keystonesById, panel ? TRAY_HEIGHT : FACEPLATE_HEIGHT, face)
       );
-      setGenerationState({ status: "ready", startU, geometry, clips, blanks, carrierPlates: placedCarrierPlates(placement, devicesById) });
+      setGenerationState({ status: "ready", startU, geometry, clips, blanks, carrierPlates: placedCarrierPlates(placement, devicesById), drivePlates: placedDrivePlates(placement, devicesById) });
       setPreviewCollapsed(false);
     } catch (err) {
       setGenerationState({
@@ -887,7 +905,7 @@ export function RackBuilder({
           name: keystonesById.get(pk.keystoneId)?.name ?? pk.keystoneId,
           widthMm: keystonesById.get(pk.keystoneId)?.widthMm ?? null,
           cableSide: "none" as const,
-          color: "keystone" as ColorKey,
+          color: (isFan(pk.keystoneId) ? "component" : "keystone") as ColorKey,
         })),
         // Left-to-right, matching the physical face — otherwise a moved
         // item jumps to the bottom of the list below, since a move is
@@ -1173,7 +1191,7 @@ export function RackBuilder({
                     >
                       <span className="item-name">{s.name}</span>
                       <span className="shelf-picker-spec">
-                        {s.widthMm}mm × {s.uHeight}U · {isPanel(s.id) ? "cabling or blank, no devices" : `devices up to ${s.maxDepthMm}mm deep`}
+                        {s.widthMm}mm × {s.uHeight}U · {isPanel(s.id) ? "cabling, fans or blank, no devices" : `devices up to ${s.maxDepthMm}mm deep`}
                       </span>
                     </button>
                   </li>
@@ -1188,7 +1206,7 @@ export function RackBuilder({
               Jacks, cable clips and blanks fit the same openings. A cable pass-through is an open window, for cables running front to back. All of them go on a tray's faceplate or a panel. Drag one onto a placed shelf's face — or click it (or press Enter), then click a spot.
             </p>
             {!error && keystones === null && <p className="state-message">Loading cabling…</p>}
-            {keystones !== null && pickableKeystones.length === 0 && (
+            {keystones !== null && pickableCabling.length === 0 && (
               <p className="state-message">
                 No cabling picked.{" "}
                 <button type="button" className="link-button" onClick={onOpenCatalog}>
@@ -1197,9 +1215,9 @@ export function RackBuilder({
                 and they'll show up here.
               </p>
             )}
-            {pickableKeystones.length > 0 && (
+            {pickableCabling.length > 0 && (
               <ul className="shelf-picker">
-                {pickableKeystones.map((k) => (
+                {pickableCabling.map((k) => (
                   <li key={k.id}>
                     <div
                       className="shelf-picker-item shelf-picker-item--draggable"
@@ -1225,7 +1243,7 @@ export function RackBuilder({
                 ))}
               </ul>
             )}
-            {pickableKeystones.length > 0 && (
+            {pickableCabling.length > 0 && (
               <p className="section-note">
                 <button type="button" className="link-button" onClick={onOpenCatalog}>
                   Add or remove cabling in the Catalog
@@ -1240,7 +1258,7 @@ export function RackBuilder({
               Drag a device onto a placed shelf's face — or click it (or press Enter), then click a spot.
             </p>
             {!error && devices === null && <p className="state-message">Loading devices…</p>}
-            {devices !== null && pickableDevices.length === 0 && (
+            {devices !== null && plainDevices.length === 0 && (
               <p className="state-message">
                 No devices picked yet.{" "}
                 <button type="button" className="link-button" onClick={onOpenCatalog}>
@@ -1249,9 +1267,9 @@ export function RackBuilder({
                 and they'll show up here.
               </p>
             )}
-            {devices !== null && pickableDevices.length > 0 && (
+            {devices !== null && plainDevices.length > 0 && (
               <ul className="shelf-picker">
-                {pickableDevices.map((d) => (
+                {plainDevices.map((d) => (
                     <li key={d.id}>
                       <div
                         className="shelf-picker-item shelf-picker-item--draggable"
@@ -1279,12 +1297,59 @@ export function RackBuilder({
                 ))}
               </ul>
             )}
-            {pickableDevices.length > 0 && (
+            {plainDevices.length > 0 && (
               <p className="section-note">
                 <button type="button" className="link-button" onClick={onOpenCatalog}>
                   Add or remove devices in the Catalog
                 </button>
               </p>
+            )}
+          </section>
+
+          <section className="catalog-section" aria-labelledby="component-picker-heading">
+            <h2 id="component-picker-heading">Components</h2>
+            <p className="section-note">Drives go on a tray, and fans in a panel. Place them the same way.</p>
+            {devices !== null && keystones !== null && pickableComponents.length === 0 && (
+              <p className="state-message">
+                No components picked.{" "}
+                <button type="button" className="link-button" onClick={onOpenCatalog}>
+                  Choose drives and fans in the Catalog
+                </button>{" "}
+                and they'll show up here.
+              </p>
+            )}
+            {pickableComponents.length > 0 && (
+              <>
+                <ul className="shelf-picker">
+                  {pickableComponents.map(({ kind, id, name, spec }) => (
+                    <li key={id}>
+                      <div
+                        className="shelf-picker-item shelf-picker-item--draggable"
+                        draggable
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={isHeld(kind, id)}
+                        onDragStart={(e) => handleDragStart(e, kind, id)}
+                        onDragEnd={handleDragEnd}
+                        onClick={(e) => pickUp({ kind, id, grabOffsetMm: 0 }, e.currentTarget)}
+                        onKeyDown={(e) => handlePickUpKey(e, { kind, id, grabOffsetMm: 0 })}
+                      >
+                        <span className="item-name">
+                          <CategorySwatch category="component" />
+                          {name}
+                        </span>
+                        <span className="shelf-picker-note">{componentDescription(id)}</span>
+                        <span className="shelf-picker-spec">{spec}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <p className="section-note">
+                  <button type="button" className="link-button" onClick={onOpenCatalog}>
+                    Add or remove components in the Catalog
+                  </button>
+                </p>
+              </>
             )}
           </section>
         </aside>
@@ -1368,8 +1433,8 @@ export function RackBuilder({
                       </button>
                       <span className="print-list-note"> — made for this layout</span>
                     </li>
-                    {generatedPrintList.print.map((line) => (
-                      <PrintListItem key={line.label} line={line} />
+                    {generatedPrintList.print.map((line, i) => (
+                      <PrintListItem key={`${i}-${line.label}`} line={line} />
                     ))}
                   </ul>
                   <p className="faceplate-fit-note">
@@ -1411,6 +1476,21 @@ export function RackBuilder({
                     " Then press each one into a slot or the ring: thin slots and the ring fit 3.8mm patch cables, and thick slots fit 5.3 to 5.5mm Ethernet."}
                 </p>
               )}
+              {generationState.drivePlates.length > 0 && (
+                <p className="faceplate-fit-note">
+                  Start a drive's four side screws, lower it into its plate's open slots, then tighten them so the heads sit in
+                  their recesses.
+                  {generationState.drivePlates.some((p) => p.count > 1) &&
+                    " Build a stack from the bottom up: the tabs line each plate up with the one below, and the standoffs hold them together."}{" "}
+                  Each drive needs a power and data cable of its own, or a USB adapter.
+                </p>
+              )}
+              {generatedPlacement?.placedKeystones?.some((k) => isFan(k.keystoneId)) && (
+                <p className="faceplate-fit-note">
+                  A fan goes on the panel's back, held from the front by the screws it came with, or M3 screws and nuts. Check
+                  its voltage: a 5V fan can run from a USB port, a 12V one can't.
+                </p>
+              )}
               {/* Collapsing unmounts the three.js scene rather than hiding
                   it with CSS — no point keeping a WebGL render loop running
                   for a canvas nobody can see. The geometry stays in state,
@@ -1423,6 +1503,7 @@ export function RackBuilder({
                       clips={generationState.clips}
                       blanks={generationState.blanks}
                       carrierPlates={generationState.carrierPlates}
+                      drivePlates={generationState.drivePlates}
                       trayDepth={generatedTrayDepth}
                       part={generatedPart}
                     />

@@ -1,4 +1,4 @@
-import { primitives, booleans, extrusions, geometries, hulls } from "@jscad/modeling";
+import { primitives, booleans, extrusions, geometries, hulls, transforms } from "@jscad/modeling";
 import { serialize } from "@jscad/stl-serializer";
 import type { Geom3 } from "@jscad/modeling/src/geometries/types";
 import type { Device, Keystone, PlacedShelf, Shelf } from "./api";
@@ -6,6 +6,8 @@ import { boardOffsetInFootprint, boardUndersideOnFaceplate } from "./boardFootpr
 import { type KeystoneOpening } from "./cableClip";
 import { cableWindowKind, WINDOW_HEIGHT, WINDOW_SIDE_MARGIN, WINDOW_WIDTH, windowAir, type CableWindowKind } from "./cableWindow";
 import { boardLayoutById } from "./boardLayouts";
+import { driveMountOf } from "./drives";
+import { FAN_FOOTPRINT, FAN_GUARD_BAR, FAN_GUARD_RING, FAN_GUARD_THICKNESS, FAN_HOLE_DIAMETER, FAN_HOLE_SPACING, FAN_OPENING, isFan } from "./fan";
 import { DEVICE_LIFT, FACE_WIDTH, FACEPLATE_HEIGHT, FACEPLATE_KEY_HEIGHT, FACEPLATE_KEY_REACH, FACEPLATE_TAB_BACK_FILL, FACEPLATE_THICKNESS, FIT_CLEARANCE, KEY_CLEARANCE, TAB_REACH, TAB_THICKNESS } from "./trayFit";
 
 // The faceplate: a 5mm plate that drops into the slots at the front of the
@@ -217,6 +219,70 @@ function windowBlock(kind: CableWindowKind, x0: number, height: number): WindowB
   };
 }
 
+// A fan's opening, as a block of its own for the same reason: the guard
+// across the front 3mm, a plain round hole behind it, and the fan's four
+// screw holes. The two layers are drawn from the same points, so they join
+// without a boolean, whose rounding left slivers here too.
+type XY = [number, number];
+const arc = (r: number, from: number, to: number, steps: number): XY[] =>
+  Array.from({ length: steps + 1 }, (_, i) => {
+    const a = from + ((to - from) * i) / steps;
+    return [r * Math.cos(a), r * Math.sin(a)];
+  });
+
+function fanBlock(x0: number, height: number): WindowBlock {
+  const [cx, cy] = [x0 + FAN_FOOTPRINT / 2, height / 2];
+  const half = FAN_FOOTPRINT / 2 - WINDOW_SIDE_MARGIN + BLOCK_SIDE;
+  const thickness = FACEPLATE_THICKNESS;
+  const quarter = Math.PI / 2;
+  // Where a 45° bar's edge meets a circle, measured from the quarter's middle.
+  const edge = (r: number) => Math.PI / 4 - Math.asin(FAN_GUARD_BAR / 2 / r);
+  const [opening, outer, inner] = [FAN_OPENING / 2, (FAN_GUARD_RING + FAN_GUARD_BAR) / 2, (FAN_GUARD_RING - FAN_GUARD_BAR) / 2];
+
+  const rim = arc(opening, -edge(opening), edge(opening), 20);
+  const ringSide = arc(outer, edge(outer), -edge(outer), 14);
+  const barEnd = arc(opening, edge(opening), quarter - edge(opening), 2).slice(1, -1);
+  const core: XY[] = [[(FAN_GUARD_BAR / 2) * Math.SQRT2, 0], ...arc(inner, -edge(inner), edge(inner), 12)];
+
+  // Four of each, a quarter turn apart, with exact turns so shared points match.
+  const turned = (points: XY[], turns: number): XY[] => points.map(([x, y]) => ([[x, y], [-y, x], [-x, -y], [y, -x]] as XY[])[turns]);
+  const quarters = [0, 1, 2, 3];
+  const outerGaps = quarters.map((q) => turned([...rim, ...ringSide], q));
+  const innerGaps = quarters.map((q) => turned(core, q));
+  const circle = quarters.flatMap((q) => turned([...rim, ...barEnd], q));
+  // Round the guard's outside: in along one side of a gap, along the ring,
+  // out the other, then across the end of the next bar.
+  const guard = quarters.flatMap((q) => turned([rim[0], ...[...ringSide].reverse(), rim[rim.length - 1], ...barEnd], q));
+  const hole = arc(FAN_HOLE_DIAMETER / 2, 0, 2 * Math.PI, 32).slice(0, -1);
+  const reach = FAN_HOLE_SPACING / 2;
+  const holes = [[reach, reach], [-reach, reach], [-reach, -reach], [reach, -reach]].map(([dx, dy]) => hole.map(([x, y]): XY => [x + dx, y + dy]));
+  const square: XY[] = [[-half, -half], [half, -half], [half, half], [-half, half]];
+
+  // Extruded from one outline and the holes in it, then only some of its
+  // faces kept.
+  const layer = (outline: XY[], cut: XY[][], z0: number, z1: number) => {
+    const sides = [outline, ...cut.map((points) => [...points].reverse())].flatMap((loop) => {
+      const at = loop.map(([x, y]): XY => [cx + x, cy + y]);
+      return at.map((point, i): [XY, XY] => [point, at[(i + 1) % at.length]]);
+    });
+    return geometries.geom3.toPolygons(transforms.translate([0, 0, z0], extrusions.extrudeLinear({ height: z1 - z0 }, geometries.geom2.create(sides))));
+  };
+  type Face = ReturnType<typeof layer>[number];
+  const lies = (z: number) => (face: Face) => (face.vertices as number[][]).every((v) => Math.abs(v[2] - z) < 1e-6);
+  const joint = FAN_GUARD_THICKNESS;
+  const faces = [
+    ...layer(square, [...outerGaps, ...innerGaps, ...holes], 0, joint).filter((f) => !lies(joint)(f)),
+    ...layer(square, [circle, ...holes], joint, thickness).filter((f) => !lies(joint)(f)),
+    ...layer(guard, innerGaps, 0, joint).filter(lies(joint)), // the guard's back
+  ];
+  return {
+    x: [cx - half, cx + half],
+    y: [cy - half, cy + half],
+    hole: primitives.cuboid({ size: [2 * half, 2 * half, KEYSTONE_CAGE_DEPTH + 2], center: [cx, cy, KEYSTONE_CAGE_DEPTH / 2] }),
+    block: geometries.geom3.create(faces),
+  };
+}
+
 // Puts each window's block in the hole cut for it. The hole's walls and the
 // block's outside press together all the way round, so both are dropped,
 // which leaves one closed skin.
@@ -274,9 +340,9 @@ export function keystoneParts(
     const x0 = placedKeystone.xPositionMm;
     const x1 = x0 + keystone.widthMm;
     const windowKind = cableWindowKind(keystone.id);
-    if (windowKind) {
+    if (windowKind || isFan(keystone.id)) {
       // Straight through the plate, with no cage behind it.
-      const window = windowBlock(windowKind, x0, height);
+      const window = windowKind ? windowBlock(windowKind, x0, height) : fanBlock(x0, height);
       windows.push(window);
       cutters.push(window.hole);
       continue;
@@ -375,6 +441,7 @@ export function generateFaceplateGeometry(
       if (opening) cutters.push(box(opening.x0, opening.x1, opening.bottom, opening.top, -overcut, KEYSTONE_CAGE_DEPTH + overcut));
       continue;
     }
+    if (driveMountOf(placedDevice.deviceId)) continue; // nobody needs to reach a drive, so the plate stays solid
     if (!device || device.widthMm === null || device.heightMm === null) continue; // unmeasured: no cutout rather than a guessed one
     const x0 = (placedDevice.xPositionMm ?? 0) - DEVICE_CUTOUT_CLEARANCE;
     const x1 = (placedDevice.xPositionMm ?? 0) + device.widthMm + DEVICE_CUTOUT_CLEARANCE;

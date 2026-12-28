@@ -15,6 +15,7 @@ process.env.RACKPLANNER_DB_PATH = TEST_DB_PATH;
 const { db, migrate } = await import("./index.js");
 const { seed } = await import("./seed.js");
 const { getAllApprovedDevices, getDevice } = await import("./devices.js");
+const { driveRoomOf } = await import("../lib/drives.js");
 const { MAX_DEVICE_WIDTH_MM, MAX_DEVICE_DEPTH_MM, MAX_DEVICE_HEIGHT_MM, assertFitsTheFace, assertFitsATray } = await import(
   "./seed.js"
 );
@@ -23,7 +24,7 @@ const { BOARD_LAYOUT_IDS, BOARD_LAYOUT_STANDOFF_MM, assertBoardFits, roomAboveBo
 const byIdNow = (id: string) => getAllApprovedDevices().find((d) => d.id === id)!;
 // Everything that sits on a tray itself: every approved device except the
 // boards, which go on carrier plates and have their own tests below.
-const onTray = () => getAllApprovedDevices().filter((d) => d.board === null);
+const onTray = () => getAllApprovedDevices().filter((d) => d.board === null && d.category !== "component");
 
 describe("device row -> Device shape", () => {
   beforeAll(() => {
@@ -249,6 +250,19 @@ describe("device row -> Device shape", () => {
 
   it("gives nothing that sits on the tray itself a board mount", () => {
     for (const device of getAllApprovedDevices().filter((d) => d.category !== "sbc")) expect(device.board).toBeNull();
+  });
+
+  it("seeds bare drives by size, with no maker, each stack weighing and drawing that many drives", () => {
+    const drives = getAllApprovedDevices().filter((d) => d.category === "component");
+    expect(drives.map((d) => d.id).sort()).toEqual(["drive-2-5in", "drive-2-5in-x2", "drive-2-5in-x3", "drive-2-5in-x4", "drive-3-5in"]);
+    for (const d of drives) {
+      expect(d.manufacturer).toBeNull();
+      expect(d.sourceUrl).toMatch(/^https:/);
+      expect(driveRoomOf(d.id)!.faceWidthMm).toBeGreaterThan(d.widthMm!);
+      expect(driveRoomOf(d.id)!.depthOnTrayMm).toBeLessThanOrEqual(MAX_DEVICE_DEPTH_MM);
+    }
+    expect(getDevice("drive-2-5in-x4")).toMatchObject({ wattage: 10, weightKg: 0.192, widthMm: 69.85, depthMm: 100.35 });
+    expect(getDevice("drive-3-5in")).toMatchObject({ wattage: 10.1, weightKg: 0.72 });
   });
 
   it("includes the seeded leftfootLabs kit with real dimensions", () => {

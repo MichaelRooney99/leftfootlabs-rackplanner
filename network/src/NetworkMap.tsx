@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { cableLook, type CableEnd } from "./cables";
 import { configAt, portName, type Check } from "./checks";
-import { KINDS, cableOn, findDevice, findNetwork, findPort, isWireless, type Device, type Diagram } from "./diagram";
+import { isBroken } from "./CheckList";
+import { specSummary } from "./Details";
+import { cableOn, findNetwork, findPort, isGuest, isHost, isWireless, kindLabel, type Device, type Diagram } from "./diagram";
 import { DeviceIcon } from "./DeviceIcon";
 import {
   GRID, cableLine, cableOffsets, deviceAt, labelSpot, resizeBox, snap, toMap, zoomAt, type Box, type Edge, type Point, type Size, type View,
 } from "./geometry";
+import { layOut, titleMiddle } from "./layout";
 import type { Selection } from "./Panel";
 import { vlanSummary } from "./ports";
 
@@ -20,16 +23,19 @@ interface Props {
   connectFrom: string | null; // picked "Connect", and the next device chosen is the other end
   onStartConnect: (deviceId: string) => void;
   onLink: (from: string, to: string) => void;
-  onPlace: (deviceId: string, box: Box) => void; // moved or resized
+  onMove: (deviceId: string, to: Point) => void;
+  onResizeDevice: (deviceId: string, box: Box) => void;
+  onPutIn: (deviceId: string, hostId: string) => void;
+  onTakeOut: (deviceId: string, to: Point) => void;
   onRemove: (selection: Selection) => void;
 }
 
 // What the pointer is doing. "press" hasn't moved far enough to be a drag,
 // so letting go counts as a click.
 type Gesture =
-  | { type: "press"; on: "map" | "device" | "handle" | "cable" | "edge"; id: string; edge: Edge; start: Point }
+  | { type: "press"; on: "map" | "device" | "handle" | "remove" | "cable" | "edge"; id: string; edge: Edge; start: Point }
   | { type: "pan"; last: Point }
-  | { type: "drag"; id: string; grab: Point; box: Box }
+  | { type: "drag"; id: string; grab: Point; box: Box; into?: string } // `into` is the host it would land in
   | { type: "resize"; id: string; edge: Edge; start: Point; from: Box; box: Box }
   | { type: "link"; from: string; to: Point }
   | { type: "pinch"; distance: number; middle: Point };
@@ -66,8 +72,17 @@ function portCount(diagram: Diagram, device: Device): string {
   return `${used} of ${ports.length} ${ports.length === 1 ? "port" : "ports"}${wlans ? `, ${wlans} Wi-Fi` : ""}`;
 }
 
+// A virtual machine is described by what it's given until it has a cable.
+function lastLine(diagram: Diagram, device: Device): string {
+  const plugged = device.ports.some((port) => cableOn(diagram, { deviceId: device.id, portId: port.id }));
+  if (device.kind === "guest" && !plugged) return specSummary(device) || device.ip || (device.hostId ? "" : portCount(diagram, device));
+  return portCount(diagram, device);
+}
+
 export function NetworkMap(props: Props) {
-  const { diagram, checks, view, onView, onResize, selection, onSelect, connectFrom, onStartConnect, onLink, onPlace, onRemove } = props;
+  const { diagram, checks, view, onView, onResize, selection, onSelect, connectFrom, onStartConnect, onLink, onMove, onResizeDevice, onPutIn, onTakeOut, onRemove } = props;
+  const placed = useMemo(() => layOut(diagram), [diagram]);
+  const find = (id: string) => placed.find((device) => device.id === id);
   const svg = useRef<SVGSVGElement>(null);
   const pointers = useRef(new Map<number, Point>());
   // The ref is the truth while a gesture runs. The state is a copy that
@@ -113,6 +128,15 @@ export function NetworkMap(props: Props) {
     else onSelect({ type: "device", id: deviceId });
   };
 
+  // The host under the pointer, if what's being dragged can run on it.
+  function hostAt(id: string, p: Point): string | undefined {
+    const dragged = find(id);
+    if (!dragged || !isGuest(dragged)) return undefined;
+    const under = deviceAt(placed.filter((device) => device.id !== id), p);
+    const host = under?.hostId ? find(under.hostId) : under;
+    return host && isHost(host) ? host.id : undefined;
+  }
+
   function onPointerDown(e: PointerEvent<SVGSVGElement>) {
     if (e.button !== 0) return;
     const at = onScreen(e);
@@ -144,14 +168,16 @@ export function NetworkMap(props: Props) {
     }
     if (now.type === "press") {
       if (Math.hypot(at.x - now.start.x, at.y - now.start.y) < DRAG_THRESHOLD) return;
+      // Sliding off the X is a change of mind.
+      if (now.on === "remove") return setGesture(null);
       if (now.on === "handle") return setGesture({ type: "link", from: now.id, to: toMap(view, at) });
-      const device = now.on === "device" || now.on === "edge" ? findDevice(diagram, now.id) : undefined;
+      const device = now.on === "device" || now.on === "edge" ? find(now.id) : undefined;
       if (device) {
         const start = toMap(view, now.start);
         if (now.on === "edge") return setGesture({ type: "resize", id: device.id, edge: now.edge, start, from: boxOf(device), box: boxOf(device) });
         const grab = { x: start.x - device.x, y: start.y - device.y };
         const p = toMap(view, at);
-        return setGesture({ type: "drag", id: device.id, grab, box: { ...boxOf(device), x: snap(p.x - grab.x), y: snap(p.y - grab.y) } });
+        return setGesture({ type: "drag", id: device.id, grab, box: { ...boxOf(device), x: snap(p.x - grab.x), y: snap(p.y - grab.y) }, into: hostAt(device.id, p) });
       }
       onView((v) => ({ ...v, x: v.x - (at.x - now.start.x) / v.scale, y: v.y - (at.y - now.start.y) / v.scale }));
       return setGesture({ type: "pan", last: at });
@@ -161,7 +187,7 @@ export function NetworkMap(props: Props) {
       return setGesture({ type: "pan", last: at });
     }
     const p = toMap(view, at);
-    if (now.type === "drag") setGesture({ ...now, box: { ...now.box, x: snap(p.x - now.grab.x), y: snap(p.y - now.grab.y) } });
+    if (now.type === "drag") setGesture({ ...now, box: { ...now.box, x: snap(p.x - now.grab.x), y: snap(p.y - now.grab.y) }, into: hostAt(now.id, p) });
     if (now.type === "resize") setGesture({ ...now, box: resizeBox(now.from, now.edge, { x: p.x - now.start.x, y: p.y - now.start.y }) });
     if (now.type === "link") setGesture({ ...now, to: p });
   }
@@ -175,12 +201,18 @@ export function NetworkMap(props: Props) {
     if (done.type === "press") {
       if (done.on === "device" || done.on === "edge") choose(done.id);
       else if (done.on === "handle") onStartConnect(done.id);
+      else if (done.on === "remove") onRemove({ type: "device", id: done.id });
       else if (done.on === "cable") onSelect({ type: "cable", id: done.id });
       else onSelect(null);
     }
-    if (done.type === "drag" || done.type === "resize") onPlace(done.id, done.box);
+    if (done.type === "resize") onResizeDevice(done.id, done.box);
+    if (done.type === "drag") {
+      if (done.into) onPutIn(done.id, done.into);
+      else if (find(done.id)?.hostId) onTakeOut(done.id, done.box);
+      else onMove(done.id, done.box);
+    }
     if (done.type === "link") {
-      const target = deviceAt(diagram.devices, done.to);
+      const target = deviceAt(placed, done.to);
       if (target && target.id !== done.from) onLink(done.from, target.id);
     }
   }
@@ -198,8 +230,10 @@ export function NetworkMap(props: Props) {
       ArrowDown: { x: 0, y: GRID },
     };
     const step = steps[e.key];
-    if (step && e.shiftKey) onPlace(device.id, resizeBox(device, { x: step.x ? 1 : 0, y: step.y ? 1 : 0 }, step));
-    else if (step) onPlace(device.id, { ...boxOf(device), x: device.x + step.x, y: device.y + step.y });
+    // Its host decides where a guest goes. The panel can take it out.
+    if (step && device.hostId) return e.preventDefault();
+    if (step && e.shiftKey) onResizeDevice(device.id, resizeBox(device, { x: step.x ? 1 : 0, y: step.y ? 1 : 0 }, step));
+    else if (step) onMove(device.id, { x: device.x + step.x, y: device.y + step.y });
     else if (e.key === "Enter" || e.key === " ") choose(device.id);
     else if (e.key === "Delete" || e.key === "Backspace") onRemove({ type: "device", id: device.id });
     else return;
@@ -208,9 +242,17 @@ export function NetworkMap(props: Props) {
 
   // The device being dragged or resized is drawn the way it would land.
   const moving = shown?.type === "drag" || shown?.type === "resize" ? shown : null;
-  const devices = moving ? diagram.devices.map((d) => (d.id === moving.id ? { ...d, ...moving.box } : d)) : diagram.devices;
+  const devices = useMemo(() => {
+    if (!moving) return placed;
+    const preview = diagram.devices.map((d) => (d.id === moving.id ? { ...d, ...moving.box, hostId: undefined } : d));
+    const all = layOut({ ...diagram, devices: preview });
+    // On top of everything while it's being dragged, with its guests.
+    const held = (d: Device) => d.id === moving.id || d.hostId === moving.id;
+    return [...all.filter((d) => !held(d)), ...all.filter(held)];
+  }, [diagram, moving, placed]);
+  const hosting = new Set(devices.map((device) => device.hostId));
   const color = (vlan: number) => findNetwork(diagram, vlan)?.color ?? "#a9acae";
-  const warned = (type: "device" | "cable", id: string) => checks.some((c) => c.level !== "note" && c.on.type === type && c.on.id === id);
+  const problems = (type: "device" | "cable", id: string) => checks.filter((c) => c.level !== "note" && c.on.type === type && c.on.id === id);
   const offsets = useMemo(() => cableOffsets(diagram.cables), [diagram.cables]);
   const linkFrom = shown?.type === "link" ? devices.find((d) => d.id === shown.from) : undefined;
   const linkTarget = shown?.type === "link" ? deviceAt(devices, shown.to) : undefined;
@@ -223,7 +265,7 @@ export function NetworkMap(props: Props) {
     const line = cableLine(a, b, offset, names);
     const configs = cable.ends.map((end) => configAt(diagram, end));
     const config = configs[0] ?? configs[1];
-    const warn = warned("cable", cable.id);
+    const warn = problems("cable", cable.id).length > 0;
     return {
       cable,
       ...line,
@@ -236,6 +278,50 @@ export function NetworkMap(props: Props) {
       roomy: Math.hypot(line.to.x - line.from.x, line.to.y - line.from.y) > 110,
     };
   });
+
+  const drawTitle = (device: Device) => {
+    const room = device.width - 60;
+    const middle = titleMiddle(diagram, device);
+    return (
+      <>
+        <DeviceIcon kind={device.kind} x={14} y={middle - 13} size={26} />
+        <text x={52} y={middle - 15} className="device-kind">
+          {fit(kindLabel(device), room, 6.2)}
+        </text>
+        <text x={52} y={middle + 5} className="device-name">
+          {fit(device.name, room, 8.2)}
+        </text>
+        <text x={52} y={middle + 24} className="device-ports">
+          {fit(lastLine(diagram, device), room, 5.9)}
+        </text>
+      </>
+    );
+  };
+
+  const drawDevice = (device: Device) => {
+    const found = problems("device", device.id);
+    const selected = selectedDevice?.id === device.id;
+    const target = (linkTarget?.id === device.id && linkFrom?.id !== device.id) || (shown?.type === "drag" && shown.into === device.id);
+    const source = connectFrom === device.id || linkFrom?.id === device.id;
+    return (
+      <g
+        key={device.id}
+        data-on="device"
+        data-id={device.id}
+        className={`device${selected ? " selected" : ""}${target ? " target" : ""}${source ? " source" : ""}`}
+        transform={`translate(${device.x} ${device.y})`}
+        role="button"
+        tabIndex={0}
+        aria-pressed={selected}
+        aria-label={`${device.name}, ${kindLabel(device)}, ${portCount(diagram, device)}${device.hostId ? `, runs on ${find(device.hostId)?.name}` : ""}${found.length > 0 ? ", has a problem" : ""}`}
+        onKeyDown={(e) => onDeviceKey(e, device)}
+      >
+        <rect width={device.width} height={device.height} rx={6} />
+        {!hosting.has(device.id) && drawTitle(device)}
+        {found.length > 0 && <Warning at={{ x: 0, y: 0 }} broken={found.some(isBroken)} />}
+      </g>
+    );
+  };
 
   return (
     <svg
@@ -256,6 +342,9 @@ export function NetworkMap(props: Props) {
       </defs>
       {view.scale > 0.45 && <rect width="100%" height="100%" fill="url(#grid)" />}
       <g transform={`scale(${view.scale}) translate(${-view.x} ${-view.y})`}>
+        {/* Under the cables, so one can be followed to a guest inside. */}
+        {devices.filter((device) => hosting.has(device.id)).map(drawDevice)}
+
         {cables.map(({ cable, from, to, middle, look, wireless, warn, vlans }) => {
           const line = { x1: from.x, y1: from.y, x2: to.x, y2: to.y };
           const halves = [
@@ -268,7 +357,7 @@ export function NetworkMap(props: Props) {
               key={cable.id}
               data-on="cable"
               data-id={cable.id}
-              className={`cable${selected ? " selected" : ""}${look.ends ? " colored" : ""}${wireless ? " wireless" : ""}`}
+              className={`cable${selected ? " selected" : ""}${look.ends ? " colored" : ""}${wireless ? " wireless" : ""}${warn ? " broken" : ""}`}
               role="button"
               tabIndex={0}
               aria-pressed={selected}
@@ -283,7 +372,7 @@ export function NetworkMap(props: Props) {
               <line {...line} className="cable-grab" />
               <line {...line} className="cable-outline" />
               {look.ends ? look.ends.map((half, i) => <HalfCable key={i} line={halves[i]} end={half} color={color} />) : <line {...line} className="cable-core" />}
-              {warn && <Warning at={middle} />}
+              {warn && <Warning at={middle} broken />}
             </g>
           );
         })}
@@ -306,45 +395,20 @@ export function NetworkMap(props: Props) {
           ))}
         </g>
 
-        {devices.map((device) => {
-          const room = device.width - 60;
-          const middle = device.height / 2;
-          const selected = selectedDevice?.id === device.id;
-          const target = linkTarget?.id === device.id && linkFrom?.id !== device.id;
-          const source = connectFrom === device.id || linkFrom?.id === device.id;
-          return (
-            <g
-              key={device.id}
-              data-on="device"
-              data-id={device.id}
-              className={`device${selected ? " selected" : ""}${target ? " target" : ""}${source ? " source" : ""}`}
-              transform={`translate(${device.x} ${device.y})`}
-              role="button"
-              tabIndex={0}
-              aria-pressed={selected}
-              aria-label={`${device.name}, ${KINDS[device.kind].label}, ${portCount(diagram, device)}${warned("device", device.id) ? ", has a problem" : ""}`}
-              onKeyDown={(e) => onDeviceKey(e, device)}
-            >
-              <rect width={device.width} height={device.height} rx={6} />
-              <DeviceIcon kind={device.kind} x={14} y={middle - 13} size={26} />
-              <text x={52} y={middle - 15} className="device-kind">
-                {fit(KINDS[device.kind].label + (device.host ? ` on ${device.host}` : ""), room, 6.2)}
-              </text>
-              <text x={52} y={middle + 5} className="device-name">
-                {fit(device.name, room, 8.2)}
-              </text>
-              <text x={52} y={middle + 24} className="device-ports">
-                {fit(portCount(diagram, device), room, 5.9)}
-              </text>
-              {warned("device", device.id) && <Warning at={{ x: device.width, y: 0 }} />}
+        {devices
+          .filter((device) => hosting.has(device.id))
+          .map((device) => (
+            <g key={device.id} className="host-title" transform={`translate(${device.x} ${device.y})`} aria-hidden="true">
+              {drawTitle(device)}
             </g>
-          );
-        })}
+          ))}
+        {devices.filter((device) => !hosting.has(device.id)).map(drawDevice)}
 
         {linkFrom && shown?.type === "link" && (
           <line x1={linkFrom.x + linkFrom.width / 2} y1={linkFrom.y + linkFrom.height} x2={shown.to.x} y2={shown.to.y} className="link-preview" />
         )}
         {selectedDevice &&
+          !selectedDevice.hostId &&
           !connectFrom &&
           EDGES.map(({ edge, cursor }) => {
             // Shift and the arrow keys do the same.
@@ -378,6 +442,14 @@ export function NetworkMap(props: Props) {
             <path d="M-5 0H5M0 -5V5" />
           </g>
         )}
+        {selectedDevice && !connectFrom && !shown && (
+          // The Delete key and the panel's Remove button do the same.
+          <g data-on="remove" data-id={selectedDevice.id} className="handle remove" transform={`translate(${selectedDevice.x + selectedDevice.width} ${selectedDevice.y})`} aria-hidden="true">
+            <circle r={18} className="handle-grab" />
+            <circle r={11} />
+            <path d="M-5 0H5M0 -5V5" transform="rotate(45)" />
+          </g>
+        )}
       </g>
     </svg>
   );
@@ -407,9 +479,9 @@ function HalfCable({ line, end, color }: { line: Line; end: CableEnd; color: (vl
   );
 }
 
-function Warning({ at }: { at: Point }) {
+function Warning({ at, broken }: { at: Point; broken: boolean }) {
   return (
-    <g className="warning" transform={`translate(${at.x} ${at.y})`}>
+    <g className={`warning${broken ? " broken" : ""}`} transform={`translate(${at.x} ${at.y})`}>
       <circle r={11} />
       <path d="M0 -5.5V1M0 4.6V5" />
     </g>

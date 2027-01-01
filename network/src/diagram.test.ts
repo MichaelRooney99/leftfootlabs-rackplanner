@@ -13,7 +13,7 @@ const lab = (): Diagram =>
 
 describe("devices", () => {
   it("start with the ports their kind usually has, and nothing set", () => {
-    expect(findDevice(lab(), "d1")?.ports).toHaveLength(8);
+    expect(findDevice(lab(), "d1")?.ports).toHaveLength(5);
     expect(findDevice(lab(), "d0")?.ports.map((p) => p.name)).toEqual(["WAN", "LAN"]);
     expect(findDevice(lab(), "d1")?.ports.every((p) => p.config === undefined)).toBe(true);
   });
@@ -117,7 +117,7 @@ describe("Wi-Fi", () => {
 
 describe("VLANs", () => {
   const trunk = { native: 10, tagged: [20], alsoUntagged: [1] };
-  const d = () => editPort(addNetwork(addNetwork(lab())), port("d1", 5), { config: trunk });
+  const d = () => editPort(addNetwork(addNetwork(lab())), port("d1", 2), { config: trunk });
 
   it("get the next ten and their own color", () => {
     expect(d().networks.map((n) => n.vlan)).toEqual([1, 10, 20]);
@@ -125,7 +125,7 @@ describe("VLANs", () => {
   });
 
   it("carry a new number through to the ports", () => {
-    expect(findPort(editNetwork(d(), 10, { vlan: 99 }), port("d1", 5))?.config).toEqual({ ...trunk, native: 99 });
+    expect(findPort(editNetwork(d(), 10, { vlan: 99 }), port("d1", 2))?.config).toEqual({ ...trunk, native: 99 });
   });
 
   it("refuse a number that's taken or not allowed", () => {
@@ -134,14 +134,13 @@ describe("VLANs", () => {
   });
 
   it("leave the ports when they're removed", () => {
-    expect(findPort(removeNetwork(d(), 20), port("d1", 5))?.config?.tagged).toEqual([]);
-    expect(findPort(removeNetwork(d(), 10), port("d1", 5))?.config).toBeUndefined();
+    expect(findPort(removeNetwork(d(), 20), port("d1", 2))?.config?.tagged).toEqual([]);
+    expect(findPort(removeNetwork(d(), 10), port("d1", 2))?.config).toBeUndefined();
     expect(findNetwork(removeNetwork(d(), 10), 10)).toBeUndefined();
   });
 
   it("copy down to the ports below, and no others", () => {
-    const configs = findDevice(copyConfigDown(d(), port("d1", 5)), "d1")!.ports.map((p) => p.config);
-    expect(configs.slice(0, 4)).toEqual([undefined, undefined, undefined, undefined]);
-    expect(configs.slice(4)).toEqual([trunk, trunk, trunk, trunk]);
+    const configs = findDevice(copyConfigDown(d(), port("d1", 2)), "d1")!.ports.map((p) => p.config);
+    expect(configs).toEqual([undefined, trunk, trunk, trunk, trunk]);
   });
 });

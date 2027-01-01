@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Callout } from "./Callout";
 import { CheckList } from "./CheckList";
 import { checkDiagram, type Check } from "./checks";
 import { ConnectDialog } from "./ConnectDialog";
 import { DeviceIcon } from "./DeviceIcon";
 import {
-  EMPTY, KINDS, addDevice, addPort, connect, findDevice, newId, placeDevice, removeCable, removeDevice, type DeviceKind, type Diagram,
+  EMPTY, KINDS, addDevice, addPort, connect, editNetwork, findDevice, isHost, moveDevice, newId, placeDevice, removeCable, runsOn,
+  setHost, type DeviceKind, type Diagram,
 } from "./diagram";
+import { checkKey, lostVlans, newProblems } from "./effects";
 import { bringIntoView, fitView, freeSpot, toMap, zoomAt, type Size, type View } from "./geometry";
 import { record, redo, startHistory, undo } from "./history";
+import { layOut, removeAndKeepGuests, takeOut } from "./layout";
 import { NetworkMap } from "./NetworkMap";
 import { NetworksPanel } from "./NetworksPanel";
 import { Panel, type Selection } from "./Panel";
 import { PanelHeader } from "./PanelHeader";
 import { fromFile, load, save, toFile } from "./storage";
+import { SubnetCalculator, type CalculatorFor } from "./SubnetCalculator";
 
 const SHORT_LABEL: Record<DeviceKind, string> = {
   router: "Router",
@@ -21,16 +26,23 @@ const SHORT_LABEL: Record<DeviceKind, string> = {
   ap: "Access point",
   server: "Server",
   computer: "Computer",
+  guest: "VM or container",
 };
 
 // Each tab keeps the map on screen. VLANs and Checks open beside it.
 type Tab = "map" | "networks" | "checks";
+
+// What floats over the map, pointing at the field it's about.
+type Bubble = { at: number } & ({ type: "alert"; problems: Check[]; lost: string[] } | { type: "calculator"; subject: CalculatorFor });
 
 export default function App() {
   const [history, setHistory] = useState(() => startHistory<Diagram>(load()));
   const [tab, setTab] = useState<Tab>("map");
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const [bubble, setBubble] = useState<Bubble | null>(null);
+  const lastField = useRef<Element | null>(null);
+  const mapArea = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 });
   const [picked, setPicked] = useState<Selection>(null);
   const [connecting, setConnecting] = useState<string | null>(null);
@@ -39,7 +51,7 @@ export default function App() {
   const filePicker = useRef<HTMLInputElement>(null);
   const diagram = history.present;
   const checks = useMemo(() => checkDiagram(diagram), [diagram]);
-  const problems = checks.filter((check) => check.level !== "note").length;
+  const problemCount = checks.filter((check) => check.level !== "note").length;
 
   useEffect(() => save(diagram), [diagram]);
 
@@ -52,7 +64,31 @@ export default function App() {
     setHistory((h) => record(h, next));
     setNotice("");
   };
+
+  const fieldHeight = () => {
+    const area = mapArea.current!.getBoundingClientRect();
+    const field = lastField.current?.isConnected ? lastField.current.getBoundingClientRect() : area;
+    return field.top + field.height / 2 - area.top;
+  };
+
+  // A change to a setting, rather than to the drawing. If it breaks something,
+  // that gets said right away.
+  const edit = (next: Diagram) => {
+    const problemsNow = checkDiagram(next);
+    const problems = newProblems(checks, problemsNow);
+    const lost = lostVlans(diagram, next);
+    change(next);
+    if (problems.length > 0 || lost.length > 0) return setBubble({ type: "alert", problems, lost, at: fieldHeight() });
+    // What's been fixed since goes away by itself.
+    const left = new Set(problemsNow.map(checkKey));
+    setBubble((now) => {
+      if (now?.type !== "alert") return now;
+      const still = now.problems.filter((check) => left.has(checkKey(check)));
+      return still.length > 0 ? { ...now, problems: still, lost: [] } : null;
+    });
+  };
   const select = (next: Selection) => {
+    setBubble(null);
     setPicked(next);
     setConnecting(null);
     setJustAdded(null);
@@ -63,7 +99,7 @@ export default function App() {
   const showDevice = (d: Diagram, id: string) =>
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        const device = findDevice(d, id);
+        const device = layOut(d).find((placed) => placed.id === id);
         if (device) setView((v) => bringIntoView(v, device, size.current));
       })
     );
@@ -74,10 +110,12 @@ export default function App() {
   const step = (move: typeof undo) => {
     setHistory((h) => move(h));
     setConnecting(null);
+    setBubble(null);
+    setNotice("");
   };
   const onResize = useCallback((next: Size) => {
     // A drawing from last time starts out fitted to the screen.
-    if (size.current.width === 0) setView(fitView(diagram.devices, next));
+    if (size.current.width === 0) setView(fitView(layOut(diagram), next));
     size.current = next;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- only the first drawing matters
   const zoom = (factor: number) => setView((v) => zoomAt(v, { x: size.current.width / 2, y: size.current.height / 2 }, factor));
@@ -103,15 +141,22 @@ export default function App() {
 
   function remove(target: Selection) {
     if (!target) return;
-    change(target.type === "device" ? removeDevice(diagram, target.id) : removeCable(diagram, target.id));
+    change(target.type === "device" ? removeAndKeepGuests(diagram, target.id) : removeCable(diagram, target.id));
+    setBubble(null);
+    setNotice(`${target.type === "device" ? `${findDevice(diagram, target.id)?.name} is gone` : "Disconnected"}. Undo brings it back.`);
     focusMap();
   }
 
   function add(kind: DeviceKind) {
     const { width, height } = size.current;
-    const spot = freeSpot(diagram.devices, toMap(view, { x: width / 2, y: height / 2 }));
+    const spot = freeSpot(layOut(diagram), toMap(view, { x: width / 2, y: height / 2 }));
     const id = newId();
-    const next = addDevice(diagram, kind, spot, id);
+    // A virtual machine goes straight into the server that's selected, or the
+    // one holding whatever is.
+    const current = kind === "guest" && selection?.type === "device" ? findDevice(diagram, selection.id) : undefined;
+    const host = current && (isHost(current) ? current.id : current.hostId);
+    const added = addDevice(diagram, kind, spot, id);
+    const next = host ? setHost(added, id, host) : added;
     change(next);
     select({ type: "device", id });
     // A phone's keyboard would cover the map, so only a mouse goes straight
@@ -125,6 +170,24 @@ export default function App() {
     select(check.on);
   }
 
+  // Beside its old host, and clear of everything else.
+  function moveOut(id: string) {
+    const host = layOut(diagram).find((device) => device.id === findDevice(diagram, id)?.hostId);
+    if (!host) return;
+    edit(takeOut(diagram, id, freeSpot(layOut(diagram), { x: host.x + host.width + 130, y: host.y + 40 })));
+  }
+
+  function link(from: string, to: string) {
+    if (!runsOn(diagram, from, to)) return setLinking([from, to]);
+    setConnecting(null);
+    setNotice("One of those runs inside the other, so they don't need a cable.");
+  }
+
+  function useSubnet(subject: CalculatorFor, cidr: string, gateway: string) {
+    setBubble(null);
+    edit(subject === "wan" ? { ...diagram, wanCidr: cidr } : editNetwork(diagram, subject, { cidr, gateway }));
+  }
+
   function saveFile() {
     const url = URL.createObjectURL(new Blob([toFile(diagram)], { type: "application/json" }));
     Object.assign(document.createElement("a"), { href: url, download: "network.json" }).click();
@@ -136,15 +199,16 @@ export default function App() {
     if (!opened) return setNotice("That file isn't a network drawing from here.");
     change(opened);
     select(null);
-    setView(fitView(opened.devices, size.current));
+    setView(fitView(layOut(opened), size.current));
   }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
+      const typing = e.target instanceof HTMLInputElement && e.target.type !== "checkbox";
       if (typing || linking) return;
       if (e.key === "Escape") {
         if (connecting) setConnecting(null);
+        else if (bubble) setBubble(null);
         else setPicked(null);
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
@@ -179,10 +243,10 @@ export default function App() {
           [
             ["map", "Map"],
             ["networks", "VLANs"],
-            ["checks", problems ? `Checks (${problems})` : "Checks"],
+            ["checks", problemCount ? `Checks (${problemCount})` : "Checks"],
           ] as const
         ).map(([id, label]) => (
-          <button type="button" key={id} className={id === "checks" && problems ? "has-problems" : undefined} aria-pressed={tab === id} onClick={() => openTab(id)}>
+          <button type="button" key={id} className={id === "checks" && problemCount ? "has-problems" : undefined} aria-pressed={tab === id} onClick={() => openTab(id)}>
             {label}
           </button>
         ))}
@@ -228,8 +292,14 @@ export default function App() {
         ))}
       </div>
 
-      <main className="workspace">
-        <div className="map-area">
+      <main
+        className="workspace"
+        onFocus={(e) => {
+          // What a bubble would point at.
+          if (e.target.closest(".panel")) lastField.current = e.target;
+        }}
+      >
+        <div className="map-area" ref={mapArea}>
           <NetworkMap
             diagram={diagram}
             checks={checks}
@@ -240,8 +310,11 @@ export default function App() {
             onSelect={select}
             connectFrom={connectFrom}
             onStartConnect={startConnect}
-            onLink={(from, to) => setLinking([from, to])}
-            onPlace={(id, box) => change(placeDevice(diagram, id, box))}
+            onLink={link}
+            onMove={(id, to) => change(moveDevice(diagram, id, to))}
+            onResizeDevice={(id, { x, y, width, height }) => change(placeDevice(diagram, id, { x, y, width, height }))}
+            onPutIn={(id, hostId) => change(setHost(diagram, id, hostId))}
+            onTakeOut={(id, to) => change(takeOut(diagram, id, to))}
             onRemove={remove}
           />
           {diagram.devices.length === 0 && (
@@ -271,10 +344,43 @@ export default function App() {
             <button type="button" aria-label="Zoom in" onClick={() => zoom(1.25)}>
               +
             </button>
-            <button type="button" onClick={() => setView(fitView(diagram.devices, size.current))}>
+            <button type="button" onClick={() => setView(fitView(layOut(diagram), size.current))}>
               Fit
             </button>
           </div>
+          {bubble?.type === "alert" && (
+            <Callout title={bubble.problems.length > 0 ? "That causes a problem" : "Here's what that did"} tone="alert" at={bubble.at} onClose={() => setBubble(null)}>
+              {bubble.problems.map((check) => (
+                <p key={checkKey(check)}>
+                  <strong>{check.title}</strong>
+                  {check.message}
+                </p>
+              ))}
+              {bubble.lost.map((message) => (
+                <p key={message}>{message}</p>
+              ))}
+              <div className="callout-actions">
+                <button type="button" onClick={() => step(undo)}>
+                  Undo that
+                </button>
+                {bubble.problems.length > 0 && (
+                  <button type="button" className="plain" onClick={() => (bubble.problems.length === 1 ? show(bubble.problems[0]) : openTab("checks"))}>
+                    {bubble.problems.length === 1 ? "Go to it" : "See them all"}
+                  </button>
+                )}
+              </div>
+            </Callout>
+          )}
+          {bubble?.type === "calculator" && (
+            <Callout title="Subnet calculator" tone="tool" at={bubble.at} onClose={() => setBubble(null)}>
+              <SubnetCalculator
+                key={bubble.subject}
+                diagram={diagram}
+                subject={bubble.subject}
+                onUse={(cidr, gateway) => useSubnet(bubble.subject, cidr, gateway)}
+              />
+            </Callout>
+          )}
         </div>
         {!connectFrom && tab === "map" && (
           <Panel
@@ -282,15 +388,24 @@ export default function App() {
             checks={checks}
             selection={selection}
             justAdded={justAdded}
-            onChange={change}
+            onChange={edit}
             onSelect={select}
             onStartConnect={startConnect}
             onRemove={remove}
             onLeave={focusMap}
             onOpenNetworks={() => openTab("networks")}
+            onTakeOut={moveOut}
           />
         )}
-        {!connectFrom && tab === "networks" && <NetworksPanel diagram={diagram} checks={checks} onChange={change} onClose={() => openTab("map")} />}
+        {!connectFrom && tab === "networks" && (
+          <NetworksPanel
+            diagram={diagram}
+            checks={checks}
+            onChange={edit}
+            onClose={() => openTab("map")}
+            onCalculate={(subject) => setBubble({ type: "calculator", subject, at: fieldHeight() })}
+          />
+        )}
         {!connectFrom && tab === "checks" && (
           <aside className="panel" aria-label="Checks">
             <PanelHeader title="Checks" onClose={() => openTab("map")} />
@@ -310,8 +425,8 @@ export default function App() {
           onAddPort={(id) => change(addPort(diagram, id))}
           onCancel={endLink}
           onConnect={(a, b) => {
-            change(connect(diagram, a, b));
             endLink();
+            edit(connect(diagram, a, b));
           }}
         />
       )}

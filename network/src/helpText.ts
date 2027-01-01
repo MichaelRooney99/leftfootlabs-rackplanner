@@ -15,8 +15,8 @@ const SUBNET = "https://en.wikipedia.org/wiki/Subnet";
 export const HELP = {
   host: {
     title: "Runs on",
-    what: "The machine this one lives inside, if it's a virtual machine. When that machine goes down, this does too.",
-    blank: "It's its own physical box.",
+    what: "The server or computer this one lives inside. When that machine goes down, this does too. You can also drag it onto one on the map.",
+    blank: "It stands on its own. A router is its own physical box.",
   },
   native: {
     title: "Untagged VLAN",
@@ -63,6 +63,27 @@ export const HELP = {
     what: "Everyone who joins this Wi-Fi network lands in this VLAN. Every switch port between here and the router has to carry it.",
     blank: "They land in whatever VLAN the access point's own cable is in.",
     link: VLAN,
+  },
+  ssid: {
+    title: "SSID",
+    what: "The name people see when they pick a Wi-Fi network. One access point can offer several.",
+    blank: "It keeps the name it has.",
+  },
+  wpa: {
+    title: "WPA",
+    what: "Asks for a password, and encrypts what's sent over the air. WPA3 is the newest, and WPA2 is still fine. Avoid WEP and the first WPA, which are broken.",
+    blank: "With it off, anyone in range can join and listen in.",
+  },
+  ip: {
+    title: "IP address",
+    what: "This device's own address. It has to be inside the subnet of the VLAN it's on, and no other device can have the same one.",
+    blank: "The router hands one out (DHCP), and it can change.",
+  },
+  calculator: {
+    title: "Size",
+    what: "The number after the slash is how many of the address's 32 bits name the network. Every step up cuts the network in half.",
+    blank: "/24 is the usual choice at home.",
+    link: SUBNET,
   },
 } satisfies Record<string, HelpText>;
 

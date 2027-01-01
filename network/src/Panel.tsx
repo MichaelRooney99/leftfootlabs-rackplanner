@@ -1,6 +1,7 @@
 import { CheckList } from "./CheckList";
 import { portName, type Check } from "./checks";
-import { KINDS, addPort, findDevice, findPort, isWireless, markWireless, renameDevice, setHost, type Device, type Diagram } from "./diagram";
+import { Details } from "./Details";
+import { addPort, findDevice, findPort, isGuest, isHost, isWireless, kindLabel, markWireless, renameDevice, setHost, type Device, type Diagram } from "./diagram";
 import { Help } from "./Help";
 import { NameField } from "./NameField";
 import { PanelHeader } from "./PanelHeader";
@@ -20,11 +21,12 @@ interface Props {
   onRemove: (selection: Selection) => void;
   onLeave: (deviceId: string) => void; // back to the device on the map
   onOpenNetworks: () => void;
+  onTakeOut: (deviceId: string) => void; // out of the device it runs on
 }
 
 // What's selected on the map, and what can be done with it.
 export function Panel(props: Props) {
-  const { diagram, checks, selection, justAdded, onChange, onSelect, onStartConnect, onRemove, onLeave, onOpenNetworks } = props;
+  const { diagram, checks, selection, justAdded, onChange, onSelect, onStartConnect, onRemove, onLeave, onOpenNetworks, onTakeOut } = props;
   const device = selection?.type === "device" ? findDevice(diagram, selection.id) : undefined;
   const cable = selection?.type === "cable" ? diagram.cables.find((c) => c.id === selection.id) : undefined;
   const here = checks.filter((check) => check.on.type === selection?.type && "id" in check.on && check.on.id === selection?.id);
@@ -65,13 +67,14 @@ export function Panel(props: Props) {
   if (!device) return null;
   const ports = device.ports.filter((port) => !port.wlan);
   const wlans = device.ports.filter((port) => port.wlan);
+  const hosts = diagram.devices.filter((other) => isHost(other) && other.id !== device.id);
   const row = (port: Device["ports"][number]) => (
     <PortRow key={port.id} diagram={diagram} deviceId={device.id} port={port} onChange={onChange} onSelect={onSelect} />
   );
 
   return (
     <aside className="panel" aria-label={`Selected device: ${device.name}`} key={device.id}>
-      <PanelHeader title={KINDS[device.kind].label} onClose={() => onSelect(null)} />
+      <PanelHeader title={kindLabel(device)} onClose={() => onSelect(null)} />
       <div className="field">
         <span className="field-title">Name</span>
         <NameField
@@ -82,12 +85,24 @@ export function Panel(props: Props) {
           onEnter={() => onLeave(device.id)}
         />
       </div>
-      {["router", "server", "computer"].includes(device.kind) && (
+      {isGuest(device) && (
         <div className="field">
-          <Help topic="host" />
-          <NameField label="Runs on" value={device.host ?? ""} placeholder="Its own hardware" canBeBlank onSave={(host) => onChange(setHost(diagram, device.id, host))} />
+          <Help topic="host" htmlFor="runs-on" />
+          <select
+            id="runs-on"
+            value={device.hostId ?? ""}
+            onChange={(e) => (e.target.value ? onChange(setHost(diagram, device.id, e.target.value)) : onTakeOut(device.id))}
+          >
+            <option value="">{device.kind === "router" ? "Its own hardware" : "Not set"}</option>
+            {hosts.map((host) => (
+              <option key={host.id} value={host.id}>
+                {host.name}
+              </option>
+            ))}
+          </select>
         </div>
       )}
+      <Details diagram={diagram} device={device} onChange={onChange} />
       <button type="button" className="primary" onClick={() => onStartConnect(device.id)}>
         Connect to another device
       </button>

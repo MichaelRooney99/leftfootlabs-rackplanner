@@ -9,11 +9,13 @@ interface Props {
   canBeBlank?: boolean;
   startHere?: boolean; // ready to type over as soon as it appears
   numeric?: boolean;
+  id?: string;
+  invalid?: boolean;
 }
 
 // Text that's saved when you leave the box or press Enter, so typing one name
 // is one step to undo. Escape puts the old one back.
-export function NameField({ label, value, onSave, onEnter, placeholder, canBeBlank, startHere, numeric }: Props) {
+export function NameField({ label, value, onSave, onEnter, placeholder, canBeBlank, startHere, numeric, id, invalid }: Props) {
   const [draft, setDraft] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const cancelled = useRef(false);
@@ -25,7 +27,9 @@ export function NameField({ label, value, onSave, onEnter, placeholder, canBeBla
   return (
     <input
       ref={input}
+      id={id}
       aria-label={label}
+      aria-invalid={invalid || undefined}
       value={draft ?? value}
       placeholder={placeholder}
       maxLength={60}

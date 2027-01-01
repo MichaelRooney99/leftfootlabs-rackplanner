@@ -4,7 +4,7 @@
 
 import type { PortConfig } from "./ports";
 
-export type DeviceKind = "router" | "managed-switch" | "switch" | "ap" | "server" | "computer";
+export type DeviceKind = "router" | "managed-switch" | "switch" | "ap" | "server" | "computer" | "guest";
 
 export interface Port {
   id: string;
@@ -14,7 +14,19 @@ export interface Port {
   wan?: boolean; // a router's internet side; stays true if it's renamed
   radio?: boolean; // a computer's Wi-Fi
   wlan?: boolean; // a Wi-Fi network on an access point. Any number of devices can join
+  open?: boolean; // a WLAN with WPA turned off
   config?: PortConfig; // missing until someone sets it
+}
+
+export const GUEST_TYPES = ["VM", "LXC", "Container"] as const;
+export type GuestType = (typeof GUEST_TYPES)[number];
+
+// What's in the box. Numbers where a later planner will want to add them up.
+export interface Specs {
+  model?: string;
+  cores?: number;
+  memoryGb?: number;
+  storageGb?: number;
 }
 
 // `id` belongs to this one machine, not its model, so two of the same mini PC
@@ -23,8 +35,11 @@ export interface Device {
   id: string;
   kind: DeviceKind;
   name: string;
-  host?: string; // what it runs on, when it's a virtual machine
-  x: number; // top left corner
+  guestType?: GuestType; // for a guest. Missing means VM
+  hostId?: string; // the device this one runs inside
+  ip?: string;
+  specs?: Specs;
+  x: number; // top left corner. Inside a host, the host decides instead
   y: number;
   width: number;
   height: number;
@@ -66,16 +81,24 @@ const numbered = (count: number) => Array.from({ length: count }, (_, i) => Stri
 
 export const KINDS: Record<DeviceKind, { label: string; ports: string[] }> = {
   router: { label: "Router", ports: ["WAN", "LAN"] },
-  "managed-switch": { label: "Managed switch", ports: numbered(8) },
+  "managed-switch": { label: "Managed switch", ports: numbered(5) },
   switch: { label: "Unmanaged switch", ports: numbered(5) },
   ap: { label: "Access point", ports: ["LAN"] },
   server: { label: "Server", ports: ["LAN"] },
   computer: { label: "Computer", ports: ["LAN"] },
+  guest: { label: "VM or container", ports: ["LAN"] },
 };
+
+export const kindLabel = (device: Device): string => (device.kind === "guest" ? (device.guestType ?? "VM") : KINDS[device.kind].label);
+
+// Hardware that runs things, and things that can run on it. A router can be a
+// virtual machine too.
+export const isHost = (device: Device): boolean => device.kind === "server" || device.kind === "computer";
+export const isGuest = (device: Device): boolean => device.kind === "guest" || device.kind === "router";
 
 // Gear whose ports can be set to a VLAN. An access point has WLANs for that.
 export const hasVlans = (device: Device, port: Port): boolean =>
-  !port.wan && !port.radio && !port.wlan && ["router", "managed-switch", "server"].includes(device.kind);
+  !port.wan && !port.radio && !port.wlan && ["router", "managed-switch", "server", "guest"].includes(device.kind);
 
 const SHORT_NAME: Record<DeviceKind, string> = {
   router: "Router",
@@ -84,6 +107,7 @@ const SHORT_NAME: Record<DeviceKind, string> = {
   ap: "Access point",
   server: "Server",
   computer: "Computer",
+  guest: "VM",
 };
 
 // Unique enough for one drawing. crypto.randomUUID isn't there when the page
@@ -154,6 +178,10 @@ const editDevice = (d: Diagram, id: string, edit: (device: Device) => Device): D
   devices: d.devices.map((device) => (device.id === id ? edit(device) : device)),
 });
 
+// Anything that isn't tied to a rule: its address, its type, what's in it.
+export const describeDevice = (d: Diagram, id: string, change: Pick<Partial<Device>, "ip" | "guestType" | "specs">): Diagram =>
+  editDevice(d, id, (device) => ({ ...device, ...change }));
+
 export const moveDevice = (d: Diagram, id: string, to: { x: number; y: number }): Diagram =>
   editDevice(d, id, (device) => ({ ...device, x: to.x, y: to.y }));
 
@@ -164,8 +192,12 @@ export const placeDevice = (d: Diagram, id: string, box: { x: number; y: number;
 export const renameDevice = (d: Diagram, id: string, name: string): Diagram =>
   editDevice(d, id, (device) => ({ ...device, name: name.trim() || device.name }));
 
-export const setHost = (d: Diagram, id: string, host: string): Diagram =>
-  editDevice(d, id, (device) => ({ ...device, host: host.trim() || undefined }));
+// Nothing changes unless one of them can run on the other.
+export function setHost(d: Diagram, id: string, hostId: string): Diagram {
+  const [device, host] = [findDevice(d, id), findDevice(d, hostId)];
+  if (!device || !host || !isGuest(device) || !isHost(host) || device.hostId === hostId) return d;
+  return editDevice(d, id, (guest) => ({ ...guest, hostId }));
+}
 
 export const editPort = (d: Diagram, ref: PortRef, change: Partial<Port>): Diagram =>
   editDevice(d, ref.deviceId, (device) => ({
@@ -213,10 +245,13 @@ export const removeDevice = (d: Diagram, id: string): Diagram => ({
   cables: d.cables.filter((cable) => cable.ends.every((end) => end.deviceId !== id)),
 });
 
+// Whether either one lives inside the other.
+export const runsOn = (d: Diagram, a: string, b: string): boolean => findDevice(d, a)?.hostId === b || findDevice(d, b)?.hostId === a;
+
 // Nothing changes if a port doesn't exist, is already in use, or both ends
-// are on the same device.
+// are on the same device. A guest doesn't need a cable to its own host.
 export function connect(d: Diagram, a: PortRef, b: PortRef, id = newId()): Diagram {
-  if (a.deviceId === b.deviceId) return d;
+  if (a.deviceId === b.deviceId || runsOn(d, a.deviceId, b.deviceId)) return d;
   if (!findPort(d, a) || !findPort(d, b) || cableOn(d, a) || cableOn(d, b)) return d;
   return { ...d, cables: [...d.cables, { id, ends: [a, b] }] };
 }

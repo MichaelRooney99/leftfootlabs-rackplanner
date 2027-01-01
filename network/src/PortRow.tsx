@@ -43,9 +43,11 @@ export function PortRow({ diagram, deviceId, port, onChange, onSelect }: Props) 
 
   return (
     <li className="port">
+      {port.wlan && <Help topic="ssid" htmlFor={`${id}-name`} />}
       <div className="port-names">
         <NameField
-          label={port.wlan ? "Wi-Fi name" : `Port ${port.name}, number or short name`}
+          id={`${id}-name`}
+          label={port.wlan ? "SSID" : `Port ${port.name}, number or short name`}
           value={port.name}
           onSave={(name) => onChange(renamePort(diagram, ref, name))}
         />
@@ -70,6 +72,12 @@ export function PortRow({ diagram, deviceId, port, onChange, onSelect }: Props) 
             unset="Not set"
             onPick={(native) => edit({ config: native === undefined ? undefined : { native, tagged: [] } })}
           />
+        </div>
+      )}
+      {port.wlan && (
+        <div className="toggle-row">
+          <Help topic="wpa" htmlFor={`${id}-wpa`} />
+          <input id={`${id}-wpa`} type="checkbox" role="switch" className="toggle" checked={!port.open} onChange={(e) => edit({ open: !e.target.checked || undefined })} />
         </div>
       )}
 

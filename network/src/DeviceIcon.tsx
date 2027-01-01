@@ -8,6 +8,7 @@ const PATHS: Record<DeviceKind, string> = {
   switch: "M2 8h20v8H2zM6 12v1M10 12v1M14 12v1M18 12v1",
   ap: "M4 20h16M12 20v-7M12 11h.01M8.500 13.500a5 5 0 0 1 0-6M15.500 13.500a5 5 0 0 0 0-6M5.500 16a9 9 0 0 1 0-11M18.500 16a9 9 0 0 0 0-11",
   server: "M3 4h18v7H3zM3 13h18v7H3zM7 7.500h.01M7 16.500h.01M11 7.500h6M11 16.500h6",
+  guest: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9",
   computer: "M3 4h18v12H3zM8 20h8M12 16v4",
 };
 

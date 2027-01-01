@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { checkSubnets, parseCidr, type Network } from "./subnets";
+import { checkSubnets, parseCidr, subnetFacts, suggestCidr, type Network } from "./subnets";
 
 const lan = (name: string, cidr?: string): Network => ({ name, side: "lan", cidr });
-const pairs = (...networks: Network[]) => checkSubnets(networks).map(({ a, b }) => [a, b]);
+const pairs = (...networks: Network[]) => checkSubnets(networks).map((clash) => clash.names);
 
 describe("parseCidr", () => {
   it("treats any address in a range as the same subnet", () => {
@@ -44,8 +44,47 @@ describe("checkSubnets", () => {
     expect(pairs(lan("Home", "192.168.1.0/24"), lan("Lab"), lan("Typing", "192.168.1."))).toEqual([]);
   });
 
-  it("reports every clashing pair", () => {
+  it("says it once when several networks share addresses", () => {
     const same = "192.168.1.0/24";
-    expect(pairs(lan("A", same), lan("B", same), lan("C", same))).toEqual([["A", "B"], ["A", "C"], ["B", "C"]]);
+    expect(pairs(lan("A", same), lan("B", same), lan("C", same), lan("D", "10.0.0.0/24"))).toEqual([["A", "B", "C"]]);
+  });
+
+  it("joins networks that only overlap through a bigger one", () => {
+    expect(pairs(lan("A", "10.0.1.0/24"), lan("B", "10.0.2.0/24"), lan("Big", "10.0.0.0/16"))).toEqual([["A", "B", "Big"]]);
+  });
+});
+
+describe("subnetFacts", () => {
+  it("works out a home network", () => {
+    expect(subnetFacts("192.168.20.77/24")).toEqual({
+      cidr: "192.168.20.0/24",
+      mask: "255.255.255.0",
+      firstUsable: "192.168.20.1",
+      lastUsable: "192.168.20.254",
+      broadcast: "192.168.20.255",
+      devices: 254,
+    });
+  });
+
+  it("works out ranges that don't end on a dot", () => {
+    expect(subnetFacts("10.0.0.200/26")).toMatchObject({ cidr: "10.0.0.192/26", mask: "255.255.255.192", lastUsable: "10.0.0.254", devices: 62 });
+    expect(subnetFacts("172.16.5.0/20")).toMatchObject({ cidr: "172.16.0.0/20", mask: "255.255.240.0", broadcast: "172.16.15.255", devices: 4094 });
+    expect(subnetFacts("10.0.0.5/30")).toMatchObject({ firstUsable: "10.0.0.5", lastUsable: "10.0.0.6", devices: 2 });
+  });
+
+  it("has nothing for what it can't read, or ranges too small to share", () => {
+    for (const bad of ["", "10.0.0/24", "10.0.0.0/31"]) expect(subnetFacts(bad)).toBeNull();
+  });
+});
+
+describe("suggestCidr", () => {
+  it("follows the networks that are there, and the VLAN number", () => {
+    expect(suggestCidr(20, ["10.10.10.0/24"])).toBe("10.10.20.0/24");
+    expect(suggestCidr(1, [])).toBe("192.168.1.0/24");
+  });
+
+  it("moves on when that one is taken or the number is too big", () => {
+    expect(suggestCidr(20, ["192.168.20.0/24"])).toBe("192.168.1.0/24");
+    expect(suggestCidr(300, ["192.168.1.0/24"])).toBe("192.168.2.0/24");
   });
 });

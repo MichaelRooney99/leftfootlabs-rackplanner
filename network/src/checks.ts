@@ -46,6 +46,19 @@ export function configAt(d: Diagram, ref: PortRef): PortConfig | undefined {
   return undefined;
 }
 
+function checkOpen(device: Device, wlan: Port): Check[] {
+  if (!wlan.open) return [];
+  return [
+    {
+      level: "note",
+      vlans: [],
+      title: `${device.name}, ${wlan.name}`,
+      on: { type: "device", id: device.id },
+      message: `WPA is off, so anyone in range can join ${wlan.name}, and what they send over the air isn't encrypted.`,
+    },
+  ];
+}
+
 // A WLAN on a VLAN only works if the cable behind the access point carries it.
 function checkWlan(d: Diagram, deviceId: string, wlan: Port): Check[] {
   const vlan = wlan.config?.native;
@@ -91,13 +104,13 @@ export function checkDiagram(d: Diagram): Check[] {
     }));
   });
   const devices = d.devices.flatMap((device) => [
-    ...device.ports.filter((port) => port.wlan).flatMap((port) => checkWlan(d, device.id, port)),
+    ...device.ports.filter((port) => port.wlan).flatMap((port) => [...checkWlan(d, device.id, port), ...checkOpen(device, port)]),
     ...checkPorts(device),
   ]);
   const subnets = checkSubnets([
     { name: "The WAN side", side: "wan", cidr: d.wanCidr },
-    ...d.networks.map((network) => ({ name: network.name, side: "lan" as const, cidr: network.cidr })),
-  ]).map((clash): Check => ({ level: "overlap", vlans: [], title: `${clash.a} and ${clash.b}`, on: { type: "networks" }, message: clash.message }));
+    ...d.networks.map((network) => ({ name: network.name, side: "lan" as const, vlan: network.vlan, cidr: network.cidr })),
+  ]).map((clash): Check => ({ level: "overlap", vlans: clash.vlans, title: clash.names.join(", "), on: { type: "networks" }, message: clash.message }));
   const all = [...cables, ...devices, ...subnets];
   return [...all.filter((check) => check.level !== "note"), ...all.filter((check) => check.level === "note")];
 }

@@ -48,8 +48,8 @@ describe("checkDiagram", () => {
 
   it("says it once when several ports have the same problem", () => {
     const leftover = { native: 20, tagged: [], alsoUntagged: [1] };
-    const d = [5, 6, 7].reduce((now, n) => set(now, "sw", n, leftover), build({ sw: "managed-switch" }));
-    expect(checkDiagram(d).map((check) => check.title)).toEqual(["Switch, ports 5, 6, 7"]);
+    const d = [3, 4, 5].reduce((now, n) => set(now, "sw", n, leftover), build({ sw: "managed-switch" }));
+    expect(checkDiagram(d).map((check) => check.title)).toEqual(["Switch, ports 3, 4, 5"]);
   });
 
   it("finds the same subnet on both sides of the router", () => {

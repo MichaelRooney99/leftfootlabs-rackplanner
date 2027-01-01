@@ -22,10 +22,11 @@ export function fromFile(text: string): Diagram | null {
   const devices = d.devices.filter(
     (device) => typeof device?.id === "string" && Array.isArray(device.ports) && [device.x, device.y, device.width, device.height].every(Number.isFinite)
   );
+  const ids = new Set(devices.map((device) => device.id));
   const exists = (end?: { deviceId: string; portId: string }) =>
     devices.some((device) => device.id === end?.deviceId && device.ports.some((port) => port.id === end.portId));
   return {
-    devices,
+    devices: devices.map((device) => (device.hostId && !ids.has(device.hostId) ? { ...device, hostId: undefined } : device)),
     cables: d.cables.filter((cable) => Array.isArray(cable?.ends) && exists(cable.ends[0]) && exists(cable.ends[1])),
     networks: d.networks.some((network) => network?.vlan === 1) ? d.networks : [...EMPTY.networks, ...d.networks],
     wanCidr: d.wanCidr,

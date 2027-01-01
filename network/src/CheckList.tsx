@@ -1,3 +1,4 @@
+import { isBroken } from "./checkLevels";
 import type { Check } from "./checks";
 import { checkKey } from "./effects";
 import type { Level } from "./ports";
@@ -9,9 +10,6 @@ const LEVEL: Record<Level, string> = {
   overlap: "Same addresses",
   note: "Good to know",
 };
-
-// Traffic goes missing or to the wrong place. The rest still works.
-export const isBroken = (check: Check): boolean => ["mismatch", "stops", "overlap"].includes(check.level);
 
 const tone = (check: Check) => (isBroken(check) ? "broken" : check.level === "note" ? "note" : "caution");
 

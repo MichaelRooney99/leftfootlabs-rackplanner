@@ -16,8 +16,11 @@ import { NetworkMap } from "./NetworkMap";
 import { NetworksPanel } from "./NetworksPanel";
 import { Panel, type Selection } from "./Panel";
 import { PanelHeader } from "./PanelHeader";
+import { download, pictureBox, toPng, toSvg } from "./picture";
+import { SaveDialog, type SaveAs } from "./SaveDialog";
 import { fromFile, load, save, toFile } from "./storage";
 import { SubnetCalculator, type CalculatorFor } from "./SubnetCalculator";
+import { TablesPage } from "./TablesPage";
 
 const SHORT_LABEL: Record<DeviceKind, string> = {
   router: "Router",
@@ -29,8 +32,11 @@ const SHORT_LABEL: Record<DeviceKind, string> = {
   guest: "VM or container",
 };
 
-// Each tab keeps the map on screen. VLANs and Checks open beside it.
-type Tab = "map" | "networks" | "checks";
+// VLANs and Checks open beside the map. Tables need the whole width.
+type Tab = "map" | "networks" | "checks" | "tables";
+
+// Both planners share an address once they're live.
+const RACK_PLANNER = import.meta.env.DEV ? "https://planner.leftfootlabs.com" : "/";
 
 // What floats over the map, pointing at the field it's about.
 type Bubble = { at: number } & ({ type: "alert"; problems: Check[]; lost: string[] } | { type: "calculator"; subject: CalculatorFor });
@@ -41,6 +47,7 @@ export default function App() {
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [bubble, setBubble] = useState<Bubble | null>(null);
+  const [saving, setSaving] = useState(false);
   const lastField = useRef<Element | null>(null);
   const mapArea = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 });
@@ -188,10 +195,24 @@ export default function App() {
     edit(subject === "wan" ? { ...diagram, wanCidr: cidr } : editNetwork(diagram, subject, { cidr, gateway }));
   }
 
-  function saveFile() {
-    const url = URL.createObjectURL(new Blob([toFile(diagram)], { type: "application/json" }));
-    Object.assign(document.createElement("a"), { href: url, download: "network.json" }).click();
-    URL.revokeObjectURL(url);
+  function saveAs(as: SaveAs) {
+    setSaving(false);
+    if (as === "file") return download(new Blob([toFile(diagram)], { type: "application/json" }), "network.json");
+    // Nothing should look selected in the picture, so this waits for the map
+    // to be drawn again without it.
+    select(null);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(async () => {
+        const box = pictureBox(layOut(diagram));
+        const svg = toSvg(document.querySelector<SVGGElement>("#drawing")!, box);
+        if (as === "svg") return download(new Blob([svg], { type: "image/svg+xml" }), "network.svg");
+        try {
+          download(await toPng(svg, box), "network.png");
+        } catch {
+          setNotice("This browser couldn't make the PNG. The SVG should work.");
+        }
+      })
+    );
   }
 
   async function openFile(file: File) {
@@ -205,7 +226,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLInputElement && e.target.type !== "checkbox";
-      if (typing || linking) return;
+      if (typing || linking || saving) return;
       if (e.key === "Escape") {
         if (connecting) setConnecting(null);
         else if (bubble) setBubble(null);
@@ -227,23 +248,25 @@ export default function App() {
   return (
     <div className="app">
       <header className="tools-bar">
-        <h1>
-          leftfoot<span>Labs</span>
-        </h1>
+        <a className="brand" href="https://leftfootlabs.com">
+          leftfootLabs
+        </a>
         <nav aria-label="Tools">
-          <a href="https://planner.leftfootlabs.com">Rack</a>
+          <a href={RACK_PLANNER}>Rack</a>
           <a href="./" aria-current="page">
             Network
           </a>
         </nav>
       </header>
 
+      <h1 className="sr-only">Network Planner</h1>
       <nav className="tabs" aria-label="Network Planner">
         {(
           [
             ["map", "Map"],
             ["networks", "VLANs"],
             ["checks", problemCount ? `Checks (${problemCount})` : "Checks"],
+            ["tables", "Tables"],
           ] as const
         ).map(([id, label]) => (
           <button type="button" key={id} className={id === "checks" && problemCount ? "has-problems" : undefined} aria-pressed={tab === id} onClick={() => openTab(id)}>
@@ -254,7 +277,7 @@ export default function App() {
           <button type="button" onClick={() => filePicker.current!.click()}>
             Open
           </button>
-          <button type="button" onClick={saveFile} disabled={diagram.devices.length === 0}>
+          <button type="button" onClick={() => setSaving(true)} disabled={diagram.devices.length === 0}>
             Save
           </button>
           <button
@@ -283,7 +306,9 @@ export default function App() {
         />
       </nav>
 
-      <div className="add-bar" role="group" aria-label="Add a device">
+      {tab === "tables" && <TablesPage diagram={diagram} />}
+
+      <div hidden={tab === "tables"} className="add-bar" role="group" aria-label="Add a device">
         {(Object.keys(KINDS) as DeviceKind[]).map((kind) => (
           <button type="button" key={kind} aria-label={`Add ${KINDS[kind].label.toLowerCase()}`} onClick={() => add(kind)}>
             <DeviceIcon kind={kind} size={20} />
@@ -294,6 +319,7 @@ export default function App() {
 
       <main
         className="workspace"
+        hidden={tab === "tables"}
         onFocus={(e) => {
           // What a bubble would point at.
           if (e.target.closest(".panel")) lastField.current = e.target;
@@ -418,6 +444,7 @@ export default function App() {
         )}
       </main>
 
+      {saving && <SaveDialog onSave={saveAs} onClose={() => setSaving(false)} />}
       {linking && (
         <ConnectDialog
           diagram={diagram}

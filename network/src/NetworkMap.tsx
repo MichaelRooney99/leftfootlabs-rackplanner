@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { cableLook, type CableEnd } from "./cables";
 import { configAt, portName, type Check } from "./checks";
-import { isBroken } from "./CheckList";
+import { isBroken } from "./checkLevels";
 import { specSummary } from "./Details";
 import { cableOn, findNetwork, findPort, isGuest, isHost, isWireless, kindLabel, type Device, type Diagram } from "./diagram";
 import { DeviceIcon } from "./DeviceIcon";
@@ -96,7 +96,7 @@ export function NetworkMap(props: Props) {
 
   useEffect(() => {
     const el = svg.current!;
-    const observer = new ResizeObserver(() => onResize({ width: el.clientWidth, height: el.clientHeight }));
+    const observer = new ResizeObserver(() => el.clientWidth > 0 && onResize({ width: el.clientWidth, height: el.clientHeight }));
     observer.observe(el);
     // React's wheel handler can't stop the page from scrolling, so this one
     // is added by hand.
@@ -341,7 +341,7 @@ export function NetworkMap(props: Props) {
         </pattern>
       </defs>
       {view.scale > 0.45 && <rect width="100%" height="100%" fill="url(#grid)" />}
-      <g transform={`scale(${view.scale}) translate(${-view.x} ${-view.y})`}>
+      <g id="drawing" transform={`scale(${view.scale}) translate(${-view.x} ${-view.y})`}>
         {/* Under the cables, so one can be followed to a guest inside. */}
         {devices.filter((device) => hosting.has(device.id)).map(drawDevice)}
 

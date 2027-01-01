@@ -17,7 +17,7 @@ Anything left blank is never an error. It acts the way the gear does out of the 
 - **Not sure what a setting does?** Rest on its title, or press the **?** beside it.
 - **Keyboard:** Tab to a device, arrow keys to move it, Shift and arrow keys to resize, Enter to select, Delete or the **X** to remove, Escape to cancel. Ctrl+Z and Ctrl+Y undo and redo.
 
-Your drawing is kept in this browser and isn't sent anywhere. **Save** downloads it as a file, and **Open** brings it back.
+Your drawing is kept in this browser and isn't sent anywhere. **Save** downloads it as a picture (PNG or SVG) or as a file, and **Open** brings a file back. **Tables** lists the devices, connections, VLANs and addresses, and each one downloads as a CSV.
 
 ## What it checks
 
@@ -29,7 +29,7 @@ Your drawing is kept in this browser and isn't sent anywhere. **Save** downloads
 
 ## How it's put together
 
-The map is drawn with SVG and no diagram library, so what's on screen can be the picture you download later.
+The map is drawn with SVG and no diagram library, so what's on screen is the picture you download.
 
 | File | What it does |
 |---|---|
@@ -41,6 +41,7 @@ The map is drawn with SVG and no diagram library, so what's on screen can be the
 | `Panel.tsx`, `PortRow.tsx`, `Details.tsx`, `NetworksPanel.tsx` | The settings beside the map |
 | `Callout.tsx`, `SubnetCalculator.tsx` | The bubbles that point at a setting |
 | `helpText.ts` | The explanation for every setting |
+| `tables.ts`, `picture.ts` | What you can take with you: tables and pictures |
 | `storage.ts`, `history.ts` | Saving and opening, undo and redo |
 
 ## Running it
@@ -50,3 +51,9 @@ npm install
 npm run dev
 npm test
 ```
+
+## Where it runs
+
+`planner.leftfootlabs.com/network/`, as static pages on Cloudflare Workers. `wrangler.jsonc` claims only that path, so the rest of the address still goes to the Rack Planner, and the two deploy separately.
+
+The bar at the top is in both planners. Change one and the other needs it too.

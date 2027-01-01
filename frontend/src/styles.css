@@ -29,10 +29,67 @@ body {
   font-family: var(--font-ui);
 }
 
-#root {
+.page {
   max-width: 960px;
   margin: 0 auto;
-  padding: 2.5rem 1.5rem 4rem;
+  padding: 0 1.5rem 4rem;
+}
+
+/* Which tool. This one's own tabs are in the row below it. The Network
+   Planner has the same bar, so a change here belongs there too. */
+.tools-bar {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.tools-bar nav {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.tools-bar a {
+  display: flex;
+  align-items: center;
+  min-height: 2.25rem;
+  color: var(--text-dim);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+.tools-bar a:hover {
+  color: var(--text);
+}
+
+.tools-bar a[aria-current] {
+  color: var(--accent-amber);
+  border-bottom-color: var(--accent-amber);
+}
+
+.tools-bar .brand {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Fingers need bigger targets than a mouse does. */
+@media (pointer: coarse) {
+  .tools-bar a {
+    min-height: 2.75rem;
+  }
+}
+
+/* The same corners as the Network Planner. */
+input,
+select,
+.save-button,
+.generate-faceplate-button,
+.copy-link-button,
+.preview-view-button,
+.stat-card,
+.shelf-picker-item {
+  border-radius: 6px;
 }
 
 a {
@@ -61,7 +118,7 @@ a {
 /* Build page only: two columns need more room than the 960px reading
    width the Catalog and Shared pages use. :has() scopes the change to
    whichever view is mounted, so App.tsx doesn't need to know about it. */
-#root:has(.builder-layout) {
+.page:has(.builder-layout) {
   max-width: 1280px;
 }
 
@@ -135,9 +192,9 @@ a {
   border: none;
   color: var(--text-dim);
   font-family: var(--font-ui);
-  font-size: 0.9rem;
-  padding: 0.6rem 0.2rem;
-  margin-right: 1.25rem;
+  font-size: 1rem;
+  padding: 0.6rem 0;
+  margin-right: 0.75rem;
   cursor: pointer;
   border-bottom: 2px solid transparent;
 }
@@ -151,9 +208,10 @@ a {
   margin-left: auto;
 }
 
+/* White, so it isn't mistaken for the tool, which is amber. */
 .view-nav button.active {
-  color: var(--accent-amber);
-  border-bottom-color: var(--accent-amber);
+  color: var(--text);
+  border-bottom-color: var(--text);
 }
 
 /* The first visit's welcome, above the Build page. */
@@ -507,18 +565,19 @@ a {
 }
 
 .generate-faceplate-button {
-  background: none;
-  border: 1px solid var(--accent-slate);
-  color: var(--accent-slate);
+  background: #3b4145;
+  border: none;
+  color: var(--text);
   font-family: var(--font-ui);
-  font-size: 0.78rem;
-  padding: 0.25rem 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  padding: 0.35rem 0.75rem;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .generate-faceplate-button:hover {
-  background: rgba(117, 151, 172, 0.12);
+  background: #4b5257;
 }
 
 .faceplate-generation-result {
@@ -582,7 +641,6 @@ a {
   min-height: 2rem;
   padding: 0.25rem 0.9rem;
   border: 1px solid var(--accent-slate);
-  border-radius: 3px;
   background: transparent;
   color: var(--text);
   font: inherit;

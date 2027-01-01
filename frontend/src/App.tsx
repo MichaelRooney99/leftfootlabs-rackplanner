@@ -93,79 +93,92 @@ export default function App() {
 
   return (
     <>
-      <nav className="view-nav">
-        <button type="button" id="view-build" className={view === "build" ? "active" : ""} onClick={() => showView("build")}>
-          Build
-        </button>
-        <button type="button" id="view-catalog" className={view === "catalog" ? "active" : ""} onClick={() => showView("catalog")}>
-          Catalog
-        </button>
-        <button type="button" id="view-power" className={view === "power" ? "active" : ""} onClick={() => showView("power")}>
-          Power
-        </button>
-        <button type="button" id="view-filament" className={view === "filament" ? "active" : ""} onClick={() => showView("filament")}>
-          Filament
-        </button>
-        {sharedId && (
-          <button type="button" id="view-shared" className={view === "shared" ? "active" : ""} onClick={() => showView("shared")}>
-            Shared<span className="view-nav-long"> layout</span>
+      <header className="tools-bar">
+        <a className="brand" href="https://leftfootlabs.com">
+          leftfootLabs
+        </a>
+        <nav aria-label="Tools">
+          <a href="/" aria-current="page">
+            Rack
+          </a>
+          <a href="/network/">Network</a>
+        </nav>
+      </header>
+      <div className="page">
+        <nav className="view-nav" aria-label="Rack Planner">
+          <button type="button" id="view-build" className={view === "build" ? "active" : ""} onClick={() => showView("build")}>
+            Build
           </button>
-        )}
-        {scrolledDown && (
-          <button
-            type="button"
-            className="view-nav-top"
-            onClick={() => {
-              // This button goes away at the top, so focus moves to the page's own.
-              document.getElementById(`view-${view}`)?.focus({ preventScroll: true });
-              scrollToTop();
-            }}
-          >
-            <span aria-hidden="true">
-              ↑<span className="view-nav-long"> Top</span>
-            </span>
-            <span className="sr-only">Top of page</span>
+          <button type="button" id="view-catalog" className={view === "catalog" ? "active" : ""} onClick={() => showView("catalog")}>
+            Catalog
           </button>
+          <button type="button" id="view-power" className={view === "power" ? "active" : ""} onClick={() => showView("power")}>
+            Power
+          </button>
+          <button type="button" id="view-filament" className={view === "filament" ? "active" : ""} onClick={() => showView("filament")}>
+            Filament
+          </button>
+          {sharedId && (
+            <button type="button" id="view-shared" className={view === "shared" ? "active" : ""} onClick={() => showView("shared")}>
+              Shared<span className="view-nav-long"> layout</span>
+            </button>
+          )}
+          {scrolledDown && (
+            <button
+              type="button"
+              className="view-nav-top"
+              onClick={() => {
+                // This button goes away at the top, so focus moves to the page's own.
+                document.getElementById(`view-${view}`)?.focus({ preventScroll: true });
+                scrollToTop();
+              }}
+            >
+              <span aria-hidden="true">
+                ↑<span className="view-nav-long"> Top</span>
+              </span>
+              <span className="sr-only">Top of page</span>
+            </button>
+          )}
+        </nav>
+        {/* Build and Catalog both stay mounted and are hidden when not in
+            view, so switching to the Catalog to pick more devices doesn't
+            throw away the rack being built. */}
+        <div hidden={view !== "build"}>
+          <RackBuilder
+            selectedDeviceIds={buildSelection.selected}
+            savedShelfIds={shelfSelection.saved}
+            savedCablingIds={cablingSelection.saved}
+            onOpenCatalog={() => showView("catalog")}
+            onPowerChange={setPower}
+            onOpenPower={() => openView("power")}
+            onFilamentChange={setFilament}
+            onOpenFilament={() => openView("filament")}
+            printed={printed}
+            onPrintedChange={setPrinted}
+            incoming={incoming}
+            onIncomingTaken={() => setIncoming(null)}
+            active={view === "build"}
+          />
+        </div>
+        <div hidden={view !== "catalog"}>
+          <Library
+            selectedDeviceIds={buildSelection.selected}
+            onToggleDevice={buildSelection.toggle}
+            onClearDevices={buildSelection.clear}
+            clearedDeviceIds={buildSelection.cleared}
+            onUndoClearDevices={buildSelection.undoClear}
+            savedShelfIds={shelfSelection.saved}
+            onToggleShelf={shelfSelection.toggle}
+            savedCablingIds={cablingSelection.saved}
+            onToggleCabling={cablingSelection.toggle}
+          />
+        </div>
+        {view === "power" && <Power summary={power} onOpenBuild={() => openView("build")} />}
+        {view === "filament" && (
+          <Filament summary={filament} printed={printed} onTogglePrinted={togglePrinted} onOpenBuild={() => openView("build")} />
         )}
-      </nav>
-      {/* Build and Catalog both stay mounted and are hidden when not in
-          view, so switching to the Catalog to pick more devices doesn't
-          throw away the rack being built. */}
-      <div hidden={view !== "build"}>
-        <RackBuilder
-          selectedDeviceIds={buildSelection.selected}
-          savedShelfIds={shelfSelection.saved}
-          savedCablingIds={cablingSelection.saved}
-          onOpenCatalog={() => showView("catalog")}
-          onPowerChange={setPower}
-          onOpenPower={() => openView("power")}
-          onFilamentChange={setFilament}
-          onOpenFilament={() => openView("filament")}
-          printed={printed}
-          onPrintedChange={setPrinted}
-          incoming={incoming}
-          onIncomingTaken={() => setIncoming(null)}
-          active={view === "build"}
-        />
+        {view === "shared" && sharedId && <SharedLayoutView layoutId={sharedId} onEditCopy={editCopy} />}
       </div>
-      <div hidden={view !== "catalog"}>
-        <Library
-          selectedDeviceIds={buildSelection.selected}
-          onToggleDevice={buildSelection.toggle}
-          onClearDevices={buildSelection.clear}
-          clearedDeviceIds={buildSelection.cleared}
-          onUndoClearDevices={buildSelection.undoClear}
-          savedShelfIds={shelfSelection.saved}
-          onToggleShelf={shelfSelection.toggle}
-          savedCablingIds={cablingSelection.saved}
-          onToggleCabling={cablingSelection.toggle}
-        />
-      </div>
-      {view === "power" && <Power summary={power} onOpenBuild={() => openView("build")} />}
-      {view === "filament" && (
-        <Filament summary={filament} printed={printed} onTogglePrinted={togglePrinted} onOpenBuild={() => openView("build")} />
-      )}
-      {view === "shared" && sharedId && <SharedLayoutView layoutId={sharedId} onEditCopy={editCopy} />}
     </>
   );
 }

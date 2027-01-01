@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "network-planner",
+  "compatibility_date": "2026-12-31",
+  // Only these addresses. Everything else on planner.leftfootlabs.com still
+  // goes to the Rack Planner.
+  "routes": [
+    { "pattern": "planner.leftfootlabs.com/network", "zone_name": "leftfootlabs.com" },
+    { "pattern": "planner.leftfootlabs.com/network/*", "zone_name": "leftfootlabs.com" }
+  ],
+  // base_path needs Wrangler 4.148 or later.
+  "assets": { "directory": "./dist", "base_path": "/network" }
+}

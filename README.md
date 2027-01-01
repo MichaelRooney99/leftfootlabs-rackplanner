@@ -9,6 +9,9 @@ The planner works for any compliant 10-inch rack, not just leftfootLabs'
 own — the leftfootLabs kit is an informational catalog record, never
 placed or validated.
 
+The [Network Planner](network/README.md) is in this repo too, in `network/`. It
+deploys on its own. Everything below is about the Rack Planner.
+
 ## Stack
 
 - **Backend:** Express + TypeScript, SQLite (`better-sqlite3`), Vitest + supertest

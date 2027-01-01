@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-31 — The Network Planner, and one bar for both
+
+### Summary
+This repo now holds two planners. The new one draws a network, sets its VLANs and
+addresses, and points out what doesn't agree. Both have the same bar at the top, so
+you can move between them.
+
+### Added
+- **Network Planner** in `network/`, for `planner.leftfootlabs.com/network/`. It has its
+  own README, tests and deploy.
+- A bar at the top of the Rack Planner, with links to leftfootLabs and the Network
+  Planner.
+
+### Changed
+- The Rack Planner's tabs, buttons, fields and cards look like the Network Planner's:
+  rounded corners, solid buttons, and white for the current tab.
+
 ## 2026-12-27 — Drives and fans
 
 ### Summary

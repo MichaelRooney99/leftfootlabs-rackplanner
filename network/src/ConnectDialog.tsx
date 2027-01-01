@@ -52,6 +52,7 @@ export function ConnectDialog({ diagram, deviceIds, onAddPort, onConnect, onCanc
                     return (
                       <option key={port.id} value={port.id} disabled={used}>
                         {port.name}
+                        {port.description ? `, ${port.description}` : ""}
                         {used ? " (in use)" : ""}
                       </option>
                     );

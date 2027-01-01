@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { cableLook } from "./cables";
 import type { PortConfig } from "./ports";
 
-const access = (vlan: number): PortConfig => ({ mode: "access", vlan });
-const trunk = (native: number, ...tagged: number[]): PortConfig => ({ mode: "trunk", native, tagged });
+const access = (vlan: number): PortConfig => ({ native: vlan, tagged: [] });
+const trunk = (native: number, ...tagged: number[]): PortConfig => ({ native, tagged });
 
 describe("cableLook", () => {
   it("is a plain cable when nothing is set", () => {
@@ -26,7 +26,7 @@ describe("cableLook", () => {
       ends: [{ base: 10, stripes: [] }, { base: 20, stripes: [] }],
       warn: true,
     });
-    expect(cableLook(trunk(10, 20), trunk(10)).warn).toBe(true);
+    expect(cableLook(trunk(10, 20, 30), trunk(10, 20)).warn).toBe(true);
   });
 
   it("doesn't warn about a trunk to an access port that works", () => {

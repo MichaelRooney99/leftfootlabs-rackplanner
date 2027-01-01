@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { Cable, Device } from "./diagram";
-import { DEVICE, cableLine, cableOffsets, deviceAt, fitView, freeSpot, toMap, zoomAt } from "./geometry";
+import { DEVICE_SIZE as DEVICE, type Cable, type Device } from "./diagram";
+import { bringIntoView, cableLine, cableOffsets, deviceAt, fitView, freeSpot, resizeBox, toMap, zoomAt } from "./geometry";
 
-const device = (id: string, x: number, y: number): Device => ({ id, kind: "server", name: id, x, y, ports: [] });
+const device = (id: string, x: number, y: number): Device => ({ id, kind: "server", name: id, x, y, ...DEVICE, ports: [] });
 const cable = (id: string, a: string, b: string): Cable => ({ id, ends: [{ deviceId: a, portId: id }, { deviceId: b, portId: id }] });
 
 describe("zoomAt", () => {
@@ -83,5 +83,53 @@ describe("cables on the map", () => {
 
   it("stay straight between different devices", () => {
     expect(cableOffsets([cable("1", "a", "b"), cable("2", "a", "c")]).get("1")).toBeCloseTo(0);
+  });
+});
+
+describe("port names on the map", () => {
+  const center = device("a", 0, 0);
+  const halfWidth = (name: string) => (name.length * 7.6) / 2;
+
+  it("never go under the device, however long or whatever the angle", () => {
+    for (const name of ["2", "WAN", "a long name"]) {
+      for (let angle = 0; angle < 360; angle += 15) {
+        const far = device("b", Math.cos((angle * Math.PI) / 180) * 900, Math.sin((angle * Math.PI) / 180) * 900);
+        const [p] = cableLine(center, far, 0, [name, ""]).labels;
+        const clear =
+          p.x - halfWidth(name) >= DEVICE.width || p.x + halfWidth(name) <= 0 || p.y - 8 >= DEVICE.height || p.y + 8 <= 0;
+        expect(clear, `${name} at ${angle}`).toBe(true);
+      }
+    }
+  });
+});
+
+describe("resizeBox", () => {
+  const box = { x: 100, y: 100, width: 200, height: 100 };
+
+  it("moves the dragged edge and leaves the opposite one", () => {
+    expect(resizeBox(box, { x: 1, y: 0 }, { x: 43, y: 90 })).toEqual({ ...box, width: 240 });
+    expect(resizeBox(box, { x: -1, y: -1 }, { x: -40, y: -20 })).toEqual({ x: 60, y: 80, width: 240, height: 120 });
+  });
+
+  it("stops before it's too small, without sliding along", () => {
+    const small = resizeBox(box, { x: -1, y: -1 }, { x: 900, y: 900 });
+    expect(small.x + small.width).toBe(300);
+    expect(small.y + small.height).toBe(200);
+    expect(small.width).toBeGreaterThanOrEqual(140);
+  });
+});
+
+describe("bringIntoView", () => {
+  const view = { x: 0, y: 0, scale: 1 };
+  const screen = { width: 500, height: 400 };
+
+  it("leaves the view alone when the device already shows", () => {
+    expect(bringIntoView(view, { x: 100, y: 100, ...DEVICE }, screen)).toEqual(view);
+  });
+
+  it("moves just far enough", () => {
+    const moved = bringIntoView(view, { x: 450, y: -60, ...DEVICE }, screen);
+    expect(moved.x + 500).toBe(450 + DEVICE.width + 24);
+    expect(moved.y).toBe(-84);
   });
 });

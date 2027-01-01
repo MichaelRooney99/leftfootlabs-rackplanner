@@ -1,11 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { cableOn, findDevice, findPort, type Device, type Diagram } from "./diagram";
+import { cableLook, type CableEnd } from "./cables";
+import { configAt, portName, type Check } from "./checks";
+import { KINDS, cableOn, findDevice, findNetwork, findPort, isWireless, type Device, type Diagram } from "./diagram";
 import { DeviceIcon } from "./DeviceIcon";
-import { DEVICE, GRID, cableLine, cableOffsets, deviceAt, snap, toMap, zoomAt, type Point, type Size, type View } from "./geometry";
-import { describeEnd, type Selection } from "./Panel";
+import {
+  GRID, cableLine, cableOffsets, deviceAt, labelSpot, resizeBox, snap, toMap, zoomAt, type Box, type Edge, type Point, type Size, type View,
+} from "./geometry";
+import type { Selection } from "./Panel";
+import { vlanSummary } from "./ports";
 
 interface Props {
   diagram: Diagram;
+  checks: Check[];
   view: View;
   onView: (change: (view: View) => View) => void;
   onResize: (size: Size) => void;
@@ -14,23 +20,54 @@ interface Props {
   connectFrom: string | null; // picked "Connect", and the next device chosen is the other end
   onStartConnect: (deviceId: string) => void;
   onLink: (from: string, to: string) => void;
-  onMove: (deviceId: string, to: Point) => void;
+  onPlace: (deviceId: string, box: Box) => void; // moved or resized
   onRemove: (selection: Selection) => void;
 }
 
 // What the pointer is doing. "press" hasn't moved far enough to be a drag,
 // so letting go counts as a click.
 type Gesture =
-  | { type: "press"; on: "map" | "device" | "handle" | "cable"; id: string; start: Point }
+  | { type: "press"; on: "map" | "device" | "handle" | "cable" | "edge"; id: string; edge: Edge; start: Point }
   | { type: "pan"; last: Point }
-  | { type: "drag"; id: string; grab: Point; to: Point }
+  | { type: "drag"; id: string; grab: Point; box: Box }
+  | { type: "resize"; id: string; edge: Edge; start: Point; from: Box; box: Box }
   | { type: "link"; from: string; to: Point }
   | { type: "pinch"; distance: number; middle: Point };
 
 const DRAG_THRESHOLD = 5;
 
+const EDGES: { edge: Edge; cursor: string }[] = [
+  { edge: { x: 0, y: -1 }, cursor: "ns-resize" },
+  { edge: { x: 0, y: 1 }, cursor: "ns-resize" },
+  { edge: { x: -1, y: 0 }, cursor: "ew-resize" },
+  { edge: { x: 1, y: 0 }, cursor: "ew-resize" },
+  // Corners last, so they win where they overlap a side.
+  { edge: { x: -1, y: -1 }, cursor: "nwse-resize" },
+  { edge: { x: 1, y: 1 }, cursor: "nwse-resize" },
+  { edge: { x: 1, y: -1 }, cursor: "nesw-resize" },
+  { edge: { x: -1, y: 1 }, cursor: "nesw-resize" },
+];
+
+const boxOf = ({ x, y, width, height }: Box): Box => ({ x, y, width, height });
+
+// As much of a name as fits.
+const fit = (text: string, width: number, letter: number) => {
+  const room = Math.max(2, Math.floor(width / letter));
+  return text.length > room ? `${text.slice(0, room - 1)}…` : text;
+};
+
+// "5 of 8 ports", and for an access point, how many Wi-Fi networks.
+function portCount(diagram: Diagram, device: Device): string {
+  const ports = device.ports.filter((port) => !port.wlan && !port.radio);
+  const used = ports.filter((port) => cableOn(diagram, { deviceId: device.id, portId: port.id })).length;
+  const wlans = device.ports.filter((port) => port.wlan).length;
+  const onWifi = device.ports.some((port) => port.radio && cableOn(diagram, { deviceId: device.id, portId: port.id }));
+  if (onWifi && used === 0) return "On Wi-Fi";
+  return `${used} of ${ports.length} ${ports.length === 1 ? "port" : "ports"}${wlans ? `, ${wlans} Wi-Fi` : ""}`;
+}
+
 export function NetworkMap(props: Props) {
-  const { diagram, view, onView, onResize, selection, onSelect, connectFrom, onStartConnect, onLink, onMove, onRemove } = props;
+  const { diagram, checks, view, onView, onResize, selection, onSelect, connectFrom, onStartConnect, onLink, onPlace, onRemove } = props;
   const svg = useRef<SVGSVGElement>(null);
   const pointers = useRef(new Map<number, Point>());
   // The ref is the truth while a gesture runs. The state is a copy that
@@ -84,8 +121,9 @@ export function NetworkMap(props: Props) {
     if (pointers.current.size === 2) return setGesture(pinch());
     if (pointers.current.size > 2) return;
     const hit = (e.target as Element).closest<SVGElement>("[data-on]");
-    const on = (hit?.dataset.on ?? "map") as "map" | "device" | "handle" | "cable";
-    setGesture({ type: "press", on, id: hit?.dataset.id ?? "", start: at });
+    const on = (hit?.dataset.on ?? "map") as Extract<Gesture, { type: "press" }>["on"];
+    const edge = { x: Number(hit?.dataset.x ?? 0), y: Number(hit?.dataset.y ?? 0) } as Edge;
+    setGesture({ type: "press", on, id: hit?.dataset.id ?? "", edge, start: at });
   }
 
   function onPointerMove(e: PointerEvent<SVGSVGElement>) {
@@ -107,12 +145,13 @@ export function NetworkMap(props: Props) {
     if (now.type === "press") {
       if (Math.hypot(at.x - now.start.x, at.y - now.start.y) < DRAG_THRESHOLD) return;
       if (now.on === "handle") return setGesture({ type: "link", from: now.id, to: toMap(view, at) });
-      const device = now.on === "device" ? findDevice(diagram, now.id) : undefined;
+      const device = now.on === "device" || now.on === "edge" ? findDevice(diagram, now.id) : undefined;
       if (device) {
         const start = toMap(view, now.start);
+        if (now.on === "edge") return setGesture({ type: "resize", id: device.id, edge: now.edge, start, from: boxOf(device), box: boxOf(device) });
         const grab = { x: start.x - device.x, y: start.y - device.y };
         const p = toMap(view, at);
-        return setGesture({ type: "drag", id: device.id, grab, to: { x: snap(p.x - grab.x), y: snap(p.y - grab.y) } });
+        return setGesture({ type: "drag", id: device.id, grab, box: { ...boxOf(device), x: snap(p.x - grab.x), y: snap(p.y - grab.y) } });
       }
       onView((v) => ({ ...v, x: v.x - (at.x - now.start.x) / v.scale, y: v.y - (at.y - now.start.y) / v.scale }));
       return setGesture({ type: "pan", last: at });
@@ -122,7 +161,8 @@ export function NetworkMap(props: Props) {
       return setGesture({ type: "pan", last: at });
     }
     const p = toMap(view, at);
-    if (now.type === "drag") setGesture({ ...now, to: { x: snap(p.x - now.grab.x), y: snap(p.y - now.grab.y) } });
+    if (now.type === "drag") setGesture({ ...now, box: { ...now.box, x: snap(p.x - now.grab.x), y: snap(p.y - now.grab.y) } });
+    if (now.type === "resize") setGesture({ ...now, box: resizeBox(now.from, now.edge, { x: p.x - now.start.x, y: p.y - now.start.y }) });
     if (now.type === "link") setGesture({ ...now, to: p });
   }
 
@@ -133,12 +173,12 @@ export function NetworkMap(props: Props) {
     setGesture(null);
     if (!done || pointers.current.size > 0) return;
     if (done.type === "press") {
-      if (done.on === "device") choose(done.id);
+      if (done.on === "device" || done.on === "edge") choose(done.id);
       else if (done.on === "handle") onStartConnect(done.id);
       else if (done.on === "cable") onSelect({ type: "cable", id: done.id });
       else onSelect(null);
     }
-    if (done.type === "drag") onMove(done.id, done.to);
+    if (done.type === "drag" || done.type === "resize") onPlace(done.id, done.box);
     if (done.type === "link") {
       const target = deviceAt(diagram.devices, done.to);
       if (target && target.id !== done.from) onLink(done.from, target.id);
@@ -158,19 +198,44 @@ export function NetworkMap(props: Props) {
       ArrowDown: { x: 0, y: GRID },
     };
     const step = steps[e.key];
-    if (step) onMove(device.id, { x: device.x + step.x, y: device.y + step.y });
+    if (step && e.shiftKey) onPlace(device.id, resizeBox(device, { x: step.x ? 1 : 0, y: step.y ? 1 : 0 }, step));
+    else if (step) onPlace(device.id, { ...boxOf(device), x: device.x + step.x, y: device.y + step.y });
     else if (e.key === "Enter" || e.key === " ") choose(device.id);
     else if (e.key === "Delete" || e.key === "Backspace") onRemove({ type: "device", id: device.id });
     else return;
     e.preventDefault();
   }
 
-  // The device being dragged is drawn where it would land.
-  const devices = shown?.type === "drag" ? diagram.devices.map((d) => (d.id === shown.id ? { ...d, ...shown.to } : d)) : diagram.devices;
+  // The device being dragged or resized is drawn the way it would land.
+  const moving = shown?.type === "drag" || shown?.type === "resize" ? shown : null;
+  const devices = moving ? diagram.devices.map((d) => (d.id === moving.id ? { ...d, ...moving.box } : d)) : diagram.devices;
+  const color = (vlan: number) => findNetwork(diagram, vlan)?.color ?? "#a9acae";
+  const warned = (type: "device" | "cable", id: string) => checks.some((c) => c.level !== "note" && c.on.type === type && c.on.id === id);
   const offsets = useMemo(() => cableOffsets(diagram.cables), [diagram.cables]);
   const linkFrom = shown?.type === "link" ? devices.find((d) => d.id === shown.from) : undefined;
   const linkTarget = shown?.type === "link" ? deviceAt(devices, shown.to) : undefined;
   const selectedDevice = selection?.type === "device" ? devices.find((d) => d.id === selection.id) : undefined;
+
+  const cables = diagram.cables.map((cable) => {
+    const [a, b] = cable.ends.map((end) => devices.find((d) => d.id === end.deviceId)!);
+    const offset = offsets.get(cable.id) ?? 0;
+    const names = cable.ends.map((end) => fit(findPort(diagram, end)?.name ?? "", 84, 7.6)) as [string, string];
+    const line = cableLine(a, b, offset, names);
+    const configs = cable.ends.map((end) => configAt(diagram, end));
+    const config = configs[0] ?? configs[1];
+    const warn = warned("cable", cable.id);
+    return {
+      cable,
+      ...line,
+      names,
+      look: cableLook(configs[0], configs[1]),
+      wireless: isWireless(diagram, cable),
+      warn,
+      vlans: !warn && config ? vlanSummary(config) : "",
+      spot: labelSpot(line.from, line.to, offset),
+      roomy: Math.hypot(line.to.x - line.from.x, line.to.y - line.from.y) > 110,
+    };
+  });
 
   return (
     <svg
@@ -191,21 +256,23 @@ export function NetworkMap(props: Props) {
       </defs>
       {view.scale > 0.45 && <rect width="100%" height="100%" fill="url(#grid)" />}
       <g transform={`scale(${view.scale}) translate(${-view.x} ${-view.y})`}>
-        {diagram.cables.map((cable) => {
-          const [a, b] = cable.ends.map((end) => devices.find((d) => d.id === end.deviceId)!);
-          const { from, to, labels } = cableLine(a, b, offsets.get(cable.id));
+        {cables.map(({ cable, from, to, middle, look, wireless, warn, vlans }) => {
           const line = { x1: from.x, y1: from.y, x2: to.x, y2: to.y };
+          const halves = [
+            { x1: from.x, y1: from.y, x2: middle.x, y2: middle.y },
+            { x1: to.x, y1: to.y, x2: middle.x, y2: middle.y },
+          ];
           const selected = selection?.type === "cable" && selection.id === cable.id;
           return (
             <g
               key={cable.id}
               data-on="cable"
               data-id={cable.id}
-              className={`cable${selected ? " selected" : ""}`}
+              className={`cable${selected ? " selected" : ""}${look.ends ? " colored" : ""}${wireless ? " wireless" : ""}`}
               role="button"
               tabIndex={0}
               aria-pressed={selected}
-              aria-label={`Cable from ${describeEnd(diagram, cable.ends[0])} to ${describeEnd(diagram, cable.ends[1])}`}
+              aria-label={`${wireless ? "Wireless connection" : "Cable"} from ${portName(diagram, cable.ends[0])} to ${portName(diagram, cable.ends[1])}${vlans ? `, VLAN ${vlans}` : ""}${warn ? ", has a problem" : ""}`}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") onSelect({ type: "cable", id: cable.id });
                 else if (e.key === "Delete" || e.key === "Backspace") onRemove({ type: "cable", id: cable.id });
@@ -215,18 +282,33 @@ export function NetworkMap(props: Props) {
             >
               <line {...line} className="cable-grab" />
               <line {...line} className="cable-outline" />
-              <line {...line} className="cable-core" />
-              {labels.map((p, i) => (
-                <text key={i} x={p.x} y={p.y} className="port-label" textAnchor="middle" dominantBaseline="central">
-                  {findPort(diagram, cable.ends[i])?.name}
-                </text>
-              ))}
+              {look.ends ? look.ends.map((half, i) => <HalfCable key={i} line={halves[i]} end={half} color={color} />) : <line {...line} className="cable-core" />}
+              {warn && <Warning at={middle} />}
             </g>
           );
         })}
 
+        {/* On top of every cable, so one never crosses out another's numbers. */}
+        <g className="labels" aria-hidden="true">
+          {cables.map(({ cable, labels, names, vlans, spot, roomy }) => (
+            <g key={cable.id}>
+              {labels.map((p, i) => (
+                <text key={i} x={p.x} y={p.y} className="port-label" textAnchor="middle" dominantBaseline="central">
+                  {names[i]}
+                </text>
+              ))}
+              {vlans && roomy && (
+                <text x={spot.x} y={spot.y} className="port-label vlans" textAnchor="middle" dominantBaseline="central">
+                  {vlans}
+                </text>
+              )}
+            </g>
+          ))}
+        </g>
+
         {devices.map((device) => {
-          const used = device.ports.filter((port) => cableOn(diagram, { deviceId: device.id, portId: port.id })).length;
+          const room = device.width - 60;
+          const middle = device.height / 2;
           const selected = selectedDevice?.id === device.id;
           const target = linkTarget?.id === device.id && linkFrom?.id !== device.id;
           const source = connectFrom === device.id || linkFrom?.id === device.id;
@@ -240,28 +322,57 @@ export function NetworkMap(props: Props) {
               role="button"
               tabIndex={0}
               aria-pressed={selected}
-              aria-label={`${device.name}, ${used} of ${device.ports.length} ${device.ports.length === 1 ? "port" : "ports"} in use`}
+              aria-label={`${device.name}, ${KINDS[device.kind].label}, ${portCount(diagram, device)}${warned("device", device.id) ? ", has a problem" : ""}`}
               onKeyDown={(e) => onDeviceKey(e, device)}
             >
-              <rect width={DEVICE.width} height={DEVICE.height} rx={6} />
-              <DeviceIcon kind={device.kind} x={12} y={20} />
-              <text x={46} y={28} className="device-name">
-                {device.name.length > 13 ? `${device.name.slice(0, 12)}…` : device.name}
+              <rect width={device.width} height={device.height} rx={6} />
+              <DeviceIcon kind={device.kind} x={14} y={middle - 13} size={26} />
+              <text x={52} y={middle - 15} className="device-kind">
+                {fit(KINDS[device.kind].label + (device.host ? ` on ${device.host}` : ""), room, 6.2)}
               </text>
-              <text x={46} y={47} className="device-ports">
-                {used} of {device.ports.length} {device.ports.length === 1 ? "port" : "ports"}
+              <text x={52} y={middle + 5} className="device-name">
+                {fit(device.name, room, 8.2)}
               </text>
+              <text x={52} y={middle + 24} className="device-ports">
+                {fit(portCount(diagram, device), room, 5.9)}
+              </text>
+              {warned("device", device.id) && <Warning at={{ x: device.width, y: 0 }} />}
             </g>
           );
         })}
 
         {linkFrom && shown?.type === "link" && (
-          <line x1={linkFrom.x + DEVICE.width / 2} y1={linkFrom.y + DEVICE.height} x2={shown.to.x} y2={shown.to.y} className="link-preview" />
+          <line x1={linkFrom.x + linkFrom.width / 2} y1={linkFrom.y + linkFrom.height} x2={shown.to.x} y2={shown.to.y} className="link-preview" />
         )}
+        {selectedDevice &&
+          !connectFrom &&
+          EDGES.map(({ edge, cursor }) => {
+            // Shift and the arrow keys do the same.
+            const side = (way: number, start: number, size: number) =>
+              way === 0 ? { at: start, size } : { at: start + (way === 1 ? size : 0) - 8, size: 16 };
+            const x = side(edge.x, selectedDevice.x, selectedDevice.width);
+            const y = side(edge.y, selectedDevice.y, selectedDevice.height);
+            return (
+              <rect
+                key={`${edge.x} ${edge.y}`}
+                data-on="edge"
+                data-id={selectedDevice.id}
+                data-x={edge.x}
+                data-y={edge.y}
+                className="edge"
+                style={{ cursor }}
+                x={x.at}
+                y={y.at}
+                width={x.size}
+                height={y.size}
+                aria-hidden="true"
+              />
+            );
+          })}
         {selectedDevice && !connectFrom && shown?.type !== "link" && (
           // Dragging this to another device connects them. The panel's
           // Connect button does the same, so the keyboard skips this one.
-          <g data-on="handle" data-id={selectedDevice.id} className="handle" transform={`translate(${selectedDevice.x + DEVICE.width / 2} ${selectedDevice.y + DEVICE.height})`} aria-hidden="true">
+          <g data-on="handle" data-id={selectedDevice.id} className="handle" transform={`translate(${selectedDevice.x + selectedDevice.width / 2} ${selectedDevice.y + selectedDevice.height})`} aria-hidden="true">
             <circle r={22} className="handle-grab" />
             <circle r={11} />
             <path d="M-5 0H5M0 -5V5" />
@@ -269,5 +380,38 @@ export function NetworkMap(props: Props) {
         )}
       </g>
     </svg>
+  );
+}
+
+type Line = { x1: number; y1: number; x2: number; y2: number };
+
+// From one end to the middle: its untagged VLAN's color, with a band for each
+// tagged one.
+function HalfCable({ line, end, color }: { line: Line; end: CableEnd; color: (vlan: number) => string }) {
+  const BAND = 7;
+  const repeat = 2 * BAND * (end.stripes.length + 1);
+  return (
+    <>
+      <line {...line} className="cable-core" style={{ stroke: color(end.base) }} />
+      {end.stripes.map((vlan, i) => (
+        <line
+          key={vlan}
+          {...line}
+          className="cable-core band"
+          style={{ stroke: color(vlan) }}
+          strokeDasharray={`${BAND} ${repeat - BAND}`}
+          strokeDashoffset={-2 * BAND * (i + 1)}
+        />
+      ))}
+    </>
+  );
+}
+
+function Warning({ at }: { at: Point }) {
+  return (
+    <g className="warning" transform={`translate(${at.x} ${at.y})`}>
+      <circle r={11} />
+      <path d="M0 -5.5V1M0 4.6V5" />
+    </g>
   );
 }

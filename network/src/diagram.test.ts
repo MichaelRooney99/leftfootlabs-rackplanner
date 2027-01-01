@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  EMPTY, addDevice, addPort, cableOn, connect, farEnd, findDevice, moveDevice, suggestPorts,
+  EMPTY, addDevice, addNetwork, addPort, cableOn, cablesOn, connect, copyConfigDown, editNetwork, editPort, findNetwork, findPort, isWireless, markWireless, removeNetwork, farEnd, findDevice, moveDevice, suggestPorts,
   removeCable, removeDevice, removePort, renameDevice, renamePort, type Diagram,
 } from "./diagram";
 
@@ -84,5 +84,64 @@ describe("ports", () => {
     const d = connect(lab(), port("d0", 2), port("d1", 1));
     expect(findDevice(renamePort(d, port("d0", 2), "igb1"), "d0")?.ports[1].name).toBe("igb1");
     expect(removePort(d, port("d1", 1)).cables).toEqual([]);
+  });
+});
+
+describe("Wi-Fi", () => {
+  // An access point and two computers.
+  const cafe = () => (["ap", "computer", "computer"] as const).reduce((d, kind, i) => addDevice(d, kind, at, `d${i}`), EMPTY);
+
+  it("is how a computer joins an access point", () => {
+    expect(suggestPorts(cafe(), "d1", "d0").map((p) => p?.name)).toEqual(["Wi-Fi", "Wi-Fi"]);
+  });
+
+  it("isn't how a switch does", () => {
+    const d = addDevice(cafe(), "managed-switch", at, "s");
+    expect(suggestPorts(d, "s", "d0").map((p) => p?.name)).toEqual(["1", "LAN"]);
+    expect(suggestPorts(d, "s", "d1").map((p) => p?.name)).toEqual(["1", "LAN"]);
+  });
+
+  it("takes any number of devices on one WLAN", () => {
+    const d = connect(connect(cafe(), port("d1", 2), port("d0", 2), "a"), port("d2", 2), port("d0", 2), "b");
+    expect(cablesOn(d, port("d0", 2))).toHaveLength(2);
+    expect(d.cables.every((cable) => isWireless(d, cable))).toBe(true);
+  });
+
+  it("can be marked by hand on any other connection", () => {
+    const d = connect(lab(), port("d0", 2), port("d1", 1), "c");
+    expect(isWireless(d, d.cables[0])).toBe(false);
+    const marked = markWireless(d, "c", true);
+    expect(isWireless(marked, marked.cables[0])).toBe(true);
+  });
+});
+
+describe("VLANs", () => {
+  const trunk = { native: 10, tagged: [20], alsoUntagged: [1] };
+  const d = () => editPort(addNetwork(addNetwork(lab())), port("d1", 5), { config: trunk });
+
+  it("get the next ten and their own color", () => {
+    expect(d().networks.map((n) => n.vlan)).toEqual([1, 10, 20]);
+    expect(new Set(d().networks.map((n) => n.color)).size).toBe(3);
+  });
+
+  it("carry a new number through to the ports", () => {
+    expect(findPort(editNetwork(d(), 10, { vlan: 99 }), port("d1", 5))?.config).toEqual({ ...trunk, native: 99 });
+  });
+
+  it("refuse a number that's taken or not allowed", () => {
+    const before = d();
+    for (const vlan of [20, 0, 4095, 1.5]) expect(editNetwork(before, 10, { vlan })).toBe(before);
+  });
+
+  it("leave the ports when they're removed", () => {
+    expect(findPort(removeNetwork(d(), 20), port("d1", 5))?.config?.tagged).toEqual([]);
+    expect(findPort(removeNetwork(d(), 10), port("d1", 5))?.config).toBeUndefined();
+    expect(findNetwork(removeNetwork(d(), 10), 10)).toBeUndefined();
+  });
+
+  it("copy down to the ports below, and no others", () => {
+    const configs = findDevice(copyConfigDown(d(), port("d1", 5)), "d1")!.ports.map((p) => p.config);
+    expect(configs.slice(0, 4)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(configs.slice(4)).toEqual([trunk, trunk, trunk, trunk]);
   });
 });

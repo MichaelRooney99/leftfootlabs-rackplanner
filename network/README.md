@@ -1,31 +1,44 @@
 # Network Planner
 
-A leftfootLabs tool for drawing a home network. Place your gear, plug it together port by port, and see the whole thing. In progress: next it learns VLANs and subnets, and points out what doesn't agree.
+A leftfootLabs tool for drawing a home network. Place your gear, plug it together port by port, and set the VLANs if you use them. When two things you set don't agree, it says so and explains why it matters.
+
+Anything left blank is never an error. It acts the way the gear does out of the box.
 
 ## Using it
 
-- **Add** a device from the bar, then drag it into place.
+- **Add** a device from the bar, type its name, and drag it into place. Drag its edges to resize it.
 - **Connect** two devices: select one, then drag its **+** onto the other, or press Connect and pick the other. The next free ports are already chosen.
-- **Select** a device or cable to rename it, see what's plugged in, or remove it.
-- **Move around:** drag the background, and scroll or pinch to zoom.
-- **Keyboard:** Tab to a device, arrow keys to move it, Enter to select, Delete to remove, Escape to cancel. Ctrl+Z and Ctrl+Y undo and redo.
+- **Ports** have a number and a description. On a router, managed switch or server, open a port's settings to choose its VLANs.
+- **VLANs** lists every VLAN with its color, subnet and gateway. Cables take their color from the ports at their ends, with a band for each tagged VLAN.
+- **Wi-Fi:** an access point has Wi-Fi networks, each on a VLAN. Anything that joins one is drawn with a dotted line.
+- **Checks** lists what doesn't agree. Each one links to where it is.
+- **Not sure what a setting does?** Rest on its title, or press the **?** beside it.
+- **Keyboard:** Tab to a device, arrow keys to move it, Shift and arrow keys to resize, Enter to select, Delete to remove, Escape to cancel. Ctrl+Z and Ctrl+Y undo and redo.
 
-Drawings aren't saved yet. Refreshing the page starts over.
+Your drawing is kept in this browser and isn't sent anywhere. **Save** downloads it as a file, and **Open** brings it back.
+
+## What it checks
+
+- The two ends of a cable put untagged traffic in different VLANs.
+- A VLAN is tagged on one end of a cable and not the other.
+- A Wi-Fi network's VLAN isn't on the switch port behind the access point, even with an unmanaged switch in between.
+- A port is still in VLAN 1 after being moved to another VLAN.
+- Two networks use overlapping addresses, including both sides of your router.
 
 ## How it's put together
 
-The map is drawn with SVG and no diagram library, so what's on screen can be the file you download later.
+The map is drawn with SVG and no diagram library, so what's on screen can be the picture you download later.
 
 | File | What it does |
 |---|---|
-| `diagram.ts` | Devices, ports and cables, and every change you can make to them |
-| `geometry.ts` | Where things go: zooming, snapping, and where a cable meets a device |
-| `history.ts` | Undo and redo |
+| `diagram.ts` | Devices, ports, cables and VLANs, and every change you can make to them |
+| `ports.ts`, `subnets.ts` | The rules for two ports, and for addresses |
+| `checks.ts` | Runs the rules over a whole drawing |
+| `cables.ts`, `geometry.ts` | How a cable looks, and where everything goes |
 | `NetworkMap.tsx` | The map: mouse, touch and keyboard |
-| `Panel.tsx`, `ConnectDialog.tsx` | What's selected, and picking ports |
-| `ports.ts`, `subnets.ts`, `cables.ts` | The rules, not on screen yet: ports that disagree, subnets that overlap, and cable colors |
-
-Anything left blank is never an error. It acts the way the gear does out of the box.
+| `Panel.tsx`, `PortRow.tsx`, `NetworksPanel.tsx` | The settings beside the map |
+| `help.ts` | The explanation for every setting |
+| `storage.ts`, `history.ts` | Saving and opening, undo and redo |
 
 ## Running it
 

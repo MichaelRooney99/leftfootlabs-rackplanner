@@ -1,11 +1,11 @@
 // How a cable is drawn. It has no settings of its own: everything comes from
 // the ports at its ends. Turning a VLAN into a color happens on screen.
 
-import { checkLink, taggedVlans, untaggedVlan, type PortConfig } from "./ports";
+import { checkLink, taggedVlans, type PortConfig } from "./ports";
 
 export interface CableEnd {
-  base: number; // the VLAN that colors this half: the access VLAN, or a trunk's native
-  stripes: number[]; // the tagged VLANs
+  base: number; // the VLAN that colors this half: the untagged one
+  stripes: number[]; // the tagged ones
 }
 
 export interface CableLook {
@@ -13,7 +13,7 @@ export interface CableLook {
   warn: boolean;
 }
 
-const end = (port: PortConfig): CableEnd => ({ base: untaggedVlan(port), stripes: taggedVlans(port) });
+const end = (port: PortConfig): CableEnd => ({ base: port.native, stripes: taggedVlans(port) });
 
 export function cableLook(a: PortConfig | undefined, b: PortConfig | undefined): CableLook {
   const known = a ?? b;

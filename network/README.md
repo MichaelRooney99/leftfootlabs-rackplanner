@@ -56,4 +56,6 @@ npm test
 
 `planner.leftfootlabs.com/network/`, as static pages on Cloudflare Workers. `wrangler.jsonc` claims only that path, so the rest of the address still goes to the Rack Planner, and the two deploy separately.
 
+A push to `main` that changes anything in `network/` builds and deploys it. The build settings are in Cloudflare, on the `network-planner` Worker.
+
 The bar at the top is in both planners. Change one and the other needs it too.

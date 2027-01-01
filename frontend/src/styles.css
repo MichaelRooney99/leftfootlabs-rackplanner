@@ -35,48 +35,74 @@ body {
   padding: 0 1.5rem 4rem;
 }
 
-/* Which tool. This one's own tabs are in the row below it. The Network
-   Planner has the same bar, so a change here belongs there too. */
+/* Which tool. This one's own tabs are in the row below it. The colors are
+   leftfootlabs.com's, not the planner's, so it reads as the site's bar. Both
+   planners have this same block: a change here belongs in the other too. */
 .tools-bar {
   display: flex;
   align-items: center;
-  gap: 1.5rem;
-  padding: 0 1.5rem;
-  border-bottom: 1px solid var(--border);
+  gap: 1.25rem;
+  padding: 0.5rem 1rem;
+  background: #0b0b0d;
 }
 
 .tools-bar nav {
   display: flex;
-  gap: 1.25rem;
+  gap: 0.25rem;
 }
 
 .tools-bar a {
   display: flex;
   align-items: center;
-  min-height: 2.25rem;
-  color: var(--text-dim);
+  min-height: 2rem;
+  color: #b3aea3;
   text-decoration: none;
-  border-bottom: 2px solid transparent;
 }
 
 .tools-bar a:hover {
-  color: var(--text);
+  color: #f2f0ea;
 }
 
-.tools-bar a[aria-current] {
-  color: var(--accent-amber);
-  border-bottom-color: var(--accent-amber);
+.tools-bar nav a {
+  padding: 0 0.75rem;
+  border-radius: 6px;
+}
+
+/* Filled, where the tabs below are underlined. */
+.tools-bar nav a[aria-current] {
+  background: #2e2d33;
+  color: #f2f0ea;
 }
 
 .tools-bar .brand {
-  color: var(--text);
+  gap: 0.4rem;
+  color: #f2f0ea;
+  font-size: 1.125rem;
   font-weight: 600;
+}
+
+.tools-bar .brand img {
+  width: 1.75rem;
+  height: 1.75rem;
 }
 
 /* Fingers need bigger targets than a mouse does. */
 @media (pointer: coarse) {
+  .tools-bar {
+    padding-block: 0.25rem;
+  }
+
   .tools-bar a {
     min-height: 2.75rem;
+  }
+}
+
+/* High contrast mode drops the fill, so the current tool needs its own. */
+@media (forced-colors: active) {
+  .tools-bar nav a[aria-current] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
   }
 }
 

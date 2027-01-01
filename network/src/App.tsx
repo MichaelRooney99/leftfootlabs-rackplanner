@@ -249,6 +249,7 @@ export default function App() {
     <div className="app">
       <header className="tools-bar">
         <a className="brand" href="https://leftfootlabs.com">
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />
           leftfootLabs
         </a>
         <nav aria-label="Tools">
